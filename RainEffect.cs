@@ -25,6 +25,8 @@ namespace TitanVT
         private const float FadeInSeconds = 6f;
         private const float FadeOutSeconds = 3f;
         private const float NightBrightness = 0.2f;
+        private const float OverlayFarClip = 100f;      // drops never get further away than this
+        private const string BorrowedLayerName = "CharacterCreation";
         private static readonly Color DropColor = new Color(0.95f, 0.95f, 0.75f, 0.8f);   // sickly acid tint
         private static readonly Color SplashColor = new Color(0.95f, 0.95f, 0.75f, 0.6f);
 
@@ -44,16 +46,19 @@ namespace TitanVT
         private bool _buildFailed;
         private float _intensity;
 
+        // The game's storm haze is a full-screen pass drawn after the main camera's particles, which buries
+        // the drops. So the rain lives on its own layer and is drawn by an overlay camera after the haze.
+        private int _rainLayer = -1;
+        private Camera _overlayCamera;
+
         private void Update()
         {
-            if (_buildFailed)
-                return;
-
             Camera camera = GetCamera();
             if (camera == null)
             {
                 // Left the world / camera torn down: drop everything immediately.
                 _intensity = 0f;
+                SetOverlayEnabled(false);
                 if (_rain != null && (_rain.isPlaying || _rain.particleCount > 0))
                     _rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 return;
@@ -61,25 +66,28 @@ namespace TitanVT
 
             bool shouldRain = IsToxicRainActive(camera.transform.position);
             float target = shouldRain ? 1f : 0f;
+            float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
+            _intensity = Mathf.MoveTowards(_intensity, target, rate);
+
+            if (_buildFailed)
+                return;
 
             if (_rain == null)
             {
                 if (!shouldRain)
                     return;
-                if (!Build())
+                if (!Build(camera))
                 {
                     _buildFailed = true;
                     return;
                 }
             }
 
-            float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
-            _intensity = Mathf.MoveTowards(_intensity, target, rate);
-
             if (_intensity <= 0f)
             {
                 if (_rain.isPlaying)
                     _rain.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                SetOverlayEnabled(false);
                 return;
             }
 
@@ -87,6 +95,79 @@ namespace TitanVT
                 _rain.Play(true);
 
             UpdateRain(camera);
+            UpdateOverlayCamera(camera, _rainRenderer.enabled);
+        }
+
+        private void UpdateOverlayCamera(Camera main, bool visible)
+        {
+            if (_rainLayer < 0)
+                return; // no free layer: rain stays on the main camera
+
+            // The game rewrites the main camera's mask (e.g. first/third person), so re-apply every frame.
+            main.cullingMask &= ~(1 << _rainLayer);
+
+            if (_overlayCamera == null || _overlayCamera.transform.parent != main.transform)
+            {
+                if (_overlayCamera != null)
+                    Destroy(_overlayCamera.gameObject);
+                _overlayCamera = CreateOverlayCamera(main);
+            }
+
+            _overlayCamera.enabled = visible;
+            if (!visible)
+                return;
+
+            _overlayCamera.fieldOfView = main.fieldOfView;
+            _overlayCamera.nearClipPlane = main.nearClipPlane;
+            _overlayCamera.farClipPlane = Mathf.Min(main.farClipPlane, OverlayFarClip);
+            _overlayCamera.rect = main.rect;
+            _overlayCamera.targetTexture = main.targetTexture;
+            _overlayCamera.depth = main.depth + 0.01f; // right after the main camera, before UI/helmet cameras
+        }
+
+        private Camera CreateOverlayCamera(Camera main)
+        {
+            // Child of the main camera so it moves in the same frame without any lag.
+            var cameraObject = new GameObject("TitanVT_RainCamera");
+            cameraObject.transform.SetParent(main.transform, false);
+            var overlay = cameraObject.AddComponent<Camera>();
+            overlay.clearFlags = CameraClearFlags.Depth; // keep the finished frame, draw drops on top
+            overlay.cullingMask = 1 << _rainLayer;
+            overlay.renderingPath = RenderingPath.Forward;
+            overlay.allowHDR = false;
+            overlay.allowMSAA = false;
+            overlay.useOcclusionCulling = false;
+            overlay.enabled = false;
+            return overlay;
+        }
+
+        private void SetOverlayEnabled(bool on)
+        {
+            if (_overlayCamera != null)
+                _overlayCamera.enabled = on;
+        }
+
+        private static int FindRainLayer(Camera main)
+        {
+            // 1. A layer without a name is unused by the game (Unity's built-in layers 0-2, 4, 5 are always named;
+            //    3, 6 and 7 are user layers and unnamed in Stationeers).
+            for (int layer = 31; layer >= 0; layer--)
+            {
+                if (string.IsNullOrEmpty(LayerMask.LayerToName(layer)))
+                    return layer;
+            }
+
+            // 2. Stationeers names all 32 layers. CharacterCreation is only used for the character-creation
+            //    model, which is never on screen in-world, so we borrow it and strip it from the main camera.
+            var skipped = new System.Collections.Generic.List<string>();
+            for (int layer = 0; layer < 32; layer++)
+            {
+                if ((main.cullingMask & (1 << layer)) == 0)
+                    skipped.Add($"{layer}:{LayerMask.LayerToName(layer)}");
+            }
+            Debug.Log($"[TitanVT] RainEffect: main camera skips layers [{string.Join(", ", skipped)}].");
+
+            return LayerMask.NameToLayer(BorrowedLayerName);
         }
 
         internal static Camera GetCamera()
@@ -145,7 +226,7 @@ namespace TitanVT
 
         // --- Construction ---------------------------------------------------
 
-        private bool Build()
+        private bool Build(Camera camera)
         {
             Shader shader = FindShader();
             if (shader == null)
@@ -155,11 +236,19 @@ namespace TitanVT
             }
             Debug.Log($"[TitanVT] RainEffect: using shader '{shader.name}'.");
 
+            _rainLayer = FindRainLayer(camera);
+            if (_rainLayer < 0)
+                Debug.LogWarning("[TitanVT] RainEffect: no usable layer, drawing rain with the main camera (storm haze will cover it).");
+            else
+                Debug.Log($"[TitanVT] RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
+
             Material rainMaterial = CreateMaterial(shader, CreateStreakTexture());
             Material splashMaterial = CreateMaterial(shader, CreateSplashTexture());
 
             var rainObject = new GameObject("TitanVT_Rain");
             rainObject.transform.SetParent(transform, false);
+            if (_rainLayer >= 0)
+                rainObject.layer = _rainLayer;
             _rain = rainObject.AddComponent<ParticleSystem>();
             _rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
@@ -226,6 +315,8 @@ namespace TitanVT
         {
             var splashObject = new GameObject("TitanVT_RainSplash");
             splashObject.transform.SetParent(parent, false);
+            if (_rainLayer >= 0)
+                splashObject.layer = _rainLayer;
             var splash = splashObject.AddComponent<ParticleSystem>();
             splash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 

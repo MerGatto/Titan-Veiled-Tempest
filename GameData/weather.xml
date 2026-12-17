@@ -12,7 +12,7 @@
     <MovementSpeedMultiplier Value="0.5"/>
     <DamageMultiplier Value="0.5"/>
     <StormEffect Speed="6" Size="12">
-      <RayMarch Size="0.33" Growth="0.4" Density="0.04"/>
+      <RayMarch Size="0.33" Growth="0.4" Density="0.055"/>
       <Layer1 Power="0.69" Multiplier="1" />
       <Layer2 Threshold="0.35" Power="2.8" Multiplier="8" MaskMultiplier="8"/>
       <Layer3 Threshold="0.1" Power="1.17" Multiplier="2"/>
