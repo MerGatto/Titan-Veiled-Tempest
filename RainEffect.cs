@@ -1,6 +1,8 @@
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
+using Assets.Scripts.Inventory;
+using Assets.Scripts.Objects;
 using UnityEngine;
 using Weather;
 
@@ -176,6 +178,21 @@ namespace TitanVT
             return controller != null ? controller.MainCamera : null;
         }
 
+        /// <summary>
+        /// True when the camera is somewhere the rain can't reach: a sealed room (same rule the game
+        /// uses for the storm post effect), a rocket crew module, or seated inside the landing capsule.
+        /// The capsule and crew modules carry their own atmosphere, so no room exists at that cell.
+        /// </summary>
+        internal static bool IsSheltered(Vector3 cameraPosition)
+        {
+            if (InventoryManager.ParentHuman?.ParentSlot?.Parent is LanderCapsule)
+                return true;
+            var grid = new WorldGrid(cameraPosition);
+            if (GridController.World != null && Cell.IsInCrewModule(grid, out _))
+                return true;
+            return AtmosphericsManager.Find(grid)?.Room != null;
+        }
+
         internal static bool IsToxicRainActive(Vector3 cameraPosition)
         {
             if (GameManager.IsBatchMode || WorldManager.CurrentWorldId != Const.TitanVTId)
@@ -217,9 +234,7 @@ namespace TitanVT
             var splashMain = _splash.main;
             splashMain.startColor = Dim(SplashColor, brightness);
 
-            // Hide while the camera is inside a room, same rule the game uses for the storm post effect.
-            Atmosphere atmosphere = AtmosphericsManager.Find(new WorldGrid(cameraPosition));
-            bool indoors = atmosphere?.Room != null;
+            bool indoors = IsSheltered(cameraPosition);
             _rainRenderer.enabled = !indoors;
             _splashRenderer.enabled = !indoors;
         }
