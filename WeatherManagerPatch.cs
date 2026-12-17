@@ -59,7 +59,7 @@ namespace TitanVT
         {
             if (WorldManager.CurrentWorldId == Const.TitanVTId)
             {
-                __result = WorldManager.DaysPast > 1;
+                __result = WorldManager.DaysPast > 3;
                 return false;
             }
             return true;

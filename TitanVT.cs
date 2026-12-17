@@ -11,6 +11,10 @@ namespace TitanVT
         {
             Harmony harmony = new Harmony("648f5c3d-8e5e-4563-b5ed-d38b24528485");
             harmony.PatchAll();
+
+            var rainObject = new GameObject("TitanVT_RainEffect");
+            DontDestroyOnLoad(rainObject);
+            rainObject.AddComponent<RainEffect>();
             Debug.Log("TitanVeiledTempest Loaded!");
         }
     }

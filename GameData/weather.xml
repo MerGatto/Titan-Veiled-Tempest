@@ -3,7 +3,7 @@
   <WeatherEvent Id="TitanToxicRain" WindSound="true">
     <Name Value="Acid Rain"/>
     <ParticleId Value="Rain"/>
-    <FirstStormDelay Value="1"/>
+    <FirstStormDelay Value="3"/>
     <CoolDown Min="1" Max="2"/>
     <StartDelay Min="0" Max="0"/>
     <Duration Min="180" Max="600"/>
@@ -12,7 +12,7 @@
     <MovementSpeedMultiplier Value="0.5"/>
     <DamageMultiplier Value="0.5"/>
     <StormEffect Speed="6" Size="12">
-      <RayMarch Size="0.33" Growth="0.4" Density="0.15"/>
+      <RayMarch Size="0.33" Growth="0.4" Density="0.04"/>
       <Layer1 Power="0.69" Multiplier="1" />
       <Layer2 Threshold="0.35" Power="2.8" Multiplier="8" MaskMultiplier="8"/>
       <Layer3 Threshold="0.1" Power="1.17" Multiplier="2"/>
@@ -21,7 +21,7 @@
       <Color3 r="255" g="255" b="255" a="255"/>
       <MaskColor r="157" g="134" b="120" a="180"/>
     </StormEffect>
-    <Fog>
+    <Fog StartDistance="20" EndDistance="110">
       <Color r="0.4" g="0.3" b="0" a="1"/>
     </Fog>
     <TemperatureOffset>

@@ -6,14 +6,15 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 ## Description
 "Titan: Veiled Tempest" is my attempt at creating a more challenging alternative to Europa, inspired by other Titan versions by *Vivien* and *murk*. This version features two different weather events:
 - **Acid Methane Rain (Volatiles)** - Most commonly occurring.
-- **Snow Storms** - Less frequent but still hazardous.
+- **Dust Storms** - Less frequent but still hazardous.
 
 These world settings can function independently, but for the intended experience, installing [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersLaunchPad) is required.
 
 ## Features with StationeersLaunchPad Installed
 - The **first weather event** occurs **after 1 day** instead of 7.
 - The **first weather event** is always **Acid Rain**.
-- **Acid Rain** and **Snow Storms** do *not* trigger forced follow-up events (e.g., 'Regular' rain).
+- **Acid Rain** and **Dust Storms** do *not* trigger forced follow-up events (e.g., 'Regular' rain).
+- **Visible Acid Rain** - Falling, wind-blown rain drops with splashes on terrain and structures. Stationeers no longer renders rain particles for weather events, so the mod brings its own. The rain stops at roofs and is hidden while you are inside a room.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
 [Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)
@@ -24,7 +25,7 @@ For an added challenge, consider using **Free Lunch's Structure Thermodynamics m
 - **Solar power is ineffective** due to frequent storms, but **wind power is reliable**.
 - **Coal is rare on the surface** but can be found using **deep miners**.
 - **Oxite ice is scarce**, but **Nitric ice can substitute** for furnace usage.
-- **Leverage the cold atmosphere**—**Gas Fuel Generators** are easier to set up.
+- **Leverage the cold atmosphere**â€”**Gas Fuel Generators** are easier to set up.
 
 ## Disclaimer
 The Terrain Data for this world is currently just a copy of Europa.  
