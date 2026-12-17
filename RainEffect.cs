@@ -89,13 +89,13 @@ namespace TitanVT
             UpdateRain(camera);
         }
 
-        private static Camera GetCamera()
+        internal static Camera GetCamera()
         {
             CameraController controller = CameraController.Instance;
             return controller != null ? controller.MainCamera : null;
         }
 
-        private static bool IsToxicRainActive(Vector3 cameraPosition)
+        internal static bool IsToxicRainActive(Vector3 cameraPosition)
         {
             if (GameManager.IsBatchMode || WorldManager.CurrentWorldId != Const.TitanVTId)
                 return false;

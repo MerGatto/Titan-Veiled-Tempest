@@ -15,6 +15,7 @@ namespace TitanVT
             var rainObject = new GameObject("TitanVT_RainEffect");
             DontDestroyOnLoad(rainObject);
             rainObject.AddComponent<RainEffect>();
+            rainObject.AddComponent<RainSound>();
             Debug.Log("TitanVeiledTempest Loaded!");
         }
     }

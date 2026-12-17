@@ -53,6 +53,10 @@
           <HintPath>$(StationeersDirectory)\rocketstation_Data\Managed\UnityEngine.ParticleSystemModule.dll</HintPath>
           <Private>False</Private>
         </Reference>
+        <Reference Include="UnityEngine.AudioModule">
+          <HintPath>$(StationeersDirectory)\rocketstation_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
+          <Private>False</Private>
+        </Reference>
         <Reference Include="UnityEngine.AnimationModule">
           <HintPath>$(StationeersDirectory)\rocketstation_Data\Managed\UnityEngine.AnimationModule.dll</HintPath>
           <Private>False</Private>
