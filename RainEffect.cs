@@ -29,6 +29,10 @@ namespace TitanVT
         private const float NightBrightness = 0.2f;
         private const float OverlayFarClip = 100f;      // drops never get further away than this
         private const string BorrowedLayerName = "CharacterCreation";
+        private const int DefaultLayer = 0;
+        // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are drawn
+        // before window glass, so the glass blends over them instead of hiding them via its depth.
+        private const int DropRenderQueue = 2501;
         private static readonly Color DropColor = new Color(0.95f, 0.95f, 0.75f, 0.8f);   // sickly acid tint
         private static readonly Color SplashColor = new Color(0.95f, 0.95f, 0.75f, 0.6f);
 
@@ -52,6 +56,12 @@ namespace TitanVT
         // the drops. So the rain lives on its own layer and is drawn by an overlay camera after the haze.
         private int _rainLayer = -1;
         private Camera _overlayCamera;
+
+        // Indoors the overlay can't be used: it has no depth from the main camera, so drops would be drawn
+        // over walls. There the main camera draws the rain (depth-tested, so it shows through open doors
+        // and windows) and drops that strayed into any room are removed.
+        private bool _sheltered;
+        private ParticleSystem.Particle[] _particles;
 
         private void Update()
         {
@@ -97,7 +107,7 @@ namespace TitanVT
                 _rain.Play(true);
 
             UpdateRain(camera);
-            UpdateOverlayCamera(camera, _rainRenderer.enabled);
+            UpdateOverlayCamera(camera, !_sheltered);
         }
 
         private void UpdateOverlayCamera(Camera main, bool visible)
@@ -107,6 +117,18 @@ namespace TitanVT
 
             // The game rewrites the main camera's mask (e.g. first/third person), so re-apply every frame.
             main.cullingMask &= ~(1 << _rainLayer);
+
+            // Outside, the overlay draws the rain above the storm haze. When sheltered (no haze indoors) the
+            // drops move to the Default layer so the main camera draws them, depth-tested against the walls.
+            // Moving the drops is more reliable than adding our layer to the main camera's mask, which the
+            // game may overwrite later in the frame.
+            int dropLayer = visible ? _rainLayer : DefaultLayer;
+            if (_rain.gameObject.layer != dropLayer)
+            {
+                _rain.gameObject.layer = dropLayer;
+                _splash.gameObject.layer = dropLayer;
+                Debug.Log($"[TitanVT] RainEffect: {(visible ? "outdoors, overlay camera" : "sheltered, main camera")} draws the rain (layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
+            }
 
             if (_overlayCamera == null || _overlayCamera.transform.parent != main.transform)
             {
@@ -234,9 +256,36 @@ namespace TitanVT
             var splashMain = _splash.main;
             splashMain.startColor = Dim(SplashColor, brightness);
 
-            bool indoors = IsSheltered(cameraPosition);
-            _rainRenderer.enabled = !indoors;
-            _splashRenderer.enabled = !indoors;
+            _sheltered = IsSheltered(cameraPosition);
+            if (_sheltered)
+                CullDropsInRooms();
+        }
+
+        /// <summary>
+        /// Removes drops inside any room: the roof doesn't always catch them (particle collision skips
+        /// checks), and indoors the main camera draws them, so they would be seen through open doors.
+        /// Outside every room is the open world, where drops belong.
+        /// </summary>
+        private void CullDropsInRooms()
+        {
+            RoomController rooms = RoomController.World;
+            int count = _rain.particleCount;
+            if (rooms == null || count == 0)
+                return;
+            if (_particles == null || _particles.Length < _rain.main.maxParticles)
+                _particles = new ParticleSystem.Particle[_rain.main.maxParticles];
+            count = _rain.GetParticles(_particles, count);
+
+            bool changed = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (rooms.GetRoom(_particles[i].position) == null)
+                    continue;
+                _particles[i].remainingLifetime = -1f;
+                changed = true;
+            }
+            if (changed)
+                _rain.SetParticles(_particles, count);
         }
 
         // --- Construction ---------------------------------------------------
@@ -390,7 +439,7 @@ namespace TitanVT
                 material.SetInt("_ZWrite", 0);
                 material.EnableKeyword("_ALPHABLEND_ON");
             }
-            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            material.renderQueue = DropRenderQueue;
             return material;
         }
 
