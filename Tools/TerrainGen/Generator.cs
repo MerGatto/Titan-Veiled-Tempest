@@ -954,11 +954,13 @@ public static class Generator
         return img;
     }
 
-    /// Dark grey macro albedo in the same 0..0.125 range as the tuned Europa-based map:
-    /// brighter on sand and lakebeds, darker on rock.
+    /// Macro albedo, 1 m per pixel, in the same dark 0..0.125 range as the tuned Europa-based map:
+    /// brighter on sand and lakebeds, darker on rock. Each terrain class gets a hue around that brightness:
+    /// warm grey rock, tan plains, darker red-brown dune sand, pale yellowish evaporite on lakebeds.
+    /// Dithered, because the whole map only spans 32 of the 256 levels.
     static Image Colormap(Noise n, float[,] h, float[,] sand)
     {
-        const int size = 2048;
+        const int size = 4096;
         int step = N / size;
         var img = new Image(size, size, 3);
         Parallel.For(0, size, py =>
@@ -966,14 +968,40 @@ public static class Generator
             for (int px = 0; px < size; px++)
             {
                 int x = px * step, z = (size - 1 - py) * step;
+                float wx = x - Half, wz = z - Half;
                 float flat = 1 - Smoothstep(0.15f, 0.8f, Slope(h, x, z));
                 float v = 0.035f + 0.09f * Math.Clamp(0.5f * flat + 0.6f * sand[x, z], 0, 1);
-                v += 0.008f * n.Fbm((x - Half) / 120f, (z - Half) / 120f, 3);
-                v = Math.Clamp(v, 0, 0.125f);
-                img[px, py, 0] = v; img[px, py, 1] = v * 0.985f; img[px, py, 2] = v;
+                v += 0.008f * n.Fbm(wx / 120f, wz / 120f, 3);
+
+                BaseHeight(n, wx, wz, out _, out float basin);
+                float dune = Math.Clamp(sand[x, z] - basin, 0, 1);
+                float rock = 1 - flat;
+                // class weights -> tint (multiplies the grey level, about 1 on average)
+                float wRock = rock * (1 - basin), wDune = dune * flat, wBasin = basin * flat;
+                float wPlain = MathF.Max(0, 1 - wRock - wDune - wBasin);
+                float sum = wRock + wDune + wBasin + wPlain;
+                float tr = (wRock * 1.06f + wPlain * 1.16f + wDune * 1.22f + wBasin * 1.06f) / sum;
+                float tg = (wRock * 0.99f + wPlain * 1.00f + wDune * 0.93f + wBasin * 1.03f) / sum;
+                float tb = (wRock * 0.95f + wPlain * 0.80f + wDune * 0.74f + wBasin * 0.86f) / sum;
+                v *= (wRock + wPlain + wDune * 0.72f + wBasin) / sum;
+                // broad hue drift so large areas do not read as one flat colour
+                float drift = 0.06f * n.Fbm(wx / 700f + 31, wz / 700f - 17, 3);
+                tr *= 1 + drift; tb *= 1 - drift;
+
+                float dither = (DitherHash(px, py) - 0.5f) / 255f;
+                img[px, py, 0] = Math.Clamp(v * tr + dither, 0, 0.14f);
+                img[px, py, 1] = Math.Clamp(v * tg + dither, 0, 0.14f);
+                img[px, py, 2] = Math.Clamp(v * tb + dither, 0, 0.14f);
             }
         });
         return img;
+    }
+
+    static float DitherHash(int x, int y)
+    {
+        uint k = (uint)(x * 73856093 ^ y * 19349663);
+        k = (k ^ (k >> 13)) * 1274126177u;
+        return ((k ^ (k >> 16)) & 0xFFFF) / 65536f;
     }
 
     /// Tangent-space macro normals, R = -dh/dx, G = -dh/dz (north up), same convention as Europa's map.
@@ -1373,7 +1401,7 @@ public static class Generator
     }
 
     /// Minimap tinted by named region; liquid methane in solid blue (darker = deeper) with a white shoreline;
-    /// POIs yellow, spawns red.
+    /// POIs yellow and numbered, spawns red as S1.., with a legend naming each on the right.
     static Image Overview(float[,] h, float[,] water, Image named, List<Poi> pois, List<Spawn> spawns)
     {
         var mini = Minimap(h);
@@ -1402,20 +1430,59 @@ public static class Generator
                 for (int c = 0; c < 3; c++)
                     img[x, y, c] = mini[x, y, c] * 0.7f + named[x, y, c] * 0.3f;
             }
-        void Dot(float wx, float wz, float r, float g, float b, int size)
+        // Doubled map with numbered markers (spawns S1.., POIs 1..) and a legend panel on the right.
+        const int scale = 2, mapPx = 512 * scale, panelW = 470, line = 19;
+        var outImg = new Image(mapPx + panelW, mapPx, 3);
+        for (int y = 0; y < mapPx; y++)
+            for (int x = 0; x < mapPx + panelW; x++)
+                for (int c = 0; c < 3; c++)
+                    outImg[x, y, c] = x < mapPx ? img[x / scale, y / scale, c] : 0.12f;
+
+        var spawnCol = (1f, 0.25f, 0.2f);
+        var poiCol = (1f, 0.9f, 0.1f);
+        var white = (0.95f, 0.95f, 0.95f);
+        void Marker(int px, int py, (float r, float g, float b) col, int size)
         {
-            int px = (int)((wx + Half) / 8), py = 511 - (int)((wz + Half) / 8);
-            for (int dy = -size; dy <= size; dy++)
-                for (int dx = -size; dx <= size; dx++)
+            for (int dy = -size - 1; dy <= size + 1; dy++)
+                for (int dx = -size - 1; dx <= size + 1; dx++)
                 {
                     int x = px + dx, y = py + dy;
-                    if (x < 0 || y < 0 || x >= 512 || y >= 512) continue;
-                    img[x, y, 0] = r; img[x, y, 1] = g; img[x, y, 2] = b;
+                    if (x < 0 || y < 0 || x >= outImg.Width || y >= mapPx) continue;
+                    bool rim = Math.Abs(dx) > size || Math.Abs(dy) > size;
+                    outImg[x, y, 0] = rim ? 0.05f : col.r; outImg[x, y, 1] = rim ? 0.05f : col.g; outImg[x, y, 2] = rim ? 0.05f : col.b;
                 }
         }
-        foreach (var p in pois) Dot(p.X, p.Z, 1, 1, 0, 3);
-        foreach (var s in spawns) Dot(s.X, s.Z, 1, 0, 0, 4);
-        return img;
+        (int x, int y) ToPx(float wx, float wz) => ((int)((wx + Half) / 8 * scale), mapPx - 1 - (int)((wz + Half) / 8 * scale));
+        void OnMap(float wx, float wz, string label, (float r, float g, float b) col, int size)
+        {
+            var (px, py) = ToPx(wx, wz);
+            Marker(px, py, col, size);
+            // label to the right, or to the left near the east edge
+            int w = PixelFont.Measure(label, 2);
+            int lx = px + size + 4 + w < mapPx ? px + size + 4 : px - size - 4 - w;
+            PixelFont.Draw(outImg, lx, py - PixelFont.GlyphH, label, 2, col, outline: true);
+        }
+        for (int i = 0; i < pois.Count; i++) OnMap(pois[i].X, pois[i].Z, $"{i + 1}", poiCol, 4);
+        for (int i = 0; i < spawns.Count; i++) OnMap(spawns[i].X, spawns[i].Z, $"S{i + 1}", spawnCol, 6);
+
+        int maxChars = (panelW - 70) / ((PixelFont.GlyphW + 1) * 2);
+        string Fit(string t) => t.Length <= maxChars ? t : t[..(maxChars - 2)] + "..";
+        int ly = 14, lx0 = mapPx + 16;
+        void Heading(string t) { PixelFont.Draw(outImg, lx0, ly, t, 2, white); ly += line + 6; }
+        void Entry(string id, string name, (float r, float g, float b) col)
+        {
+            PixelFont.Draw(outImg, lx0, ly, id, 2, col);
+            PixelFont.Draw(outImg, lx0 + 48, ly, Fit(name), 2, white);
+            ly += line;
+        }
+        Heading("SPAWNS");
+        for (int i = 0; i < spawns.Count; i++) Entry($"S{i + 1}", spawns[i].Name, spawnCol);
+        ly += 12;
+        Heading("POINTS OF INTEREST");
+        for (int i = 0; i < pois.Count; i++) Entry($"{i + 1}", pois[i].Name, poiCol);
+        ly += 12;
+        PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
+        return outImg;
     }
 
     static string Snippets(List<Poi> pois, List<Spawn> spawns)

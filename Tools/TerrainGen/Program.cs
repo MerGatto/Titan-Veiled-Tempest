@@ -12,6 +12,7 @@ public static class Program
                 TerrainGen generate <worldDir> [seed]   build terrain chunks + textures into GameData/Worlds/<world>
                 TerrainGen decode <terrainDir> <out.png> heightmap preview + stats of existing chunks
                 TerrainGen roundtrip <terrainDir> <tmpDir> decode, re-encode, decode again and compare
+                TerrainGen sand <textureDir> [seed]     write the tileable sand detail texture set
                 """);
             return 1;
         }
@@ -46,6 +47,9 @@ public static class Program
                 Console.WriteLine($"height error: max {maxErr:F3} m, mean {sum / n:F4} m");
                 break;
             }
+            case "sand":
+                SandTextures.Write(args[1], args.Length > 2 ? int.Parse(args[2]) : 1337);
+                break;
             case "generate":
                 Generator.Run(args[1], args.Length > 2 ? int.Parse(args[2]) : 1337);
                 break;
