@@ -22,6 +22,7 @@ namespace TitanVT
         public const string TitanVTId = "TitanVT";
         public const string TitanMethaneTempestId = "TitanMethaneTempest";
         public const string TitanDustStormId = "TitanDustStorm";
+        public const string TitanStrongWindsId = "TitanStrongWinds";
 
         // Only Methane Tempests before this day: new players meet the dust storm after a week, like vanilla's quiet start.
         public const int RainOnlyDays = 7;
@@ -35,21 +36,27 @@ namespace TitanVT
     [UsedImplicitly]
     public static class WeatherManager_StopCurrentWeatherEvent_Patch
     {
+        private static readonly int StrongWindsHash = Animator.StringToHash(Const.TitanStrongWindsId);
         private static readonly int DustStormHash = Animator.StringToHash(Const.TitanDustStormId);
 
-        // The dust storm is the storm's gust front: its rain follows at once, so the end of the dust storm
-        // starts a Methane Tempest with no warning. Every way an event ends (its time running out, the
+        // A storm comes as a chain: Strong Winds warn of it, the dust storm is its gust front, and its rain
+        // follows at once. So the end of the winds starts the dust storm, and the end of the dust storm starts
+        // a Methane Tempest, each with no warning. Every way an event ends (its time running out, the
         // `storm stop` command, the game's own cloud follow-ups) comes through here. The event is cleared
-        // inside the call, so the prefix notes which one it was.
-        public static void Prefix(out bool __state)
+        // inside the call, so the prefix notes which one follows (null: none).
+        public static void Prefix(out string __state)
         {
-            __state = WorldManager.CurrentWorldId == Const.TitanVTId
-                      && GameManager.RunSimulation
-                      && WeatherManager.IsWeatherEventRunning
-                      && WeatherManager.CurrentWeatherEvent?.IdHash == DustStormHash;
+            __state = null;
+            if (WorldManager.CurrentWorldId != Const.TitanVTId || !GameManager.RunSimulation || !WeatherManager.IsWeatherEventRunning)
+                return;
+            int ending = WeatherManager.CurrentWeatherEvent?.IdHash ?? 0;
+            if (ending == StrongWindsHash)
+                __state = Const.TitanDustStormId;
+            else if (ending == DustStormHash)
+                __state = Const.TitanMethaneTempestId;
         }
 
-        public static void Postfix(bool __state)
+        public static void Postfix(string __state)
         {
             if (WorldManager.CurrentWorldId == Const.TitanVTId)
             {
@@ -71,12 +78,21 @@ namespace TitanVT
                 globalGasMix.Add(iceClouds, AtmosphereHelper.MatterState.All);
                 iceClouds.ClearQuantities(AtmosphereHelper.MatterState.All);
 
-                // A dust storm's rain follows at once.
-                WeatherEvent tempest = DataCollection.Get<WeatherEvent>(Animator.StringToHash(Const.TitanMethaneTempestId));
-                if (__state && !WeatherManager.IsWeatherEventRunning && tempest != null)
+                // The next link of the storm chain follows at once.
+                WeatherEvent next = __state != null ? DataCollection.Get<WeatherEvent>(Animator.StringToHash(__state)) : null;
+                if (next != null && !WeatherManager.IsWeatherEventRunning)
                 {
-                    ConsoleWindow.Print("Dust storm passed: Methane Tempest follows");
-                    WeatherManager.ImmediatelyActivateWeatherEvent(tempest);
+                    ConsoleWindow.Print($"Storm chain: {__state} follows");
+                    // One storm blowing on: the next link keeps the wind's direction (the game would roll a new one).
+                    WeatherManager_GetStormDirection_Patch.Carried = WeatherManager.StormDirectionVector;
+                    try
+                    {
+                        WeatherManager.ImmediatelyActivateWeatherEvent(next);
+                    }
+                    finally
+                    {
+                        WeatherManager_GetStormDirection_Patch.Carried = null;
+                    }
                 }
             }
         }
@@ -114,8 +130,18 @@ namespace TitanVT
     [UsedImplicitly]
     public static class WeatherManager_GetStormDirection_Patch
     {
+        // Set by the storm chain while it starts its next link: the direction the wind already blows from.
+        internal static Vector3? Carried;
+
         public static void Postfix(ref Vector3 __result)
         {
+            if (Carried is Vector3 carried)
+            {
+                // Only the compass direction carries over; the rain adds its own downward slant below.
+                var flat = new Vector3(carried.x, 0f, carried.z);
+                if (flat.sqrMagnitude > 1e-6f)
+                    __result = flat.normalized;
+            }
             if (WeatherManager.CurrentWeatherEvent.IdHash == Animator.StringToHash(Const.TitanMethaneTempestId))
             {
                 Debug.Log("Forcing Storm direction down for TitanMethaneTempest");

@@ -6,14 +6,14 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 ## Description
 "Titan: Veiled Tempest" is my attempt at creating a more challenging alternative to Europa, inspired by other Titan versions by *Vivien* and *murk*. This version features two different weather events:
 - **Methane Tempest** - cryogenic downpours of liquid methane (Volatiles). Most commonly occurring.
-- **Dust Storms** - Less frequent but still hazardous.
+- **Dust Storms** - less frequent but far more dangerous: they slow you to a crawl, damage structures and can overload wind turbines. **Strong Winds** always blow first, so you can hear one coming.
 
 These world settings can function independently, but for the intended experience, installing [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersLaunchPad) is required.
 
 ## Features with StationeersLaunchPad Installed
 - The **first weather event** occurs **after 1 day** instead of 7.
 - For the **first 7 days** every weather event is a **Methane Tempest**.
-- Every **Dust Storm** is followed at once by a **Methane Tempest**: its rain arrives as the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
+- Storms come as a chain: **Strong Winds** (a light dust haze and a rising wind, harmless) turn into a **Dust Storm**, and its **Methane Tempest** follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
 - **Visible Methane Rain** - Falling, wind-blown rain drops with splashes on terrain and structures. Stationeers no longer renders rain particles for weather events, so the mod brings its own. The rain stops at roofs and is hidden while you are inside a room.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  

@@ -508,12 +508,13 @@
       </GlobalAtmosphere>
 
       <!--note: weather events are chosen randomly, listing the same event multiple times increases  the odds of it being picked-->
-      <!--so with the current setting you will have a 20% chance of getting a storm event-->
+      <!--so with the current setting you will have a 20% chance of getting a storm event: Strong Winds, which always
+          turn into a Dust Storm, which is always followed by a Methane Tempest (WeatherManagerPatch.cs)-->
       <WeatherEvent Id="TitanMethaneTempest" />
       <WeatherEvent Id="TitanMethaneTempest" />
       <WeatherEvent Id="TitanMethaneTempest" />
       <WeatherEvent Id="TitanMethaneTempest" />
-      <WeatherEvent Id="TitanDustStorm" />
+      <WeatherEvent Id="TitanStrongWinds" />
 
       <CelestialConstants TimeScale="0.00565" BodyScale="2">
         <TimeOffset Minutes="6" Seconds="0" />
