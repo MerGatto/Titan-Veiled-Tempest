@@ -24,7 +24,7 @@ For an added challenge, consider using **Free Lunch's Structure Thermodynamics m
 - **Beware of airlocks!** Methane Tempests leave **liquid methane puddles**: they do *not* count towards room pressure, and they are **flammable** once they meet your base's oxygen. Use a **custom airlock script** or a **manual airlock with a liquid drain**.
 - **Solar power is ineffective** due to frequent storms, but **wind power is reliable**.
 - **Coal is plentiful**, but **gold, silver and lead are scarce** on the surface: find them with **deep miners**. The sea beds hold **coal and iron together**, everything for steel in one drill.
-- **Oxite ice is scarce**, but **Nitric ice can substitute** for furnace usage.
+- **There is no Oxite on Titan**, but **Nitric ice can substitute** for furnace usage.
 - **Leverage the cold atmosphere**—**Gas Fuel Generators** are easier to set up.
 
 ## The Map
@@ -58,6 +58,9 @@ A second set runs against the installed game (the `StationeersDirectory` in `Tit
 dotnet test Tests/TitanVT.GameTests
 ```
 It checks that every Harmony patch still finds its method and that its arguments bind, that the private fields the mod reads by name still exist, and the sea against the game's own chemistry: the sea stays liquid at the surface pressures it sees, sea cells hold their cover gas at the planet's pressure, drain pipes read the sea pressure without boiling, and the night air stays above methane's condensation point. Every weather event in `weather.xml` is run over a full day against the game's phase curves: none may freeze the methane or liquefy the nitrogen, dry ones must not rain methane, and the Methane Tempest must. Unity itself is not running, so game code that needs the engine is not covered.
+
+## Development note
+I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
 
 ## Credits
 - [Vivien](https://steamcommunity.com/profiles/76561198187662981/) and [murk](https://steamcommunity.com/id/iammurk) for the original inspiration

@@ -2,7 +2,7 @@
 <ModMetadata xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Name>Titan: Veiled Tempest</Name>
   <Author>MerGatto</Author>
-  <Version>0.4.1</Version>
+  <Version>1.0.0</Version>
   <Description>
 [h1]Titan -  Veiled Tempest[/h1]
 [b]WARNING:[/b] This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin.
@@ -31,7 +31,7 @@ For an added challenge, consider using  [url=https://steamcommunity.com/sharedfi
 [*][b]Beware of airlocks![/b] Methane Tempests leave [b]liquid methane puddles[/b]: they do [b]not[/b] count towards room pressure, and they are [b]flammable[/b] once they meet your base's oxygen. Use a [b]custom airlock script[/b] or a [b]manual airlock with a liquid drain[/b].
 [*][b]Solar power is ineffective[/b] due to frequent storms, but [b]wind power is reliable[/b].
 [*][b]Coal is plentiful[/b], but [b]gold, silver and lead are scarce[/b] on the surface: find them with [b]deep miners[/b]. The sea beds hold [b]coal and iron together[/b], everything for steel in one drill.
-[*][b]Oxite ice is scarce[/b], but [b]Nitric ice can substitute[/b] for furnace usage.
+[*][b]There is no Oxite on Titan[/b], but [b]Nitric ice can substitute[/b] for furnace usage.
 [*][b]Leverage the cold atmosphere[/b]—[b]Gas Fuel Generators[/b] are easier to set up.
 [/list]
 
@@ -48,6 +48,9 @@ Titan has its own terrain, modelled on features of the real moon:
 [/list]
 Six start locations (Dragonfly Fields, Selk Crater, Mayda Insula, Winnipeg Pits, Huygens Rest, Ligeia Shore), plus new named regions, points of interest and deep mining regions.
 
+[h2]Development note[/h2]
+I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
+
 [h2]Credits[/h2]
 [list]
 [*][url=https://steamcommunity.com/profiles/76561198187662981/]Vivien[/url] and [url=https://steamcommunity.com/id/iammurk]murk[/url] for the original inspiration
@@ -58,7 +61,42 @@ Six start locations (Dragonfly Fields, Selk Crater, Mayda Insula, Winnipeg Pits,
 [b]Enjoy the challenge![/b] Feel free to contribute or provide feedback!
 </Description>
 <ChangeLog>
-Removed excessive debug logs
+[h2]1.0.0 - The big Titan update[/h2]
+
+[h3]A whole new map[/h3]
+[list]
+[*]Titan has its own terrain now instead of Europa's, built around real features of the moon: Kraken Mare, Ligeia Mare, Mayda Insula, the Magic Islands, the Belet dunes, the Mithrim mountains, the Sotra Patera cryovolcano, Selk and Ksa craters and more.
+[*]New named regions and points of interest, each with a short description.
+[*]Six new start locations: Dragonfly Fields, Selk Crater, Mayda Insula, Winnipeg Pits, Huygens Rest and Ligeia Shore.
+[*]New orange-brown sand ground with wind ripples and ice pebbles, and a much smaller download.
+[/list]
+
+[h3]Seas of liquid methane[/h3]
+[list]
+[*]Kraken Mare, Ligeia Mare, the Winnipeg crater lakes and the Vid Flumina gorges are filled with real liquid methane.
+[*]You can swim in it, and the gas jetpack works underwater.
+[*]A floor drain placed under the sea fills its pipe with liquid methane, a ready supply of fuel and coolant.
+[*]Dark, rippling surface and a murky view underwater. Rain splashes on the surface and doesn't follow you down.
+[/list]
+
+[h3]Weather[/h3]
+[list]
+[*]The acid rain is now the [b]Methane Tempest[/b]: visible, wind-blown rain with its own sound, and you can see it through open doors and windows. It leaves flammable liquid methane puddles behind.
+[*]Storms come as a chain: [b]Strong Winds[/b] warn you first, then the [b]Dust Storm[/b] hits, and a Methane Tempest follows once the dust clears, so you can get out and repair.
+[*]Dust storms no longer drop the air cold enough to freeze it.
+[*]A quiet first week: before day 7 every weather event is a Methane Tempest.
+[/list]
+
+[h3]Resources[/h3]
+[list]
+[*]Rebalanced ore and ice distribution: what you find depends on where you dig (coal and volatiles on the sea floors, ice and lead along the shores, ice and precious metals in the river beds, silicon on the river delta, nitrice at the nitrogen vents).
+[*]Deep mining reworked into many smaller deposits, so every ore can be found in several places. Sea floors and dune fields hold coal and iron together, everything for steel in one drill.
+[*]Ore amounts fixed: they were lower than intended. Surface ore is up by about a third and deep ore has roughly doubled.
+[*]Oxite no longer spawns (Titan has no free oxygen). Nitrice takes its place.
+[*]A trace of hydrogen in the atmosphere.
+[/list]
+
+[b]Start a new world[/b] to play the new map. Older saves were made on the old terrain.
 </ChangeLog>
   <WorkshopHandle>3418110764</WorkshopHandle>
   <Tags>
