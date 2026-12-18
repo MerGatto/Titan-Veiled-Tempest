@@ -58,7 +58,13 @@ public static class Generator
 
     // Ligeia Mare, with the "Magic Islands" fizz mounds on its eastern floor
     static readonly Blob Ligeia = new(900, 980, 420, 300, -30, 0.18f, 2);
-    static readonly (float x, float z) MagicIslands = (1140, 840);
+    static readonly (float x, float z) MagicIslands = (1060, 920);
+    // Islets as (offset x, offset z, radius, height) from the field centre, all in metres.
+    static readonly (float x, float z, float r, float h)[] MagicIslets =
+    {
+        (0, 0, 60, 20), (70, -55, 42, 14), (-85, 30, 48, 17), (-20, 95, 38, 12),
+        (95, 50, 32, 10), (-60, -80, 35, 13), (20, -120, 26, 9), (140, -10, 22, 8),
+    };
     const float LigeiaFloor = 64;
 
     // Upland plateau and dune sea
@@ -271,6 +277,7 @@ public static class Generator
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
+        Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
         Log("wrote " + Path.GetFullPath(preview));
     }
@@ -481,12 +488,24 @@ public static class Generator
         h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin);
         h = ApplyBasin(n, Ligeia, LigeiaFloor, h, wx, wz, wpx, wpz, ref sand, ref basin);
 
-        // Magic Islands: a patch of low mounds on the Ligeia floor.
+        // Magic Islands: an archipelago of steep-sided, flat-topped islets standing out of the Ligeia floor.
+        // Islets are combined with max() so neighbours merge into one landmass instead of meeting in a seam,
+        // and kept on the open floor (basin near 1) away from the shoreline terraces.
         float dmi = Dist(wx, wz, MagicIslands.x, MagicIslands.z);
-        if (dmi < 170)
+        if (dmi < 240 && basin > 0)
         {
-            var (f1, _, id) = n.Worley(wx / 38f + 50, wz / 38f);
-            h += (id % 3 != 0 ? 3.2f : 1.3f) * Smoothstep(0.4f, 0.08f, f1) * Smoothstep(170, 100, dmi) * basin;
+            float rough = 1 + 0.22f * n.Fbm(wx / 30f + 8, wz / 30f, 3); // ragged coastline
+            float islets = 0;
+            foreach (var (ox, oz, rad, top) in MagicIslets)
+            {
+                float r = Dist(wx, wz, MagicIslands.x + ox, MagicIslands.z + oz) * rough / rad;
+                if (r > 1.6f) continue;
+                float islet = top * Smoothstep(1.0f, 0.45f, r)                          // flanks up to a flat top
+                            + 2.5f * Smoothstep(1.6f, 1.0f, r)                          // low apron around the foot
+                            + 3 * Smoothstep(0.5f, 0.1f, r) * n.Fbm(wx / 25f, wz / 25f + 3, 3); // rough tableland
+                islets = MathF.Max(islets, islet);
+            }
+            h += islets * Smoothstep(0.75f, 1.0f, basin);
         }
 
         // Elivagar delta: a fan built out onto the Kraken floor, cut by radiating distributaries.
