@@ -21,13 +21,32 @@ namespace TitanVT
     {
         public const string TitanVTId = "TitanVT";
         public const string TitanMethaneTempestId = "TitanMethaneTempest";
+        public const string TitanDustStormId = "TitanDustStorm";
+
+        // Only Methane Tempests before this day: new players meet the dust storm after a week, like vanilla's quiet start.
+        public const int RainOnlyDays = 7;
+
     }
 
     [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopCurrentWeatherEvent))]
     [UsedImplicitly]
     public static class WeatherManager_StopCurrentWeatherEvent_Patch
     {
-        public static void Postfix()
+        private static readonly int DustStormHash = Animator.StringToHash(Const.TitanDustStormId);
+
+        // The dust storm is the storm's gust front: its rain follows at once, so the end of the dust storm
+        // starts a Methane Tempest with no warning. Every way an event ends (its time running out, the
+        // `storm stop` command, the game's own cloud follow-ups) comes through here. The event is cleared
+        // inside the call, so the prefix notes which one it was.
+        public static void Prefix(out bool __state)
+        {
+            __state = WorldManager.CurrentWorldId == Const.TitanVTId
+                      && GameManager.RunSimulation
+                      && WeatherManager.IsWeatherEventRunning
+                      && WeatherManager.CurrentWeatherEvent?.IdHash == DustStormHash;
+        }
+
+        public static void Postfix(bool __state)
         {
             if (WorldManager.CurrentWorldId == Const.TitanVTId)
             {
@@ -48,6 +67,14 @@ namespace TitanVT
                 var iceClouds = (GlobalGasMix)info.GetValue(null);
                 globalGasMix.Add(iceClouds, AtmosphereHelper.MatterState.All);
                 iceClouds.ClearQuantities(AtmosphereHelper.MatterState.All);
+
+                // A dust storm's rain follows at once.
+                WeatherEvent tempest = DataCollection.Get<WeatherEvent>(Animator.StringToHash(Const.TitanMethaneTempestId));
+                if (__state && !WeatherManager.IsWeatherEventRunning && tempest != null)
+                {
+                    ConsoleWindow.Print("Dust storm passed: Methane Tempest follows");
+                    WeatherManager.ImmediatelyActivateWeatherEvent(tempest);
+                }
             }
         }
     }
@@ -72,9 +99,9 @@ namespace TitanVT
     {
         public static void Postfix(ref WeatherEvent __result)
         {
-            if (WorldManager.CurrentWorldId == Const.TitanVTId && WorldManager.DaysPast < 5)
+            if (WorldManager.CurrentWorldId == Const.TitanVTId && WorldManager.DaysPast < Const.RainOnlyDays)
             {
-                Debug.Log("Forcing Storm to TitanMethaneTempest in first 5 days");
+                Debug.Log($"Forcing Storm to TitanMethaneTempest in first {Const.RainOnlyDays} days");
                 __result = DataCollection.Get<WeatherEvent>(Animator.StringToHash(Const.TitanMethaneTempestId));
             }
         }

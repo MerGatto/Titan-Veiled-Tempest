@@ -12,8 +12,8 @@ These world settings can function independently, but for the intended experience
 
 ## Features with StationeersLaunchPad Installed
 - The **first weather event** occurs **after 1 day** instead of 7.
-- The **first weather event** is always a **Methane Tempest**.
-- **Methane Tempests** and **Dust Storms** do *not* trigger forced follow-up events (e.g., 'Regular' rain).
+- For the **first 7 days** every weather event is a **Methane Tempest**.
+- Every **Dust Storm** is followed at once by a **Methane Tempest**: its rain arrives as the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
 - **Visible Methane Rain** - Falling, wind-blown rain drops with splashes on terrain and structures. Stationeers no longer renders rain particles for weather events, so the mod brings its own. The rain stops at roofs and is hidden while you are inside a room.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
