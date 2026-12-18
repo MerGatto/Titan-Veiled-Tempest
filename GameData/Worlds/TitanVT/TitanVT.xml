@@ -28,7 +28,8 @@
       <MaxSunIntensity>0.7</MaxSunIntensity>
       <Gravity>-1.35</Gravity>
       <StartingCondition>Default</StartingCondition>
-      <!-- The game takes only the veins from mineables.xml: OreDensity must be set here (see mineables.xml). -->
+      <!-- The veins come from the sets of the same id in mineables.xml; OreDensity is set only here
+           (how each value is worked out: mineables.xml). -->
       <Minables Id="TitanVTMinablesSurface" OreDensity="1.33">
         <Surface Value="true"/>
         <Conditions Operator="None">

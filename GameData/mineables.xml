@@ -17,8 +17,8 @@
 
         Vein shapes are vanilla; only Weight differs (vanilla weight x multiplier). Veins at 1x use the
         vanilla ids. OreDensity = Europa density x (sum of weight*MaxSize after / before), so that the
-        multipliers above hold for each ore. The game copies only the veins from here: each OreDensity
-        must be repeated on the world's own Minables entry (TitanVT.xml), which is the one it uses.
+        multipliers above hold for each ore. The game copies only the veins from here, so the OreDensity
+        values worked out below are set on the world's own Minables entries (TitanVT.xml), and only there.
 
         Surface deposits round the liquid replace the planet-wide surface set in their regions (the map is
         drawn by Tools/TerrainGen, SurfaceDeposits.cs). Multipliers are against the planet-wide set, and
@@ -284,7 +284,7 @@
     </OreVein>
 
     <!-- Deep: Europa 1.0 x 2.057 -->
-    <Minables Id="TitanVTMinables" OreDensity="2.06">
+    <Minables Id="TitanVTMinables">
         <OreVein Id="TitanVTIronVein"/>
         <OreVein Id="TitanVTIceVein"/>
         <OreVein Id="TitanVTVolatilesVein"/>
@@ -299,7 +299,7 @@
         <OreVein Id="DefaultLeadVein"/>
     </Minables>
     <!-- Surface: Europa 0.6 x 2.212 -->
-    <Minables Id="TitanVTMinablesSurface" OreDensity="1.33">
+    <Minables Id="TitanVTMinablesSurface">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
         <OreVein Id="TitanVTVolatilesSurface"/>
@@ -314,9 +314,9 @@
         <OreVein Id="LeadSurface"/>
     </Minables>
 
-    <!-- Surface deposits (densities repeated in TitanVT.xml) -->
+    <!-- Surface deposits -->
     <!-- Sea floors: 1.33 x 46600 / 37120 -->
-    <Minables Id="TitanVTMinablesSeaFloor" OreDensity="1.67">
+    <Minables Id="TitanVTMinablesSeaFloor">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
         <OreVein Id="TitanVTVolatilesSeaFloor"/>
@@ -325,7 +325,7 @@
         <OreVein Id="TitanVTSiliconSurface"/>
     </Minables>
     <!-- Shorelines: 1.33 x 50240 / 37120 -->
-    <Minables Id="TitanVTMinablesShore" OreDensity="1.80">
+    <Minables Id="TitanVTMinablesShore">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceRich"/>
         <OreVein Id="TitanVTVolatilesShore"/>
@@ -340,7 +340,7 @@
         <OreVein Id="TitanVTLeadShore"/>
     </Minables>
     <!-- River beds: 1.33 x 43280 / 37120 -->
-    <Minables Id="TitanVTMinablesRiverBed" OreDensity="1.55">
+    <Minables Id="TitanVTMinablesRiverBed">
         <OreVein Id="TitanVTIronRiverBed"/>
         <OreVein Id="TitanVTIceRiverBed"/>
         <OreVein Id="TitanVTVolatilesSurface"/>
@@ -353,7 +353,7 @@
         <OreVein Id="LeadSurface"/>
     </Minables>
     <!-- Elivagar plain and delta: 1.33 x 52620 / 37120 -->
-    <Minables Id="TitanVTMinablesDelta" OreDensity="1.89">
+    <Minables Id="TitanVTMinablesDelta">
         <OreVein Id="TitanVTIronDelta"/>
         <OreVein Id="TitanVTIceRich"/>
         <OreVein Id="TitanVTVolatilesSurface"/>
@@ -368,7 +368,7 @@
         <OreVein Id="LeadSurface"/>
     </Minables>
     <!-- Nitrogen vents: 1.33 x 42120 / 37120 -->
-    <Minables Id="TitanVTMinablesNitrogenVents" OreDensity="1.51">
+    <Minables Id="TitanVTMinablesNitrogenVents">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
         <OreVein Id="TitanVTVolatilesVents"/>

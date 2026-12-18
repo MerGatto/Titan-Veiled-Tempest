@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Assets.Scripts;
 using ThingImport;
@@ -18,9 +19,9 @@ namespace TitanVT
         static float[] _levels;       // z rows of x, NaN = dry
         static int _grid;
         static float _originX, _originZ, _cell;
-        /// Lowest ground of each 2 m column under the liquid, per sea cell (index z * (grid - 1) + x): null where
-        /// the file has none (version 1 files, cells with no level), and then the ground is not checked.
-        static System.Collections.Generic.Dictionary<int, float[]> _ground;
+        /// Lowest ground of each 2 m column under the liquid, per sea cell (index z * (grid - 1) + x). Cells with
+        /// no level have no entry, and there the ground is not checked.
+        static Dictionary<int, float[]> _ground;
         static int _columns;
 
         /// Bumped on every load, so the surface knows to rebuild.
@@ -60,12 +61,12 @@ namespace TitanVT
                 int grid;
                 float ox, oz, cell;
                 int columns;
-                System.Collections.Generic.Dictionary<int, float[]> ground = null;
+                Dictionary<int, float[]> ground;
                 using (var r = new BinaryReader(File.OpenRead(path)))
                 {
                     if (new string(r.ReadChars(5)) != "TVSEA") throw new InvalidDataException("not a sea data file");
                     int version = r.ReadByte();
-                    if (version != 1 && version != 2) throw new InvalidDataException("sea data version " + version);
+                    if (version != 2) throw new InvalidDataException("sea data version " + version);
                     grid = r.ReadInt32();
                     if (grid < 2 || grid > 4096) throw new InvalidDataException("grid size " + grid);
                     ox = r.ReadSingle();
@@ -75,17 +76,14 @@ namespace TitanVT
                     levels = new float[grid * grid];
                     for (int i = 0; i < levels.Length; i++) levels[i] = r.ReadSingle();
                     columns = Mathf.RoundToInt(cell / 2f);
-                    if (version >= 2)
+                    int count = r.ReadInt32();
+                    ground = new Dictionary<int, float[]>(count);
+                    for (int b = 0; b < count; b++)
                     {
-                        int count = r.ReadInt32();
-                        ground = new System.Collections.Generic.Dictionary<int, float[]>(count);
-                        for (int b = 0; b < count; b++)
-                        {
-                            int index = r.ReadInt32();
-                            var block = new float[columns * columns];
-                            for (int k = 0; k < block.Length; k++) block[k] = r.ReadUInt16() * 0.01f;
-                            ground[index] = block;
-                        }
+                        int index = r.ReadInt32();
+                        var block = new float[columns * columns];
+                        for (int k = 0; k < block.Length; k++) block[k] = r.ReadUInt16() * 0.01f;
+                        ground[index] = block;
                     }
                 }
 
@@ -98,11 +96,7 @@ namespace TitanVT
                 _levels = levels;
                 _world = world;
                 Version++;
-                Debug.Log($"[TitanVT] sea data: {grid}x{grid} vertices, {cell} m apart, " +
-                          (ground != null ? $"ground under {ground.Count} cells, " : "no ground data, ") + $"from {path}");
-                // Spot checks: southern Kraken should read its sea level, dry ground NaN.
-                foreach (var p in new[] { new Vector3(-430, 0, -600), new Vector3(-1020, 0, -120), new Vector3(0, 0, 0) })
-                    Debug.Log($"[TitanVT] methane level at ({p.x}, {p.z}): {At(p)} m (NaN = dry)");
+                Debug.Log($"[TitanVT] sea data: {grid}x{grid} vertices, {cell} m apart, from {path}");
             }
             catch (Exception e)
             {
