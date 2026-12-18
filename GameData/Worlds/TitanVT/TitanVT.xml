@@ -42,30 +42,35 @@
         <Region Id="TitanVTOutOfBounds"/>
       </PlayableArea>
 
-      <StartLocation Id="TitanVTSpawnKrakenShore">
-        <Name Key="TitanVTSpawnKrakenShoreName"/>
-        <Description Key="TitanVTSpawnKrakenShoreDescription"/>
-        <Position x="-474" y="-196"/>
-      </StartLocation>
       <StartLocation Id="TitanVTSpawnBeletCorridor">
         <Name Key="TitanVTSpawnBeletCorridorName"/>
         <Description Key="TitanVTSpawnBeletCorridorDescription"/>
-        <Position x="182" y="-1134"/>
-      </StartLocation>
-      <StartLocation Id="TitanVTSpawnAdiriPlains">
-        <Name Key="TitanVTSpawnAdiriPlainsName"/>
-        <Description Key="TitanVTSpawnAdiriPlainsDescription"/>
-        <Position x="124" y="-260"/>
+        <Position x="250" y="-1150"/>
       </StartLocation>
       <StartLocation Id="TitanVTSpawnSelkCrater">
         <Name Key="TitanVTSpawnSelkCraterName"/>
         <Description Key="TitanVTSpawnSelkCraterDescription"/>
-        <Position x="1400" y="-498"/>
+        <Position x="1360" y="-470"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnLigeiaFloor">
-        <Name Key="TitanVTSpawnLigeiaFloorName"/>
-        <Description Key="TitanVTSpawnLigeiaFloorDescription"/>
-        <Position x="840" y="944"/>
+      <StartLocation Id="TitanVTSpawnMaydaInsula">
+        <Name Key="TitanVTSpawnMaydaInsulaName"/>
+        <Description Key="TitanVTSpawnMaydaInsulaDescription"/>
+        <Position x="-999" y="-174"/>
+      </StartLocation>
+      <StartLocation Id="TitanVTSpawnSikunCanyon">
+        <Name Key="TitanVTSpawnSikunCanyonName"/>
+        <Description Key="TitanVTSpawnSikunCanyonDescription"/>
+        <Position x="-1342" y="-1170"/>
+      </StartLocation>
+      <StartLocation Id="TitanVTSpawnMithrimPass">
+        <Name Key="TitanVTSpawnMithrimPassName"/>
+        <Description Key="TitanVTSpawnMithrimPassDescription"/>
+        <Position x="-680" y="1310"/>
+      </StartLocation>
+      <StartLocation Id="TitanVTSpawnSotraRim">
+        <Name Key="TitanVTSpawnSotraRimName"/>
+        <Description Key="TitanVTSpawnSotraRimDescription"/>
+        <Position x="629" y="727"/>
       </StartLocation>
 
       <RegionSet Id="TitanVTPlayableBounds">
@@ -77,50 +82,74 @@
 
       <RegionSet Id="TitanVTNamedRegions">
         <Texture Path="GameData/Worlds/TitanVT/Textures/titan_named_regions.png" Format="RGB24" LoadType="OnRequest"/>
-        <Region Id="TitanVTNamedRegionKrakenBasin" R="60" G="110" B="200">
-          <Name Key="TitanVTNamedRegionKrakenBasinName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionLigeiaBasin" R="40" G="170" B="220">
-          <Name Key="TitanVTNamedRegionLigeiaBasinName"/>
-        </Region>
         <Region Id="TitanVTNamedRegionMithrimMontes" R="150" G="80" B="60">
           <Name Key="TitanVTNamedRegionMithrimMontesName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionHoteiPlateau" R="200" G="140" B="60">
-          <Name Key="TitanVTNamedRegionHoteiPlateauName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSotraPatera" R="220" G="60" B="60">
-          <Name Key="TitanVTNamedRegionSotraPateraName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSelkCrater" R="230" G="200" B="60">
-          <Name Key="TitanVTNamedRegionSelkCraterName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionXanaduHighlands" R="170" G="200" B="90">
-          <Name Key="TitanVTNamedRegionXanaduHighlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionBeletDuneSea" R="120" G="70" B="30">
-          <Name Key="TitanVTNamedRegionBeletDuneSeaName"/>
+        <Region Id="TitanVTNamedRegionAngmarMontes" R="170" G="90" B="110">
+          <Name Key="TitanVTNamedRegionAngmarMontesName"/>
         </Region>
         <Region Id="TitanVTNamedRegionVidFlumina" R="70" G="180" B="160">
           <Name Key="TitanVTNamedRegionVidFluminaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionAdiriPlains" R="190" G="170" B="140">
-          <Name Key="TitanVTNamedRegionAdiriPlainsName"/>
+        <Region Id="TitanVTNamedRegionElivagarFlumina" R="90" G="130" B="110">
+          <Name Key="TitanVTNamedRegionElivagarFluminaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionShangriLaFlats" R="140" G="120" B="190">
-          <Name Key="TitanVTNamedRegionShangriLaFlatsName"/>
+        <Region Id="TitanVTNamedRegionTuiRegio" R="110" G="110" B="150">
+          <Name Key="TitanVTNamedRegionTuiRegioName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionHoteiPlateau" R="200" G="140" B="60">
+          <Name Key="TitanVTNamedRegionHoteiPlateauName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionGanesaMacula" R="90" G="60" B="140">
+          <Name Key="TitanVTNamedRegionGanesaMaculaName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionTortolaFacula" R="230" G="150" B="200">
+          <Name Key="TitanVTNamedRegionTortolaFaculaName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionSotraPatera" R="220" G="60" B="60">
+          <Name Key="TitanVTNamedRegionSotraPateraName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionLigeiaBasin" R="40" G="170" B="220">
+          <Name Key="TitanVTNamedRegionLigeiaBasinName"/>
         </Region>
         <Region Id="TitanVTNamedRegionMenrvaRise" R="100" G="150" B="60">
           <Name Key="TitanVTNamedRegionMenrvaRiseName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionWesternShelf" R="110" G="110" B="150">
-          <Name Key="TitanVTNamedRegionWesternShelfName"/>
+        <Region Id="TitanVTNamedRegionPungaStrand" R="30" G="140" B="200">
+          <Name Key="TitanVTNamedRegionPungaStrandName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionXanaduHighlands" R="170" G="200" B="90">
+          <Name Key="TitanVTNamedRegionXanaduHighlandsName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionPolaznikMacula" R="60" G="60" B="160">
+          <Name Key="TitanVTNamedRegionPolaznikMaculaName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionSelkCrater" R="230" G="200" B="60">
+          <Name Key="TitanVTNamedRegionSelkCraterName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionAdiriPlains" R="190" G="170" B="140">
+          <Name Key="TitanVTNamedRegionAdiriPlainsName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionKrakenBasin" R="60" G="110" B="200">
+          <Name Key="TitanVTNamedRegionKrakenBasinName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionSikunLabyrinthus" R="180" G="60" B="140">
+          <Name Key="TitanVTNamedRegionSikunLabyrinthusName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionFensalDunes" R="160" G="110" B="40">
+          <Name Key="TitanVTNamedRegionFensalDunesName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionAztlanErg" R="210" G="180" B="90">
+          <Name Key="TitanVTNamedRegionAztlanErgName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionBeletDuneSea" R="120" G="70" B="30">
+          <Name Key="TitanVTNamedRegionBeletDuneSeaName"/>
+        </Region>
+        <Region Id="TitanVTNamedRegionShangriLa" R="140" G="120" B="190">
+          <Name Key="TitanVTNamedRegionShangriLaName"/>
         </Region>
         <Region Id="TitanVTNamedRegionSenkyoLowlands" R="200" G="110" B="160">
           <Name Key="TitanVTNamedRegionSenkyoLowlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionOntarioShelf" R="90" G="130" B="110">
-          <Name Key="TitanVTNamedRegionOntarioShelfName"/>
         </Region>
         <Region Id="TitanVTNamedRegionNorthOutlands" R="80" G="80" B="80">
           <Name Key="TitanVTNamedRegionNorthOutlandsName"/>
@@ -138,16 +167,27 @@
 
       <RegionSet Id="TitanVTPoiRegions">
         <Texture Path="GameData/Worlds/TitanVT/Textures/titan_poi_regions.png" Format="RGB24" LoadType="OnRequest"/>
-        <Region Id="TitanVTPoiRegionDoomMons" R="0" G="250" B="0"/>
-        <Region Id="TitanVTPoiRegionSotraCaldera" R="125" G="0" B="125"/>
-        <Region Id="TitanVTPoiRegionSelkPeak" R="0" G="125" B="250"/>
-        <Region Id="TitanVTPoiRegionKsaCrater" R="125" G="125" B="0"/>
-        <Region Id="TitanVTPoiRegionKrakenFloor" R="125" G="125" B="250"/>
-        <Region Id="TitanVTPoiRegionLigeiaFloor" R="0" G="0" B="125"/>
-        <Region Id="TitanVTPoiRegionVidConfluence" R="0" G="0" B="250"/>
-        <Region Id="TitanVTPoiRegionHoteiSummit" R="0" G="125" B="0"/>
-        <Region Id="TitanVTPoiRegionGreatDune" R="0" G="125" B="125"/>
-        <Region Id="TitanVTPoiRegionXanaduSpire" R="0" G="250" B="125"/>
+        <Region Id="TitanVTPoiRegionRoofOfTitan" R="10" G="200" B="245"/>
+        <Region Id="TitanVTPoiRegionDoomMons" R="20" G="200" B="235"/>
+        <Region Id="TitanVTPoiRegionSotraPatera" R="30" G="200" B="225"/>
+        <Region Id="TitanVTPoiRegionMohiniFluctus" R="40" G="200" B="215"/>
+        <Region Id="TitanVTPoiRegionSelkMeltLake" R="50" G="200" B="205"/>
+        <Region Id="TitanVTPoiRegionSelkBreach" R="60" G="200" B="195"/>
+        <Region Id="TitanVTPoiRegionDragonflyField" R="70" G="200" B="185"/>
+        <Region Id="TitanVTPoiRegionKsaCrater" R="80" G="200" B="175"/>
+        <Region Id="TitanVTPoiRegionSoiCrater" R="90" G="200" B="165"/>
+        <Region Id="TitanVTPoiRegionWinnipegPits" R="100" G="200" B="155"/>
+        <Region Id="TitanVTPoiRegionKrakenDeep" R="110" G="200" B="145"/>
+        <Region Id="TitanVTPoiRegionThroatOfKraken" R="120" G="200" B="135"/>
+        <Region Id="TitanVTPoiRegionMaydaInsula" R="130" G="200" B="125"/>
+        <Region Id="TitanVTPoiRegionMagicIslands" R="140" G="200" B="115"/>
+        <Region Id="TitanVTPoiRegionVidGorges" R="150" G="200" B="105"/>
+        <Region Id="TitanVTPoiRegionElivagarDelta" R="160" G="200" B="95"/>
+        <Region Id="TitanVTPoiRegionBeletCrest" R="170" G="200" B="85"/>
+        <Region Id="TitanVTPoiRegionXanaduTor" R="180" G="200" B="75"/>
+        <Region Id="TitanVTPoiRegionSikunLabyrinth" R="190" G="200" B="65"/>
+        <Region Id="TitanVTPoiRegionHuygensRest" R="200" G="200" B="55"/>
+        <Region Id="TitanVTPoiRegionMenrvaRing" R="210" G="200" B="45"/>
       </RegionSet>
 
       <RegionSet Id="TitanVTDeepMiningRegions">
@@ -203,55 +243,110 @@
         <RegionSet Id="TitanVTDeepMiningRegions"/>
       </DeepMinablesRegionData>
 
+      <PointOfInterest Id="TitanVTPoiRoofOfTitan">
+        <Region Id="TitanVTPoiRegionRoofOfTitan"/>
+        <Name Key="TitanVTPoiRoofOfTitanName"/>
+        <Description Key="TitanVTPoiRoofOfTitanDescription"/>
+      </PointOfInterest>
       <PointOfInterest Id="TitanVTPoiDoomMons">
         <Region Id="TitanVTPoiRegionDoomMons"/>
         <Name Key="TitanVTPoiDoomMonsName"/>
         <Description Key="TitanVTPoiDoomMonsDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiSotraCaldera">
-        <Region Id="TitanVTPoiRegionSotraCaldera"/>
-        <Name Key="TitanVTPoiSotraCalderaName"/>
-        <Description Key="TitanVTPoiSotraCalderaDescription"/>
+      <PointOfInterest Id="TitanVTPoiSotraPatera">
+        <Region Id="TitanVTPoiRegionSotraPatera"/>
+        <Name Key="TitanVTPoiSotraPateraName"/>
+        <Description Key="TitanVTPoiSotraPateraDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiSelkPeak">
-        <Region Id="TitanVTPoiRegionSelkPeak"/>
-        <Name Key="TitanVTPoiSelkPeakName"/>
-        <Description Key="TitanVTPoiSelkPeakDescription"/>
+      <PointOfInterest Id="TitanVTPoiMohiniFluctus">
+        <Region Id="TitanVTPoiRegionMohiniFluctus"/>
+        <Name Key="TitanVTPoiMohiniFluctusName"/>
+        <Description Key="TitanVTPoiMohiniFluctusDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiSelkMeltLake">
+        <Region Id="TitanVTPoiRegionSelkMeltLake"/>
+        <Name Key="TitanVTPoiSelkMeltLakeName"/>
+        <Description Key="TitanVTPoiSelkMeltLakeDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiSelkBreach">
+        <Region Id="TitanVTPoiRegionSelkBreach"/>
+        <Name Key="TitanVTPoiSelkBreachName"/>
+        <Description Key="TitanVTPoiSelkBreachDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiDragonflyField">
+        <Region Id="TitanVTPoiRegionDragonflyField"/>
+        <Name Key="TitanVTPoiDragonflyFieldName"/>
+        <Description Key="TitanVTPoiDragonflyFieldDescription"/>
       </PointOfInterest>
       <PointOfInterest Id="TitanVTPoiKsaCrater">
         <Region Id="TitanVTPoiRegionKsaCrater"/>
         <Name Key="TitanVTPoiKsaCraterName"/>
         <Description Key="TitanVTPoiKsaCraterDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiKrakenFloor">
-        <Region Id="TitanVTPoiRegionKrakenFloor"/>
-        <Name Key="TitanVTPoiKrakenFloorName"/>
-        <Description Key="TitanVTPoiKrakenFloorDescription"/>
+      <PointOfInterest Id="TitanVTPoiSoiCrater">
+        <Region Id="TitanVTPoiRegionSoiCrater"/>
+        <Name Key="TitanVTPoiSoiCraterName"/>
+        <Description Key="TitanVTPoiSoiCraterDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiLigeiaFloor">
-        <Region Id="TitanVTPoiRegionLigeiaFloor"/>
-        <Name Key="TitanVTPoiLigeiaFloorName"/>
-        <Description Key="TitanVTPoiLigeiaFloorDescription"/>
+      <PointOfInterest Id="TitanVTPoiWinnipegPits">
+        <Region Id="TitanVTPoiRegionWinnipegPits"/>
+        <Name Key="TitanVTPoiWinnipegPitsName"/>
+        <Description Key="TitanVTPoiWinnipegPitsDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiVidConfluence">
-        <Region Id="TitanVTPoiRegionVidConfluence"/>
-        <Name Key="TitanVTPoiVidConfluenceName"/>
-        <Description Key="TitanVTPoiVidConfluenceDescription"/>
+      <PointOfInterest Id="TitanVTPoiKrakenDeep">
+        <Region Id="TitanVTPoiRegionKrakenDeep"/>
+        <Name Key="TitanVTPoiKrakenDeepName"/>
+        <Description Key="TitanVTPoiKrakenDeepDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiHoteiSummit">
-        <Region Id="TitanVTPoiRegionHoteiSummit"/>
-        <Name Key="TitanVTPoiHoteiSummitName"/>
-        <Description Key="TitanVTPoiHoteiSummitDescription"/>
+      <PointOfInterest Id="TitanVTPoiThroatOfKraken">
+        <Region Id="TitanVTPoiRegionThroatOfKraken"/>
+        <Name Key="TitanVTPoiThroatOfKrakenName"/>
+        <Description Key="TitanVTPoiThroatOfKrakenDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiGreatDune">
-        <Region Id="TitanVTPoiRegionGreatDune"/>
-        <Name Key="TitanVTPoiGreatDuneName"/>
-        <Description Key="TitanVTPoiGreatDuneDescription"/>
+      <PointOfInterest Id="TitanVTPoiMaydaInsula">
+        <Region Id="TitanVTPoiRegionMaydaInsula"/>
+        <Name Key="TitanVTPoiMaydaInsulaName"/>
+        <Description Key="TitanVTPoiMaydaInsulaDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiXanaduSpire">
-        <Region Id="TitanVTPoiRegionXanaduSpire"/>
-        <Name Key="TitanVTPoiXanaduSpireName"/>
-        <Description Key="TitanVTPoiXanaduSpireDescription"/>
+      <PointOfInterest Id="TitanVTPoiMagicIslands">
+        <Region Id="TitanVTPoiRegionMagicIslands"/>
+        <Name Key="TitanVTPoiMagicIslandsName"/>
+        <Description Key="TitanVTPoiMagicIslandsDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiVidGorges">
+        <Region Id="TitanVTPoiRegionVidGorges"/>
+        <Name Key="TitanVTPoiVidGorgesName"/>
+        <Description Key="TitanVTPoiVidGorgesDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiElivagarDelta">
+        <Region Id="TitanVTPoiRegionElivagarDelta"/>
+        <Name Key="TitanVTPoiElivagarDeltaName"/>
+        <Description Key="TitanVTPoiElivagarDeltaDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiBeletCrest">
+        <Region Id="TitanVTPoiRegionBeletCrest"/>
+        <Name Key="TitanVTPoiBeletCrestName"/>
+        <Description Key="TitanVTPoiBeletCrestDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiXanaduTor">
+        <Region Id="TitanVTPoiRegionXanaduTor"/>
+        <Name Key="TitanVTPoiXanaduTorName"/>
+        <Description Key="TitanVTPoiXanaduTorDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiSikunLabyrinth">
+        <Region Id="TitanVTPoiRegionSikunLabyrinth"/>
+        <Name Key="TitanVTPoiSikunLabyrinthName"/>
+        <Description Key="TitanVTPoiSikunLabyrinthDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiHuygensRest">
+        <Region Id="TitanVTPoiRegionHuygensRest"/>
+        <Name Key="TitanVTPoiHuygensRestName"/>
+        <Description Key="TitanVTPoiHuygensRestDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiMenrvaRing">
+        <Region Id="TitanVTPoiRegionMenrvaRing"/>
+        <Name Key="TitanVTPoiMenrvaRingName"/>
+        <Description Key="TitanVTPoiMenrvaRingDescription"/>
       </PointOfInterest>
 
 
