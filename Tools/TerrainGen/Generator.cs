@@ -1446,19 +1446,20 @@ public static class Generator
 
     static readonly SpawnSite[] SpawnSites =
     {
-        new("BeletCorridor", "Belet Corridor",
-            "A sandy corridor between the long dunes of the Belet Dune Sea. The gentlest start on Titan.", 250, -1150, 40),
+        new("DragonflyFields", "Dragonfly Fields",
+            "Flat sandy interdunes at the eastern edge of the Belet Dune Sea, near where Dragonfly set down. The gentlest start on Titan.",
+            880, -1170, 40),
         new("SelkCrater", "Selk Crater",
             "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
         new("MaydaInsula", "Mayda Insula",
-            "A terraced bench on Mayda Insula, the island standing out of Kraken Mare below its cliff-edged summit.",
-            -999, -174, 32),
-        new("SikunCanyon", "Sikun Canyon",
-            "A canyon floor deep in the Sikun Labyrinthus, shut in by the walls of the mesas around it.", -1300, -1080, 30, true),
-        new("MithrimPass", "Mithrim Pass",
-            "A high saddle between the Mithrim and Angmar ranges, where the Vid rivers begin.", -680, 1310, 40),
-        new("SotraRim", "Sotra Rim",
-            "A bench on the flank of Doom Mons, just above the edge of the Sotra Patera pit.", 735 - 185 * 0.574f, 575 + 185 * 0.819f, 36),
+            "The north-east bench of Mayda Insula, the island standing out of Kraken Mare, looking across to the Elivagar delta.",
+            -975, -75, 32),
+        new("WinnipegPits", "Winnipeg Pits",
+            "Between the raised rims of the Winnipeg Lacus pits, each holding a small deep lake of methane.", -1450, -810, 32),
+        new("HuygensRest", "Huygens Rest",
+            "The cobble-strewn floodplain where the Huygens probe came to rest. Open, flat ground.", 380, -180, 40),
+        new("LigeiaShore", "Ligeia Shore",
+            "A terrace on the eastern shore of Ligeia Mare, between Ksa Crater and the Magic Islands.", 1240, 1030, 36),
     };
 
     static List<SpawnSite> ResolveSpawnSites(float[,] raw)

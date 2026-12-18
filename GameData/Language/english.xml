@@ -29,12 +29,12 @@
             <Value>Brutal (Titan)</Value>
         </Record>
       <Record>
-        <Key>TitanVTSpawnBeletCorridorName</Key>
-        <Value>Belet Corridor</Value>
+        <Key>TitanVTSpawnDragonflyFieldsName</Key>
+        <Value>Dragonfly Fields</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnBeletCorridorDescription</Key>
-        <Value>A sandy corridor between the long dunes of the Belet Dune Sea. The gentlest start on Titan.</Value>
+        <Key>TitanVTSpawnDragonflyFieldsDescription</Key>
+        <Value>Flat sandy interdunes at the eastern edge of the Belet Dune Sea, near where Dragonfly set down. The gentlest start on Titan.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnSelkCraterName</Key>
@@ -50,31 +50,31 @@
       </Record>
       <Record>
         <Key>TitanVTSpawnMaydaInsulaDescription</Key>
-        <Value>A terraced bench on Mayda Insula, the island standing out of Kraken Mare below its cliff-edged summit.</Value>
+        <Value>The north-east bench of Mayda Insula, the island standing out of Kraken Mare, looking across to the Elivagar delta.</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnSikunCanyonName</Key>
-        <Value>Sikun Canyon</Value>
+        <Key>TitanVTSpawnWinnipegPitsName</Key>
+        <Value>Winnipeg Pits</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnSikunCanyonDescription</Key>
-        <Value>A canyon floor deep in the Sikun Labyrinthus, shut in by the walls of the mesas around it.</Value>
+        <Key>TitanVTSpawnWinnipegPitsDescription</Key>
+        <Value>Between the raised rims of the Winnipeg Lacus pits, each holding a small deep lake of methane.</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnMithrimPassName</Key>
-        <Value>Mithrim Pass</Value>
+        <Key>TitanVTSpawnHuygensRestName</Key>
+        <Value>Huygens Rest</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnMithrimPassDescription</Key>
-        <Value>A high saddle between the Mithrim and Angmar ranges, where the Vid rivers begin.</Value>
+        <Key>TitanVTSpawnHuygensRestDescription</Key>
+        <Value>The cobble-strewn floodplain where the Huygens probe came to rest. Open, flat ground.</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnSotraRimName</Key>
-        <Value>Sotra Rim</Value>
+        <Key>TitanVTSpawnLigeiaShoreName</Key>
+        <Value>Ligeia Shore</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnSotraRimDescription</Key>
-        <Value>A bench on the flank of Doom Mons, just above the edge of the Sotra Patera pit.</Value>
+        <Key>TitanVTSpawnLigeiaShoreDescription</Key>
+        <Value>A terrace on the eastern shore of Ligeia Mare, between Ksa Crater and the Magic Islands.</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionMithrimMontesName</Key>
