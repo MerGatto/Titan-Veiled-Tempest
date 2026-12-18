@@ -1,7 +1,121 @@
 <?xml version="1.0" encoding="utf-8"?>
 <GameData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
 
-    <OreVein Id="TitanVTCoalVein" Type="Coal" Weight="10" MaxSize="20" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
+    <!--
+        Titan ore balance, measured against Europa (vanilla DefaultMinables, density 0.6 surface / 1.0 deep).
+        Baseline is 2x Europa as compensation for the harder world; realism moves ores up from there,
+        and nothing that stays is below 1x Europa.
+
+          Ice       8x  water-ice bedrock; electrolysis is the only long-term oxygen source
+          Coal      4x  Titan's surface is solid organics (tholin dunes and plains); oxygen-free power, steel
+          Volatiles 2x  baseline; methane clathrate. The air and seas supply methane too
+          Iron, Copper, Silicon, Nickel, Cobalt  2x  baseline; impact and cryovolcanic material
+          Gold, Silver, Lead  1x  no Titan process concentrates them
+          Nitrice   1x  its nitrous oxide is the early oxidizer for methane fuel (Oxite's role)
+          Oxite     0   no free oxygen on Titan; O2 ice would boil at Titan's temperature
+          Uranium   0   unrealistic, and used only by the grenade recipe
+
+        Vein shapes are vanilla; only Weight differs (vanilla weight x multiplier). Veins at 1x use the
+        vanilla ids. OreDensity = Europa density x (sum of weight*MaxSize after / before), so that the
+        multipliers above hold for each ore.
+
+        TODO: vary the ores by region, as Lunar does with its rich crater deposits (extra Minables with a
+        Region, see LunarRichSurfaceDeposit* in vanilla Lunar.xml). Ideas: more Volatiles and Ice along
+        the sea shorelines and palaeo-shoreline terraces; Iron, Nickel, Cobalt and Silicon in the impact
+        craters (Ksa, Soi, Menrva Ring); Silicon and metals at the cryovolcanoes (Doom Mons, Sotra Patera);
+        Coal in the dune fields and dry seabeds. Pair it with Titan-only deep-mining profiles at 2x yield
+        and a terrain-based deep-mining layout in Tools/TerrainGen.
+    -->
+
+    <!-- Surface veins -->
+    <OreVein Id="TitanVTIronSurface" Type="Iron" Weight="140" MaxSize="50" MaxDepth="9" MinDropQuantity="3" MaxDropQuantity="6" MiningTime="1">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
+        <BranchAttempts Value="9"/>
+    </OreVein>
+    <OreVein Id="TitanVTIceSurface" Type="Ice" Weight="160" MaxSize="30" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
+        <SeekSurface Value="true"/>
+        <Direction X="1" Y="0" Z="1" Value="0.7">
+            <Depth Value="0" Mul="1"/>
+            <Depth Value="6" Mul="0"/>
+        </Direction>
+        <BranchAttempts Value="3"/>
+        <BranchAttempts Value="1">
+            <Depth Value="0" Mul="3"/>
+            <Depth Value="8" Mul="1"/>
+        </BranchAttempts>
+        <Momentum Value="1">
+            <Depth Value="0" Mul="0.1"/>
+            <Depth Value="7" Mul="0.5"/>
+        </Momentum>
+    </OreVein>
+    <OreVein Id="TitanVTVolatilesSurface" Type="Volatiles" Weight="50" MaxSize="40" MaxDepth="12" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.9">
+            <Depth Value="0" Mul="0.2"/>
+            <Depth Value="2" Mul="1"/>
+        </Direction>
+        <BranchAttempts Value="6"/>
+    </OreVein>
+    <OreVein Id="TitanVTCopperSurface" Type="Copper" Weight="80" MaxSize="40" MaxDepth="10" MinDropQuantity="3" MaxDropQuantity="5" MiningTime="2">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.9">
+            <Depth Value="0" Mul="0.2"/>
+            <Depth Value="2" Mul="1"/>
+        </Direction>
+        <BranchAttempts Value="6"/>
+    </OreVein>
+    <OreVein Id="TitanVTCoalSurface" Type="Coal" Weight="240" MaxSize="60" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
+        <BranchAttempts Value="1"/>
+        <Momentum Value="1"/>
+        <Thickness Value="2"/>
+    </OreVein>
+    <OreVein Id="TitanVTSiliconSurface" Type="Silicon" Weight="80" MaxSize="25" MaxDepth="20" MinDropQuantity="3" MaxDropQuantity="6" MiningTime="4">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
+        <BranchAttempts Value="9"/>
+    </OreVein>
+    <OreVein Id="TitanVTCobaltSurface" Type="Cobalt" Weight="20" MaxSize="32" MaxDepth="13" MinDropQuantity="3" MaxDropQuantity="5" MiningTime="5">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
+        <BranchAttempts Value="9"/>
+    </OreVein>
+    <OreVein Id="TitanVTNickelSurface" Type="Nickel" Weight="20" MaxSize="32" MaxDepth="10" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="5">
+        <SeekSurface Value="true"/>
+        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
+        <BranchAttempts Value="9"/>
+    </OreVein>
+
+    <!-- Deep veins -->
+    <OreVein Id="TitanVTIronVein" Type="Iron" Weight="180" MaxSize="80" MaxDepth="9" MinDropQuantity="3" MaxDropQuantity="6" MiningTime="1">
+        <BranchAttempts Value="9"/>
+    </OreVein>
+    <OreVein Id="TitanVTIceVein" Type="Ice" Weight="160" MaxSize="40" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
+        <Direction X="1" Y="0" Z="1" Value="0.7">
+            <Depth Value="0" Mul="1"/>
+            <Depth Value="6" Mul="0"/>
+        </Direction>
+        <BranchAttempts Value="3"/>
+        <BranchAttempts Value="1">
+            <Depth Value="0" Mul="3"/>
+            <Depth Value="8" Mul="1"/>
+        </BranchAttempts>
+        <Momentum Value="1">
+            <Depth Value="0" Mul="0.1"/>
+            <Depth Value="7" Mul="0.5"/>
+        </Momentum>
+    </OreVein>
+    <OreVein Id="TitanVTVolatilesVein" Type="Volatiles" Weight="50" MaxSize="80" MaxDepth="12" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
+        <Direction X="0" Y="-1" Z="0" Value="0.9"/>
+        <BranchAttempts Value="6"/>
+    </OreVein>
+    <OreVein Id="TitanVTCopperVein" Type="Copper" Weight="80" MaxSize="70" MaxDepth="10" MinDropQuantity="3" MaxDropQuantity="5" MiningTime="2">
+        <Direction X="0" Y="-1" Z="0" Value="0.9"/>
+        <BranchAttempts Value="6"/>
+    </OreVein>
+    <OreVein Id="TitanVTCoalVein" Type="Coal" Weight="240" MaxSize="60" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
         <BranchAttempts Value="1">
             <Depth Value="0" Mul="5"/>
             <Depth Value="1" Mul="1"/>
@@ -9,116 +123,61 @@
         <Momentum Value="1"/>
         <Thickness Value="2"/>
     </OreVein>
-    <OreVein Id="TitanVTCoalSurface" Type="Coal" Weight="10" MaxSize="20" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
-        <SeekSurface Value="true"/>
-        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
-        <BranchAttempts Value="1"/>
+    <OreVein Id="TitanVTSiliconVein" Type="Silicon" Weight="80" MaxSize="45" MaxDepth="20" MinDropQuantity="3" MaxDropQuantity="6" MiningTime="4">
+        <BranchAttempts Value="1">
+            <Depth Value="0" Mul="5"/>
+            <Depth Value="1" Mul="1"/>
+        </BranchAttempts>
         <Momentum Value="1"/>
-        <Thickness Value="2"/>
+        <Thickness Value="1"/>
     </OreVein>
-    <OreVein Id="TitanVTNitriceSurface" Type="Nitrice" Weight="80" MaxSize="60" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
-        <SeekSurface Value="true"/>
-        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
-        <BranchAttempts Value="9"/>
-    </OreVein>
-    <OreVein Id="TitanVTNitriceVein" Type="Nitrice" Weight="80" MaxSize="60" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
+    <OreVein Id="TitanVTCobaltVein" Type="Cobalt" Weight="20" MaxSize="32" MaxDepth="13" MinDropQuantity="3" MaxDropQuantity="5" MiningTime="5">
         <BranchAttempts Value="1">
             <Depth Value="0" Mul="9"/>
             <Depth Value="2" Mul="1"/>
         </BranchAttempts>
-        <Momentum Value = "1">
+        <Momentum Value="1">
             <Depth Value="0" Mul="0"/>
             <Depth Value="2" Mul="1"/>
         </Momentum>
     </OreVein>
-    <OreVein Id="TitanVTIceSurface" Type="Ice" Weight="10" MaxSize="30" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10"  MiningTime="2">
-        <SeekSurface Value="true"/>
-        <Direction X="1" Y="0" Z="1" Value="0.7">
-            <Depth Value="0" Mul="1"/>
-            <Depth Value="6" Mul="0"/>
+    <OreVein Id="TitanVTNickelVein" Type="Nickel" Weight="20" MaxSize="32" MaxDepth="32" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="5">
+        <Direction X="0" Y="-1" Z="0" Value="1">
+            <Depth Value="0" Mul="0.5"/>
+            <Depth Value="3" Mul="0"/>
         </Direction>
-        <BranchAttempts Value="3"/>
-        <BranchAttempts Value="1">
-            <Depth Value="0" Mul="3"/>
-            <Depth Value="8" Mul="1"/>
-        </BranchAttempts>
-        <Momentum Value="1">
-            <Depth Value="0" Mul="0.1"/>
-            <Depth Value="7" Mul="0.5"/>
-        </Momentum>
+        <BranchAttempts Value="1"/>
+        <Momentum Value="1"/>
     </OreVein>
-    <OreVein Id="TitanVTIceVein" Type="Ice" Weight="10" MaxSize="40" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10"  MiningTime="2">
-        <Direction X="1" Y="0" Z="1" Value="0.7">
-            <Depth Value="0" Mul="1"/>
-            <Depth Value="6" Mul="0"/>
-        </Direction>
-        <BranchAttempts Value="3"/>
-        <BranchAttempts Value="1">
-            <Depth Value="0" Mul="3"/>
-            <Depth Value="8" Mul="1"/>
-        </BranchAttempts>
-        <Momentum Value="1">
-            <Depth Value="0" Mul="0.1"/>
-            <Depth Value="7" Mul="0.5"/>
-        </Momentum>
-    </OreVein>
-    <OreVein Id="TitanVTOxiteSurface" Type="Oxite" Weight="5" MaxSize="20" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
-        <SeekSurface Value="true"/>
-        <Direction X="1" Y="0" Z="1" Value="0.7">
-            <Depth Value="0" Mul="1"/>
-            <Depth Value="6" Mul="0"/>
-        </Direction>
-        <BranchAttempts Value="1">
-            <Depth Value="0" Mul="3"/>
-            <Depth Value="8" Mul="1"/>
-        </BranchAttempts>
-        <Momentum Value="1">
-            <Depth Value="0" Mul="0.1"/>
-            <Depth Value="7" Mul="0.5"/>
-        </Momentum>
-    </OreVein>
-    <OreVein Id="TitanVTOxiteVein" Type="Oxite" Weight="5" MaxSize="20" MaxDepth="15" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
-        <Direction X="1" Y="0" Z="1" Value="0.7">
-            <Depth Value="0" Mul="1"/>
-            <Depth Value="6" Mul="0"/>
-        </Direction>
-        <BranchAttempts Value="1">
-            <Depth Value="0" Mul="3"/>
-            <Depth Value="8" Mul="1"/>
-        </BranchAttempts>
-        <Momentum Value="1">
-            <Depth Value="0" Mul="0.1"/>
-            <Depth Value="7" Mul="0.5"/>
-        </Momentum>
-    </OreVein>
-    <Minables Id="TitanVTMinables" OreDensity="1.8">
-        <OreVein Id="DefaultIronVein"/>
+
+    <!-- Deep: Europa 1.0 x 2.057 -->
+    <Minables Id="TitanVTMinables" OreDensity="2.06">
+        <OreVein Id="TitanVTIronVein"/>
         <OreVein Id="TitanVTIceVein"/>
-        <OreVein Id="TitanVTOxiteVein"/>
-        <OreVein Id="DefaultVolatilesVein"/>
-        <OreVein Id="DefaultCopperVein"/>
+        <OreVein Id="TitanVTVolatilesVein"/>
+        <OreVein Id="TitanVTCopperVein"/>
         <OreVein Id="DefaultGoldVein"/>
         <OreVein Id="TitanVTCoalVein"/>
-        <OreVein Id="DefaultSiliconVein"/>
-        <OreVein Id="DefaultCobaltVein"/>
+        <OreVein Id="TitanVTSiliconVein"/>
+        <OreVein Id="TitanVTCobaltVein"/>
         <OreVein Id="DefaultSilverVein"/>
-        <OreVein Id="TitanVTNitriceVein"/>
-        <OreVein Id="DefaultNickelVein"/>
+        <OreVein Id="DefaultNitriceVein"/>
+        <OreVein Id="TitanVTNickelVein"/>
         <OreVein Id="DefaultLeadVein"/>
     </Minables>
-    <Minables Id="TitanVTMinablesSurface" OreDensity="1.2">
-        <OreVein Id="IronSurface"/>
+    <!-- Surface: Europa 0.6 x 2.212 -->
+    <Minables Id="TitanVTMinablesSurface" OreDensity="1.33">
+        <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
-        <OreVein Id="TitanVTOxiteSurface"/>
-        <OreVein Id="VolatilesSurface"/>
-        <OreVein Id="CopperSurface"/>
+        <OreVein Id="TitanVTVolatilesSurface"/>
+        <OreVein Id="TitanVTCopperSurface"/>
         <OreVein Id="GoldSurface"/>
         <OreVein Id="TitanVTCoalSurface"/>
-        <OreVein Id="SiliconSurface"/>
-        <OreVein Id="CobaltSurface"/>
+        <OreVein Id="TitanVTSiliconSurface"/>
+        <OreVein Id="TitanVTCobaltSurface"/>
         <OreVein Id="SilverSurface"/>
-        <OreVein Id="TitanVTNitriceSurface"/>
-        <OreVein Id="NickelSurface"/>
+        <OreVein Id="NitriceSurface"/>
+        <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="LeadSurface"/>
     </Minables>
 </GameData>
