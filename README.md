@@ -5,23 +5,23 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 
 ## Description
 "Titan: Veiled Tempest" is my attempt at creating a more challenging alternative to Europa, inspired by other Titan versions by *Vivien* and *murk*. This version features two different weather events:
-- **Acid Methane Rain (Volatiles)** - Most commonly occurring.
+- **Methane Tempest** - cryogenic downpours of liquid methane (Volatiles). Most commonly occurring.
 - **Dust Storms** - Less frequent but still hazardous.
 
 These world settings can function independently, but for the intended experience, installing [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersLaunchPad) is required.
 
 ## Features with StationeersLaunchPad Installed
 - The **first weather event** occurs **after 1 day** instead of 7.
-- The **first weather event** is always **Acid Rain**.
-- **Acid Rain** and **Dust Storms** do *not* trigger forced follow-up events (e.g., 'Regular' rain).
-- **Visible Acid Rain** - Falling, wind-blown rain drops with splashes on terrain and structures. Stationeers no longer renders rain particles for weather events, so the mod brings its own. The rain stops at roofs and is hidden while you are inside a room.
+- The **first weather event** is always a **Methane Tempest**.
+- **Methane Tempests** and **Dust Storms** do *not* trigger forced follow-up events (e.g., 'Regular' rain).
+- **Visible Methane Rain** - Falling, wind-blown rain drops with splashes on terrain and structures. Stationeers no longer renders rain particles for weather events, so the mod brings its own. The rain stops at roofs and is hidden while you are inside a room.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
 [Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)
 
 ## Gameplay Tips
 - **Prepare early!** Weather events will start quickly, so prioritize creating a **safe storage space**.
-- **Beware of airlocks!** Acid Rain leaves **liquid volatile puddles**, which do *not* count towards room pressure. Use a **custom airlock script** or a **manual airlock with a liquid drain**.
+- **Beware of airlocks!** Methane Tempests leave **liquid methane puddles**: they do *not* count towards room pressure, and they are **flammable** once they meet your base's oxygen. Use a **custom airlock script** or a **manual airlock with a liquid drain**.
 - **Solar power is ineffective** due to frequent storms, but **wind power is reliable**.
 - **Coal is plentiful**, but **gold, silver and lead are scarce** on the surface: find them with **deep miners**. The sea beds hold **coal and iron together**, everything for steel in one drill.
 - **Oxite ice is scarce**, but **Nitric ice can substitute** for furnace usage.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <GameData>
-  <WeatherEvent Id="TitanToxicRain" WindSound="false">
-    <Name Value="Acid Rain"/>
+  <WeatherEvent Id="TitanMethaneTempest" WindSound="false">
+    <Name Value="Methane Tempest"/>
     <ParticleId Value="Rain"/>
     <FirstStormDelay Value="3"/>
     <CoolDown Min="1" Max="2"/>

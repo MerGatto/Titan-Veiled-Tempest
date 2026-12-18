@@ -12,12 +12,12 @@
       <Record>
           <Key>NewWorldDescriptionTitanVT</Key>
           <Value>
-            Titan, Saturn's largest moon, is a frozen, methane-rich world with treacherous storms and toxic rain, offering both danger and potential for human survival.
+            Titan, Saturn's largest moon, is a frozen, methane-rich world lashed by methane tempests and treacherous dust storms, offering both danger and potential for human survival.
           </Value>
       </Record>
       <Record>
         <Key>TitanVTWorldDescriptionShort</Key>
-        <Value>Titan, Saturn's largest moon, is a frozen, methane-rich world with treacherous storms and toxic rain</Value>
+        <Value>Titan, Saturn's largest moon, is a frozen, methane-rich world lashed by methane tempests and treacherous dust storms</Value>
       </Record>
 
         <Record>

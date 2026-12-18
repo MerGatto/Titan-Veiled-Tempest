@@ -20,7 +20,7 @@ namespace TitanVT
     public static class Const
     {
         public const string TitanVTId = "TitanVT";
-        public const string TitanToxicRainId = "TitanToxicRain";
+        public const string TitanMethaneTempestId = "TitanMethaneTempest";
     }
 
     [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopCurrentWeatherEvent))]
@@ -74,8 +74,8 @@ namespace TitanVT
         {
             if (WorldManager.CurrentWorldId == Const.TitanVTId && WorldManager.DaysPast < 5)
             {
-                Debug.Log("Forcing Storm to TitanToxicRain in first 5 days");
-                __result = DataCollection.Get<WeatherEvent>(Animator.StringToHash("TitanToxicRain"));
+                Debug.Log("Forcing Storm to TitanMethaneTempest in first 5 days");
+                __result = DataCollection.Get<WeatherEvent>(Animator.StringToHash(Const.TitanMethaneTempestId));
             }
         }
     }
@@ -86,9 +86,9 @@ namespace TitanVT
     {
         public static void Postfix(ref Vector3 __result)
         {
-            if (WeatherManager.CurrentWeatherEvent.IdHash == Animator.StringToHash(Const.TitanToxicRainId))
+            if (WeatherManager.CurrentWeatherEvent.IdHash == Animator.StringToHash(Const.TitanMethaneTempestId))
             {
-                Debug.Log("Forcing Storm direction down for TitanToxicRain");
+                Debug.Log("Forcing Storm direction down for TitanMethaneTempest");
                 __result = new Vector3(__result.x, -0.6f, __result.z ).normalized;
             }
         }

@@ -9,7 +9,7 @@ using Weather;
 namespace TitanVT
 {
     /// <summary>
-    /// Client-side particle rain for TitanToxicRain.
+    /// Client-side particle rain for TitanMethaneTempest.
     /// The game no longer renders WeatherEvent.ParticleId, so we build our own particle system at runtime.
     /// Purely visual: driven by the (network-synced) current weather event and storm direction.
     /// </summary>
@@ -33,10 +33,10 @@ namespace TitanVT
         // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are drawn
         // before window glass, so the glass blends over them instead of hiding them via its depth.
         private const int DropRenderQueue = 2501;
-        private static readonly Color DropColor = new Color(0.95f, 0.95f, 0.75f, 0.8f);   // sickly acid tint
+        private static readonly Color DropColor = new Color(0.95f, 0.95f, 0.75f, 0.8f);   // pale hydrocarbon tint
         private static readonly Color SplashColor = new Color(0.95f, 0.95f, 0.75f, 0.6f);
 
-        private static readonly int ToxicRainHash = Animator.StringToHash(Const.TitanToxicRainId);
+        private static readonly int MethaneTempestHash = Animator.StringToHash(Const.TitanMethaneTempestId);
 
         private static readonly string[] ShaderCandidates =
         {
@@ -77,7 +77,7 @@ namespace TitanVT
                 return;
             }
 
-            bool shouldRain = IsToxicRainActive(camera.transform.position);
+            bool shouldRain = IsMethaneTempestActive(camera.transform.position);
             float target = shouldRain ? 1f : 0f;
             float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
             _intensity = Mathf.MoveTowards(_intensity, target, rate);
@@ -225,14 +225,14 @@ namespace TitanVT
             return AtmosphericsManager.Find(grid)?.Room != null;
         }
 
-        internal static bool IsToxicRainActive(Vector3 cameraPosition)
+        internal static bool IsMethaneTempestActive(Vector3 cameraPosition)
         {
             if (GameManager.IsBatchMode || WorldManager.CurrentWorldId != Const.TitanVTId)
                 return false;
             if (!WeatherManager.IsWeatherEventRunning)
                 return false;
             WeatherEvent weatherEvent = WeatherManager.CurrentWeatherEvent;
-            if (weatherEvent == null || weatherEvent.IdHash != ToxicRainHash)
+            if (weatherEvent == null || weatherEvent.IdHash != MethaneTempestHash)
                 return false;
             return !WeatherManager.IsAboveStormHeight(cameraPosition.y);
         }

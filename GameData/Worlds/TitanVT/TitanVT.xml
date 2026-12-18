@@ -509,10 +509,10 @@
 
       <!--note: weather events are chosen randomly, listing the same event multiple times increases  the odds of it being picked-->
       <!--so with the current setting you will have a 20% chance of getting a storm event-->
-      <WeatherEvent Id="TitanToxicRain" />
-      <WeatherEvent Id="TitanToxicRain" />
-      <WeatherEvent Id="TitanToxicRain" />
-      <WeatherEvent Id="TitanToxicRain" />
+      <WeatherEvent Id="TitanMethaneTempest" />
+      <WeatherEvent Id="TitanMethaneTempest" />
+      <WeatherEvent Id="TitanMethaneTempest" />
+      <WeatherEvent Id="TitanMethaneTempest" />
       <WeatherEvent Id="TitanDustStorm" />
 
       <CelestialConstants TimeScale="0.00565" BodyScale="2">

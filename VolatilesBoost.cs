@@ -8,7 +8,7 @@ using Weather;
 namespace TitanVT
 {
     /// <summary>
-    /// "Pressure-holding" acid rain: while TitanToxicRain cools the planet, Volatiles are fed into
+    /// "Pressure-holding" methane tempest: while TitanMethaneTempest cools the planet, Volatiles are fed into
     /// the global atmosphere so the outdoor pressure stays at its no-rain value minus a small
     /// storm-front dip. The game condenses gas by total pressure, so the cooled air sits right at
     /// the condensation point and keeps raining Volatiles into the clouds while the boost tops
@@ -28,7 +28,7 @@ namespace TitanVT
         // Safety cap on all Volatiles on the planet during rain, as a multiple of the starting amount.
         private const double MaxVolatilesMultiplier = 10.0;
 
-        private static readonly int ToxicRainHash = Animator.StringToHash(Const.TitanToxicRainId);
+        private static readonly int MethaneTempestHash = Animator.StringToHash(Const.TitanMethaneTempestId);
 
         // Log the planet's state every this many ticks while it rains (a tick is about 0.5 s).
         private const int LogEveryTicks = 20;
@@ -85,7 +85,7 @@ namespace TitanVT
             // the evaporation afterwards roughly cancel out anyway.
             PlanetaryAtmosphereSimulation.LatentEnergyOffset = MoleEnergy.Zero;
 
-            WeatherEvent rain = ToxicRain();
+            WeatherEvent rain = MethaneTempest();
             if (rain != null)
             {
                 // Rain-out: what condensed into the clouds last tick falls out of the atmosphere. Without
@@ -221,12 +221,12 @@ namespace TitanVT
             return sum;
         }
 
-        private static WeatherEvent ToxicRain()
+        private static WeatherEvent MethaneTempest()
         {
             if (!WeatherManager.IsWeatherEventRunning)
                 return null;
             WeatherEvent weatherEvent = WeatherManager.CurrentWeatherEvent;
-            return weatherEvent != null && weatherEvent.IdHash == ToxicRainHash ? weatherEvent : null;
+            return weatherEvent != null && weatherEvent.IdHash == MethaneTempestHash ? weatherEvent : null;
         }
     }
 }

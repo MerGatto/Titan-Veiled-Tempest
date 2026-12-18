@@ -8,7 +8,7 @@ using UnityEngine;
 namespace TitanVT
 {
     /// <summary>
-    /// Rain audio for TitanToxicRain.
+    /// Rain audio for TitanMethaneTempest.
     /// The game's shell-based rain audio (EnvironmentalAudioHandler.SpawnEmittersInShells) is now an empty,
     /// uncalled method, so we drive the RainShell1-4 sounds ourselves: one-shot emitters scattered on
     /// rings ("shells") around the listener, each re-triggered when its cooldown runs out.
@@ -59,7 +59,7 @@ namespace TitanVT
                 return;
             }
 
-            float target = RainEffect.IsToxicRainActive(camera.transform.position) ? 1f : 0f;
+            float target = RainEffect.IsMethaneTempestActive(camera.transform.position) ? 1f : 0f;
             float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
             _intensity = Mathf.MoveTowards(_intensity, target, rate);
 
