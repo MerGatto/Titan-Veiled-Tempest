@@ -68,6 +68,12 @@ public static class Generator
     static readonly Blob MaydaSummit = new(-1106, -139, 120, 60, 40, 0.3f, 8);
     static readonly (float x, float z) Delta = (-820, 160);
     const float KrakenFloor = 46;
+    // Elivagar delta distributaries: (bearing off the fan axis in radians, distance from the apex where it branches off, noise id)
+    static readonly (float bearing, float from, int id)[] DeltaThreads =
+    {
+        (-0.05f, 0, 1), (-0.55f, 20, 2), (0.5f, 30, 3),
+        (-0.85f, 110, 4), (0.22f, 95, 5), (0.85f, 130, 6), (-0.3f, 150, 7),
+    };
 
     // Ligeia Mare, with the "Magic Islands" fizz mounds on its eastern floor
     static readonly Blob Ligeia = new(900, 980, 420, 300, -30, 0.18f, 2);
@@ -321,6 +327,7 @@ public static class Generator
         Png.Write(Path.Combine(preview, "relief_ligeia_methane.png"), WaterRelief(height, water, Ligeia.Cx, Ligeia.Cz, 1000, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
+        Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1200, 860, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 30, WinnipegPits[0].z - 40, 400, 800));
 
@@ -562,17 +569,43 @@ public static class Generator
             h += islets * Smoothstep(0.75f, 1.0f, basin);
         }
 
-        // Elivagar delta: a fan built out onto the Kraken floor, cut by radiating distributaries.
+        // Elivagar delta: a low lobate fan built out of the river mouth over the Kraken floor, standing a few
+        // metres out of the sea at its apex and sloping under it at the rim, cut by methane-filled distributaries.
         float dd = Dist(wx, wz, Delta.x, Delta.z);
-        if (dd < 320 && basin > 0)
+        if (dd < 380 && basin > 0)
         {
             float ang = MathF.Atan2(wz - Delta.z, wx - Delta.x);
             float da = MathF.IEEERemainder(ang - MathF.Atan2(-0.81f, -0.58f), MathF.Tau);
-            float fan = Smoothstep(1.0f, 0.6f, dd / (270 * (1 + 0.15f * n.Perlin(ang * 3, 2.2f)))) * Smoothstep(1.3f, 0.7f, MathF.Abs(da));
+            float rim = 290 * (1 + 0.14f * n.Perlin(ang * 4, 2.2f) + 0.06f * n.Perlin(ang * 13, 7.1f)); // lobes
+            float r = dd / rim;
+            // Round at its head, so the fan runs back up against the coast all around the mouth.
+            float fan = Smoothstep(1.2f, 0.85f, r) * MathF.Max(Smoothstep(1.35f, 0.95f, MathF.Abs(da)), Smoothstep(170, 110, dd));
             fan *= Smoothstep(0.95f, 1.3f, Mayda.Metric(n, wx, wz)); // keep the fan off the island
-            h += 5 * fan * basin;
-            float threads = MathF.Abs(MathF.Sin(da * 6 + 0.8f * n.Perlin(dd / 70f, 5.5f)));
-            h -= 2.4f * fan * basin * Smoothstep(0.2f, 0.05f, threads) * Smoothstep(0, 40, dd);
+            if (fan > 0)
+            {
+                // Shoreline near r = 0.75; the flanks fall away faster so the fan stays a fan, not a shelf.
+                float top = KrakenSea - 1.8f + 5f * MathF.Pow(MathF.Max(0, 1 - r), 0.7f) * Lerp(1, 0.55f, Smoothstep(0.6f, 1.2f, MathF.Abs(da)) * Smoothstep(90, 170, dd))
+                          + 0.35f * n.Fbm(wx / 110f + 2, wz / 110f - 6, 2);
+                h = Lerp(h, MathF.Max(h, top), fan); // builds up only: the shore behind it keeps its height
+
+                // Distributaries: a trunk out of the mouth that splits into threads, more branching further out.
+                // Each thread is a bearing from the apex wobbled by noise along its length, widening downstream.
+                float ch = 0;
+                foreach (var (bearing, from, id) in DeltaThreads)
+                {
+                    float wob = 0.22f * n.Perlin(dd / 90f + id * 3.1f, id * 1.7f) * Smoothstep(0, 120, dd);
+                    float off = da - bearing - wob;
+                    if (MathF.Cos(off) <= 0) continue; // downstream only, not back up the shore
+                    float lat = dd * MathF.Abs(MathF.Sin(off));
+                    float hw = 10f + 0.01f * dd; // the sea mesh has 8 m cells: narrower channels stay dry
+                    ch = MathF.Max(ch, Smoothstep(hw, hw * 0.55f, lat) * Smoothstep(from, from + 40, dd));
+                }
+                // The Vid gorge's last reach, kept open across the fan head down to the trunk.
+                float gorge = SegmentDist(wx, wz, (-960, 260), Delta) * (1 + 0.2f * n.Perlin(wx / 60f + 4, wz / 60f));
+                ch = MathF.Max(ch, MathF.Max(Smoothstep(12, 6, gorge), Smoothstep(24, 12, dd))); // and a pool where it splits
+                float bed = KrakenSea - 2.2f;
+                h = Lerp(h, MathF.Min(h, bed), ch * fan);
+            }
         }
         return h;
     }
