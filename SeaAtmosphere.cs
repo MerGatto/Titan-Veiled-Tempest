@@ -160,6 +160,17 @@ namespace TitanVT
 
         public static float CellFill(WorldGrid grid) => Live ? Fill(grid.Value.ToVector3()) : 0f;
 
+        /// The game draws the liquid of every outdoor cell with an atmosphere of its own as a box (plus flow
+        /// particles), from this list. Sea cells get one wherever something touched them, as patchy boxes that
+        /// bob with each tick's flow: drop them, the sea surface and underwater tint draw the sea. Liquid above
+        /// the sea and in rooms (a flooded seabed room) still draws the game's way. The list is only for drawing.
+        public static void HideSeaLiquid(System.Collections.Generic.List<Atmosphere> liquidAtmospheres)
+        {
+            if (!Live) return;
+            lock (liquidAtmospheres)
+                liquidAtmospheres.RemoveAll(a => a != null && a.Room == null && Fill(a.WorldGrid.Value.ToVector3()) > 0f);
+        }
+
         /// Pressure in the sea at a point: the air above plus the weight of the methane over it.
         public static PressurekPa PressureAt(Vector3 position) =>
             new PressurekPa(_ambient.ToDouble() + HydrostaticKPaPerMetre * SeaLevel.Depth(position));
@@ -190,28 +201,51 @@ namespace TitanVT
             maxVolumeToMove = new VolumeLitres(Math.Max(0, Math.Min(maxVolumeToMove.ToDouble(), room * scale)));
         }
 
-        /// After an outdoor cell under the sea has mixed with its neighbours (worker thread).
-        public static void AfterMix(Atmosphere atmosphere)
+        /// Liquid share of an outdoor cell in the sea (0 = not a sea cell). Cells with structures in them (a drain,
+        /// pipes, frames) are still open to the sea and count; rooms never do: a flooded seabed room keeps its own
+        /// atmosphere.
+        public static float SeaCellFill(Atmosphere atmosphere)
         {
-            if (!Live || atmosphere.Room != null || atmosphere.Cell != null) return;
-            var centre = atmosphere.WorldGrid.Value.ToVector3();
-            float fill = Fill(centre);
+            if (!Live || atmosphere == null || atmosphere.Mode != AtmosphereHelper.AtmosphereMode.World
+                || atmosphere.Room != null) return 0f;
+            return Fill(atmosphere.WorldGrid.Value.ToVector3());
+        }
+
+        /// Share of the missing liquid a sea cell gets back per atmospherics tick.
+        const float RefillPerTick = 0.25f;
+
+        /// Last step of every atmospherics tick for an outdoor cell in the sea (CacheDataTask → UpdateCache,
+        /// after mixing, devices and phase changes). The sea is authoritative there: the cell's gas is a pocket
+        /// of a few hundred litres, and anything left to the simulation (a drain emptying the cell, liquid
+        /// boiling into the pocket, the refill squeezing that vapour back) swings it by hundreds of kPa and
+        /// flings whatever is nearby. So:
+        /// - gas: the nitrogen cover gas at the sea pressure for this depth, filling whatever room the liquid
+        ///   leaves; vapour and stray gases are taken back into the sea, and the pocket never drops low enough
+        ///   for the methane to boil;
+        /// - temperature: the sea's; the sea is an endless heat sink;
+        /// - liquid: refills toward the sea level at RefillPerTick, so drains still pull it out;
+        /// - wind: see the Direction setter patch.
+        public static void Settle(Atmosphere atmosphere)
+        {
+            if (!AtmosphereHelper.CanWriteAccess || Assets.Scripts.Networking.NetworkManager.IsClient) return;
+            float fill = SeaCellFill(atmosphere);
             if (fill <= 0f) return;
+            var centre = atmosphere.WorldGrid.Value.ToVector3();
 
-            // A cell's wind (pressure differences with its neighbours) pushes everything in it, the player
-            // included: none when fully submerged (the game itself drops it in cells over 99 % liquid).
-            atmosphere.Direction *= 1f - fill;
-            if (fill < 1f) return;
+            int step = Mathf.Clamp(Mathf.CeilToInt(fill * Steps), 1, Steps);
+            var target = _worldMix[step];   // struct: a copy
+            target.Scale((atmosphere.Volume / Chemistry.GridVolume).ToDouble());
+            atmosphere.GasMixture.LerpLiquids(ref target, RefillPerTick);
 
-            // A submerged cell's gas is a pocket of a few hundred litres: every exchange with its neighbours or
-            // liquid flowing in swings its pressure by hundreds of kPa. Settle it at the pressure under this much
-            // methane instead. The liquid is left alone, so pumping and refilling work as before.
-            var target = _worldMix[Steps];   // struct: a copy
+            var temperature = new TemperatureKelvin(SeaTemperature);
             double have = target.GetTotalMolesGasses.ToDouble();
-            if (have <= 0) return;
-            var want = IdealGas.Quantity(PressureAt(centre), atmosphere.GetGasVolume(), new TemperatureKelvin(SeaTemperature));
-            target.Scale(want.ToDouble() / have, AtmosphereHelper.MatterState.Gas);
-            atmosphere.GasMixture.LerpGasses(ref target, 1f);
+            if (have > 0)
+            {
+                var want = IdealGas.Quantity(PressureAt(centre), atmosphere.GetGasVolume(), temperature);
+                target.Scale(want.ToDouble() / have, AtmosphereHelper.MatterState.Gas);
+                atmosphere.GasMixture.LerpGasses(ref target, 1f);
+            }
+            atmosphere.GasMixture.TotalEnergy = new MoleEnergy(atmosphere.GasMixture.HeatCapacity, temperature);
         }
     }
 
@@ -284,12 +318,49 @@ namespace TitanVT
             SeaAtmosphere.CapIntake(fromAtmos, toAtmos, ref maxVolumeToMove);
     }
 
-    /// Calm the wind and settle the gas pressure in outdoor cells under the sea.
-    [HarmonyPatch(typeof(Atmosphere), "MixInWorld")]
+    /// A cell's wind pushes everything in it, the player included. It is written by the cell's own mix and also
+    /// by every neighbour's (Atmosphere.CalculateDirectionVectorsMixInWorld adds to the neighbours' Direction),
+    /// at any point in the tick, so damp every write: none when fully submerged, full at the surface (the game
+    /// itself drops it in cells over 99 % liquid).
+    [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.Direction), MethodType.Setter)]
     [UsedImplicitly]
-    public static class Atmosphere_MixInWorld_Patch
+    public static class Atmosphere_Direction_Setter_Patch
     {
-        public static void Postfix(Atmosphere __instance) => SeaAtmosphere.AfterMix(__instance);
+        public static void Prefix(Atmosphere __instance, ref Vector3 value)
+        {
+            float fill = SeaAtmosphere.SeaCellFill(__instance);
+            if (fill > 0f) value *= 1f - fill;
+        }
+    }
+
+    /// No boiling or condensing in the sea: its cells are held at the sea's state, and a phase change mid-tick
+    /// (a drain just emptied the cell, the gas pocket briefly expands) would only make vapour, clouds and a
+    /// pressure kick. Clearing Condensation also stops the fog effect (AtmosphericFog reads it).
+    [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.StateChange))]
+    [UsedImplicitly]
+    public static class Atmosphere_StateChange_Patch
+    {
+        public static bool Prefix(Atmosphere __instance)
+        {
+            if (SeaAtmosphere.SeaCellFill(__instance) <= 0f) return true;
+            __instance.Condensation = false;
+            return false;
+        }
+    }
+
+    /// The sea's state at the end of every atmospherics tick (see SeaAtmosphere.Settle).
+    [HarmonyPatch(typeof(AtmosphericsManager), nameof(AtmosphericsManager.CalculateLiquidAtmospheres))]
+    [UsedImplicitly]
+    public static class AtmosphericsManager_CalculateLiquidAtmospheres_Patch
+    {
+        public static void Postfix() => SeaAtmosphere.HideSeaLiquid(AtmosphericsManager.LiquidAtmospheres);
+    }
+
+    [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.UpdateCache))]
+    [UsedImplicitly]
+    public static class Atmosphere_UpdateCache_Patch
+    {
+        public static void Prefix(Atmosphere __instance) => SeaAtmosphere.Settle(__instance);
     }
 
     /// The game's planet-wide liquid (terraforming), used for swimming, buoyancy, IsSubmerged, shorting and the
