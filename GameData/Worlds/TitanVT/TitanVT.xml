@@ -203,6 +203,7 @@
         <Region Id="TitanVTDeepMiningRegionSilverLeadNickel" R="255" G="194" B="0"/>
         <Region Id="TitanVTDeepMiningRegionIron" R="255" G="129" B="0"/>
         <Region Id="TitanVTDeepMiningRegionSilicon" R="255" G="8" B="0"/>
+        <Region Id="TitanVTDeepMiningRegionCoalIron" R="150" G="75" B="40"/>
       </RegionSet>
 
       <DeepMinables Id="DeepMinableProfileIron">
@@ -237,6 +238,14 @@
       </DeepMinables>
       <DeepMinables Id="DeepMinableProfileGold">
         <Region Id="TitanVTDeepMiningRegionGold"/>
+      </DeepMinables>
+      <!-- Titan only: organic sediment with iron (meteoritic dust settled with it), everything for steel in one
+           drill. A complete entry needs no vanilla profile behind it; quantity and time as the vanilla profiles. -->
+      <DeepMinables Id="TitanVTDeepMinableProfileCoalIron">
+        <Region Id="TitanVTDeepMiningRegionCoalIron"/>
+        <Quantity Min="10" Max="12"/>
+        <Time Min="100" Max="120"/>
+        <ReagentMix Iron="0.5" Uranium="0.0" Copper="0.0" Gold="0.0" Hydrocarbon="0.25" Silicon="0.0" Cobalt="0.0" Silver="0.0" Nickel="0.0" Lead="0.0"/>
       </DeepMinables>
 
       <DeepMinablesRegionData>

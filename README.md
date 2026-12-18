@@ -22,7 +22,7 @@ For an added challenge, consider using **Free Lunch's Structure Thermodynamics m
 - **Prepare early!** Weather events will start quickly, so prioritize creating a **safe storage space**.
 - **Beware of airlocks!** Acid Rain leaves **liquid volatile puddles**, which do *not* count towards room pressure. Use a **custom airlock script** or a **manual airlock with a liquid drain**.
 - **Solar power is ineffective** due to frequent storms, but **wind power is reliable**.
-- **Coal is rare on the surface** but can be found using **deep miners**.
+- **Coal is plentiful**, but **gold, silver and lead are scarce** on the surface: find them with **deep miners**. The sea beds hold **coal and iron together**, everything for steel in one drill.
 - **Oxite ice is scarce**, but **Nitric ice can substitute** for furnace usage.
 - **Leverage the cold atmosphere**—**Gas Fuel Generators** are easier to set up.
 

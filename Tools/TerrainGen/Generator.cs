@@ -231,6 +231,8 @@ public static class Generator
         ("Cobalt", 119, 255, 0),
         ("GoldSilver", 255, 255, 0),
         ("SilverLeadNickel", 255, 194, 0),
+        // Titan only (TitanVTDeepMinableProfileCoalIron): coal and iron together
+        ("CoalIron", 150, 75, 40),
     };
 
     /// Deep mining is laid out the way the game's own worlds do it (compare the Moon's): a patchwork in which every
@@ -250,9 +252,11 @@ public static class Generator
         ["GanesaMacula"] = new[] { "Cobalt", "Lead" },
         ["TortolaFacula"] = new[] { "Cobalt", "Nickel" },
         ["SotraPatera"] = new[] { "Cobalt" }, // all of it goes to the Doom Mons corner
-        // Seas: organics settled out and pressed into coal, evaporites along the shores
-        ["LigeiaBasin"] = new[] { "Coal", "Lead" },
-        ["KrakenBasin"] = new[] { "Coal", "Lead", "Coal" },
+        // Seas: organics settled out and pressed into coal, mixed with the iron dust the rivers and meteors
+        // brought in (pure coal only in the deeps, see OreShapes); evaporites along the shores.
+        // Surface coal is already plentiful (4x Europa), so deep coal stays at about Europa's share.
+        ["LigeiaBasin"] = new[] { "CoalIron", "Lead" },
+        ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
         ["PungaStrand"] = new[] { "Lead", "IronCopperSilicon" },
         // Old battered crust
         ["MenrvaRise"] = new[] { "IronCopperSilicon", "Silver", "Nickel" },
@@ -261,28 +265,38 @@ public static class Generator
         ["PolaznikMacula"] = new[] { "Nickel", "Lead" },
         ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon" },
         // Plains
-        ["AdiriPlains"] = new[] { "Iron", "Silicon", "IronCopperSilicon" },
+        ["AdiriPlains"] = new[] { "Iron", "IronCopperSilicon", "Silicon" },
         // Karst: vein minerals left behind as the plateau dissolved
         ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Lead", "Silver" },
-        // Dunes: Titan's sand is grains of frozen hydrocarbons, so coal as well as silicates
-        ["FensalDunes"] = new[] { "Silicon", "Coal" },
+        // Dunes: Titan's sand is grains of frozen hydrocarbons over an iron-stained floor, with heavy grains
+        // (gold, silver) left behind where the wind winnows the interdunes
+        ["FensalDunes"] = new[] { "Silicon", "GoldSilver" },
         ["AztlanErg"] = new[] { "Silicon", "Nickel", "Iron" },
-        ["BeletDuneSea"] = new[] { "Silicon", "Coal", "Iron" },
-        // Dried-out sea beds
-        ["ShangriLa"] = new[] { "SilverLeadNickel", "Lead", "Silicon" },
-        ["SenkyoLowlands"] = new[] { "Lead", "Coal", "IronCopperSilicon" },
+        ["BeletDuneSea"] = new[] { "Silicon", "CoalIron", "Iron" },
+        // Shangri-La is Belet's eastern dune field (Dragonfly's interdunes)
+        ["ShangriLa"] = new[] { "Silicon", "CoalIron" },
+        // A sunken lowland, once a sea: evaporites, with vein metals where it was deepest
+        ["SenkyoLowlands"] = new[] { "Lead", "SilverLeadNickel" },
     };
 
     /// Ordinary patches are about this many region-map pixels (8 x 8 m) each: roughly 0.35 km2.
     const float PatchPixels = 5500;
+
+    /// Regions cut into a set number of patches instead of by area.
+    static readonly Dictionary<string, int> RegionPatches = new()
+    {
+        // Half dune silicates, half the coal and iron of the Belet floor, so the coal band does not run on unbroken
+        ["ShangriLa"] = 2,
+    };
 
     /// Landmarks where three patches meet, cut out of the landmark's own region: ore by bearing (0 = east, 90 = north).
     sealed record OreCorner(string Poi, string Region, float Radius, (float Deg, string Ore)[] Patches);
 
     static readonly OreCorner[] OreCorners =
     {
-        // Doom Mons: sulphides on the north flank round the Sotra pit, nickel down the Mohini flows, iron toward Huygens
-        new("DoomMons", "SotraPatera", 260, new[] { (90f, "Cobalt"), (-30f, "Nickel"), (210f, "Iron") }),
+        // Doom Mons: sulphides on the north and north-east flank round the Sotra pit (the widest sector, so most of
+        // the volcano is volcanic ore), nickel down the Mohini flows, iron toward Huygens
+        new("DoomMons", "SotraPatera", 260, new[] { (50f, "Cobalt"), (-95f, "Nickel"), (205f, "Iron") }),
         // Roof of Titan: silver along the northern crest, gold in the western fold belt, gold and silver down toward Vid
         new("RoofOfTitan", "MithrimMontes", 280, new[] { (90f, "Silver"), (200f, "Gold"), (-40f, "GoldSilver") }),
     };
@@ -307,9 +321,12 @@ public static class Generator
             new("Nickel", Soi.Cx, Soi.Cz, Soi.R * 1.4f),
             new("GoldSilver", Ksa.Cx, Ksa.Cz, Ksa.R * 1.35f),
             // Islands and pits
-            new("Iron", Mayda.Cx, Mayda.Cz, 170),
-            new("Cobalt", MagicIslands.x, MagicIslands.z, 190),
-            new("GoldSilver", SotraPit.Cx, SotraPit.Cz, 105),
+            new("IronCopperSilicon", Mayda.Cx, Mayda.Cz, 170),
+            // The seas' deeps: the thickest organic sediment, pure coal
+            new("Coal", KrakenS.Cx, KrakenS.Cz, 230),
+            new("Coal", Ligeia.Cx - 60, Ligeia.Cz + 40, 190),
+            // Evaporite crusts round the mounds the nitrogen fizzed up
+            new("Lead", MagicIslands.x, MagicIslands.z, 190),
         };
         list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));
         // The larger unnamed craters, each a small pocket
@@ -1424,7 +1441,8 @@ public static class Generator
                 for (int px = 0; px < S; px++)
                     if (region[px, row] == r && (corner == null || Dist(q[px, row].x, q[px, row].z, cq.x, cq.z) > corner.Radius * 2.2f))
                         pts.Add(q[px, row]);
-            int k = Math.Clamp((int)MathF.Round(pts.Count / PatchPixels), corner == null ? 1 : 0, ores.Length);
+            int k = RegionPatches.TryGetValue(key, out int fixedCount) ? fixedCount
+                : Math.Clamp((int)MathF.Round(pts.Count / PatchPixels), corner == null ? 1 : 0, ores.Length);
             if (k == 0 || pts.Count == 0) continue;
             // Farthest-point start, then a few Lloyd steps.
             var centres = new List<(float x, float z)> { pts[rng.Next(pts.Count)] };
