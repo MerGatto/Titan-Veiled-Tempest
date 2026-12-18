@@ -52,9 +52,12 @@
     <Fog>
       <Color r="0.4" g="0.3" b="0" a="1"/>
     </Fog>
+    <!-- A dry storm: the dust shades the day but barely touches the night, so the air stays above
+         the ~124 K where Volatiles condense (day 142 -> 130 K, night 127 -> 125 K). Colder than that
+         and the storm rains methane out; -60 K froze the methane and liquefied the nitrogen. -->
     <TemperatureOffset>
-      <Day Value="-60"/>
-      <Night Value="-60"/>
+      <Day Value="-12"/>
+      <Night Value="-2"/>
     </TemperatureOffset>
     <SolarRatio Value="0.1"/>
     <WindStrength Value="15"/>
