@@ -38,7 +38,20 @@ public static class Generator
     sealed record Crater(string Key, float Cx, float Cz, float R, float Rim, float Depth, float Peak, float Ejecta = 0);
 
     /// River course. Braids > 0: that many shallow interlacing threads in a broad valley instead of one gorge.
-    sealed record Channel(float Depth, float HalfWidth, (float x, float z)[] Points, int Braids = 0);
+    /// Liquid: depth of liquid methane running in the bed (0 = dry). A wet channel flows into a sea whose level is
+    /// Sea, or, with Into >= 0, joins the river of channel Into at its last point.
+    sealed record Channel(float Depth, float HalfWidth, (float x, float z)[] Points, int Braids = 0, float Liquid = 0,
+        int Into = -1, float Sea = 0);
+
+    /// One carved course, meandered: what RasterizeChannels stamps and what the rivers follow.
+    sealed record Course(List<(float x, float z)> Pts, float Depth, float HalfWidth, float Wall, float Liquid,
+        int Channel = -1, int Into = -1, float Sea = 0);
+
+    /// A river along a course: flat liquid at Level from point Head down to the mouth (the points above stay dry).
+    sealed record River(Course Course, int Head, float Level);
+
+    // Sea levels: each sea sits a few metres over its old floor, so the palaeo-shoreline terraces stay dry above it.
+    const float KrakenSea = KrakenFloor + 4, LigeiaSea = LigeiaFloor + 5;
 
     /// Tongue of cryovolcanic slush: starts at (X, Z), runs Length along AngleDeg (0 = east, 90 = north)
     /// and drapes whatever it runs over, with a steep lobed front and curved pressure ridges.
@@ -143,13 +156,14 @@ public static class Generator
     static readonly Channel[] Channels =
     {
         // Vid Flumina: steep gorges from the Mithrim Montes down to the Kraken delta
-        new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f), (-820f, 160f) }),
-        new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) }),
-        new(20, 18, new[] { (-1700f, 620f), (-1450f, 430f), (-1200f, 300f), (-960f, 260f) }),
-        // Elivagar Flumina: a braided river off the Hotei Plateau, feeding the same delta
+        // (Like the real Vid Flumina, the lower gorges are drowned: Kraken's methane fills them.)
+        new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f), (-820f, 160f) }, Liquid: 3, Sea: KrakenSea),
+        new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) }, Liquid: 2, Into: 0),
+        new(20, 18, new[] { (-2040f, 700f), (-1700f, 620f), (-1450f, 430f), (-1200f, 300f), (-960f, 260f) }, Liquid: 2, Into: 0),
+        // Elivagar Flumina: a braided river off the Hotei Plateau, feeding the same delta (dry, like the real one)
         new(3.5f, 9, new[] { (-330f, 880f), (-480f, 600f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
         // Down from Xanadu into Ligeia
-        new(12, 18, new[] { (1700f, 650f), (1420f, 760f), (1180f, 880f), (1010f, 940f) }),
+        new(12, 18, new[] { (1700f, 650f), (1420f, 760f), (1180f, 880f), (1010f, 940f) }, Liquid: 2, Sea: LigeiaSea),
     };
     static readonly (float x, float z) VidConfluence = (-1090, 470);
 
@@ -224,6 +238,8 @@ public static class Generator
         Directory.CreateDirectory(preview);
 
         Log("carving channels");
+        // Rivers run down through the old shorelines and end where their course reaches the flat sea floor.
+        var courses = Courses(noise).Select(c => c with { Pts = c.Pts.TakeWhile(p => BasinAt(noise, p.x, p.z) < 0.97f).ToList() }).ToList();
         var carve = RasterizeChannels(noise);
 
         Log("height field");
@@ -237,6 +253,9 @@ public static class Generator
                 sand[x, z] = s;
             }
         });
+
+        Log("rivers");
+        var rivers = GradeBeds(raw, courses);
 
         // Nothing steeper than 55 degrees: cliff tops are cut back to talus slopes (floors are never raised).
         Log("slope limit");
@@ -278,19 +297,31 @@ public static class Generator
         {
             // Kraken Mare: both basins and the Throat between them, around Mayda Insula, a few metres over the
             // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
-            new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(VidConfluence), MaxLevel: (int)KrakenFloor + 4),
+            new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(), MaxLevel: (int)KrakenSea),
             // Ligeia Mare, Titan's second sea: the same few metres over the old floor, the Magic Islands standing out of it.
-            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaFloor + 5),
+            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaSea),
         }
         // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its lowest rim.
-        // (MaxRadius allows one 16 m sea cell past the rim crest for the shore.)
+        // (MaxRadius allows 16 m past the rim crest for the shore.)
         .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads, MaxRadius: p.r + 16, MinDepth: 2))),
-        Log);
+        // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
+        RiverPoints(rivers), pads, Log);
         Water.Save(water, Path.Combine(worldDir, "titan_methane_sea.bin"));
+        Water.Exposed(height, water, Log);
+        // How much of each river (below its head) actually has liquid over the bed.
+        foreach (var rv in rivers)
+        {
+            var run = rv.Course.Pts.Skip(rv.Head).ToList();
+            int wet = run.Count(p => Water.SurfaceAt(water, p.x, p.z) - BedAt(height, p) > 0.3f);
+            Log($"river of channel {rv.Course.Channel}: liquid over {100f * wet / run.Count:F0}% of it");
+        }
         Png.Write(Path.Combine(preview, "relief_kraken_methane.png"), WaterRelief(height, water, KrakenS.Cx - 150, KrakenS.Cz + 100, 1400, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda_methane.png"), WaterRelief(height, water, KrakenN.Cx, KrakenN.Cz + 50, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_kraken_throat.png"), WaterRelief(height, water, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2, 512, 1024));
         Png.Write(Path.Combine(preview, "relief_ligeia_methane.png"), WaterRelief(height, water, Ligeia.Cx, Ligeia.Cz, 1000, 1024));
+        Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
+        Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
+        Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1200, 860, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 30, WinnipegPits[0].z - 40, 400, 800));
 
         ExportForGameImporter(raw, types, preview);
@@ -769,29 +800,164 @@ public static class Generator
         return Lerp(datum, b0, Smoothstep(1.0f, 0.7f, dr)) + inner;
     }
 
+    /// The carved courses of all channels, head to mouth: one per gorge, one per braid thread.
+    static List<Course> Courses(Noise n)
+    {
+        var list = new List<Course>();
+        for (int g = 0; g < Channels.Length; g++)
+        {
+            var ch = Channels[g];
+            if (ch.Braids == 0)
+                // One gorge: flat bed, steep walls.
+                list.Add(new Course(Meander(n, ch.Points, ch.Depth * 3.1f, 45), ch.Depth, ch.HalfWidth, 0.45f, ch.Liquid, g, ch.Into, ch.Sea));
+            else
+                // Braided: interlacing threads that split and rejoin (in a broad valley, see RasterizeChannels).
+                for (int b = 0; b < ch.Braids; b++)
+                    list.Add(new Course(Meander(n, ch.Points, 11.3f * (b + 1), 60), ch.Depth, ch.HalfWidth, 0.35f, ch.Liquid));
+        }
+        return list;
+    }
+
     static float[,] RasterizeChannels(Noise n)
     {
         var carve = new float[N, N];
         var valley = new float[N, N];
+        foreach (var c in Courses(n)) Stamp(carve, c.Pts, c.Depth, c.HalfWidth, c.Wall);
         foreach (var ch in Channels)
-        {
-            if (ch.Braids == 0)
-            {
-                // One gorge: flat bed, steep walls.
-                Stamp(carve, Meander(n, ch.Points, ch.Depth * 3.1f, 45), ch.Depth, ch.HalfWidth, 0.45f);
-            }
-            else
-            {
-                // Braided: a broad shallow valley with interlacing threads that split and rejoin.
-                Stamp(valley, Meander(n, ch.Points, 77, 20), 4, 110, 0.0f);
-                for (int b = 0; b < ch.Braids; b++)
-                    Stamp(carve, Meander(n, ch.Points, 11.3f * (b + 1), 60), ch.Depth, ch.HalfWidth, 0.35f);
-            }
-        }
+            if (ch.Braids > 0) Stamp(valley, Meander(n, ch.Points, 77, 20), 4, 110, 0.0f);
         for (int x = 0; x < N; x++)
             for (int z = 0; z < N; z++)
                 carve[x, z] += valley[x, z];
         return carve;
+    }
+
+    static float BasinAt(Noise n, float wx, float wz)
+    {
+        BaseHeight(n, wx, wz, out _, out float basin);
+        return basin;
+    }
+
+    /// Rivers are drowned canyons, like the real Vid Flumina: liquid flat at the level of what they flow into
+    /// (their sea, or the main river at a confluence, which is the same sea), filling the gorge upstream as far
+    /// as its floor can be cut to the river's depth under that level by at most RiverMaxCut. A flat surface has
+    /// no slope for the liquid to run down or spill sideways from. The canyon ends in a headwall below the dry
+    /// gorge, like a fjord (the slope limit that runs next keeps it from being sheer).
+    const float RiverMaxCut = 60;
+
+    static List<River> GradeBeds(float[,] h, List<Course> courses)
+    {
+        var rivers = new List<River>();
+        foreach (var c in courses)
+        {
+            if (c.Liquid <= 0 || c.Pts.Count < 2) continue;
+            int count = c.Pts.Count;
+            var nat = c.Pts.Select(p => BedAt(h, p)).ToArray();
+
+            float level = c.Sea;
+            if (c.Into >= 0)
+            {
+                var main = rivers.FirstOrDefault(r => r.Course.Channel == c.Into);
+                int at = main == null ? -1 : Nearest(main.Course.Pts, c.Pts[^1]);
+                if (main == null || at < main.Head) { Log($"river of channel {c.Channel}: joins a dry stretch, left dry"); continue; }
+                level = main.Level;
+            }
+
+            // The canyon: from the mouth up while the floor can be cut down to the river's bed.
+            var bed = new float[count];
+            Array.Fill(bed, float.NaN);
+            float floor = level - c.Liquid;
+            int head = count;
+            while (head > 0 && nat[head - 1] - floor <= RiverMaxCut) { head--; bed[head] = floor; }
+            if (count - head < 2) { Log($"river of channel {c.Channel}: no room for a canyon, left dry"); continue; }
+            float most = 0;
+            CutRiver(h, c, nat, bed);
+            rivers.Add(new River(c, head, level));
+            for (int i = head; i < count; i++) most = MathF.Max(most, nat[i] - bed[i]);
+            float length = 0;
+            for (int i = head; i + 1 < count; i++) length += Dist(c.Pts[i].x, c.Pts[i].z, c.Pts[i + 1].x, c.Pts[i + 1].z);
+            Log($"river of channel {c.Channel}: flat at {level:F0} m for {length:F0} m, head at ({c.Pts[head].x:F0}, {c.Pts[head].z:F0}), bed cut up to {most:F1} m");
+        }
+        return rivers;
+    }
+
+    static int Nearest(List<(float x, float z)> pts, (float x, float z) p)
+    {
+        int best = 0;
+        for (int i = 1; i < pts.Count; i++)
+            if (Dist(pts[i].x, pts[i].z, p.x, p.z) < Dist(pts[best].x, pts[best].z, p.x, p.z)) best = i;
+        return best;
+    }
+
+    /// Cuts a course's floor down to bedAt (per point; NaN = leave it): each pixel takes the cut of the nearest
+    /// point of the course (interpolated along its segment) with the channel's cross-section, and the flat floor
+    /// is set to the bed exactly. Hollows below it are left. The cut only ever lowers ground, so a tributary
+    /// cuts freely into its main river's gorge where they meet.
+    static void CutRiver(float[,] h, Course c, float[] nat, float[] bedAt)
+    {
+        var near = new float[N, N];
+        var cut = new float[N, N];
+        var bed = new float[N, N];
+        var flat = new float[N, N];
+        for (int x = 0; x < N; x++) for (int z = 0; z < N; z++) near[x, z] = float.MaxValue;
+        for (int i = 0; i + 1 < c.Pts.Count; i++)
+        {
+            if (float.IsNaN(bedAt[i]) || float.IsNaN(bedAt[i + 1])) continue;
+            float b0 = bedAt[i], b1 = bedAt[i + 1];
+            float c0 = MathF.Max(0, nat[i] - b0), c1 = MathF.Max(0, nat[i + 1] - b1);
+            float hw = c.HalfWidth * (0.7f + 0.5f * i / c.Pts.Count);
+            var a = c.Pts[i];
+            var b = c.Pts[i + 1];
+            float vx = b.x - a.x, vz = b.z - a.z, len2 = MathF.Max(1e-6f, vx * vx + vz * vz);
+            int x0 = (int)(MathF.Min(a.x, b.x) - hw) + Half, x1 = (int)(MathF.Max(a.x, b.x) + hw) + Half;
+            int z0 = (int)(MathF.Min(a.z, b.z) - hw) + Half, z1 = (int)(MathF.Max(a.z, b.z) + hw) + Half;
+            for (int x = Math.Max(0, x0); x <= Math.Min(N - 1, x1); x++)
+                for (int z = Math.Max(0, z0); z <= Math.Min(N - 1, z1); z++)
+                {
+                    float d = SegmentDist(x - Half, z - Half, a, b);
+                    if (d >= hw || d >= near[x, z]) continue;
+                    near[x, z] = d;
+                    float t = Math.Clamp(((x - Half - a.x) * vx + (z - Half - a.z) * vz) / len2, 0, 1), r = d / hw;
+                    cut[x, z] = (c0 + (c1 - c0) * t) * Smoothstep(1.0f, c.Wall, r);
+                    bed[x, z] = b0 + (b1 - b0) * t;
+                    flat[x, z] = Smoothstep(c.Wall + 0.15f, c.Wall, r);
+                }
+        }
+        for (int x = 0; x < N; x++)
+            for (int z = 0; z < N; z++)
+            {
+                if (near[x, z] == float.MaxValue) continue;
+                float v = h[x, z] - cut[x, z];
+                h[x, z] = Lerp(v, MathF.Min(v, bed[x, z]), flat[x, z]);
+            }
+    }
+
+    /// The liquid along each river: flat, filling the floor and a little up the walls.
+    static List<Water.RiverPoint> RiverPoints(List<River> rivers)
+    {
+        var list = new List<Water.RiverPoint>();
+        foreach (var rv in rivers)
+        {
+            var c = rv.Course;
+            for (int i = rv.Head; i < c.Pts.Count; i++)
+            {
+                float hw = c.HalfWidth * (0.7f + 0.5f * i / c.Pts.Count) * (c.Wall + 0.3f);
+                list.Add(new Water.RiverPoint(c.Pts[i].x, c.Pts[i].z, rv.Level, hw));
+            }
+        }
+        return list;
+    }
+
+    /// Bed height under a course point: the lowest ground within 3 m.
+    static float BedAt(float[,] h, (float x, float z) p)
+    {
+        float m = float.MaxValue;
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++)
+            {
+                int x = Math.Clamp((int)p.x + dx + Half, 0, N - 1), z = Math.Clamp((int)p.z + dz + Half, 0, N - 1);
+                m = MathF.Min(m, h[x, z]);
+            }
+        return m;
     }
 
     /// Resamples a course every 8 m and meanders it sideways; the ends stay put so joins connect.

@@ -5,9 +5,9 @@ using UnityEngine.Rendering;
 
 namespace TitanVT
 {
-    /// The methane sea's surface: one mesh over SeaLevel's height field, built by the mod itself. Quads with at
-    /// least one wet vertex are drawn; dry vertices sit at the dry level, so the shore slopes down under the
-    /// bank and the terrain hides the edge. Dark and glossy on top, with a flipped copy for the underside.
+    /// The methane sea's surface: one mesh over SeaLevel's height field, built by the mod itself. Triangles whose
+    /// three vertices all have a level are drawn; the outermost vertices lie just under the ground, so the
+    /// terrain hides the edge. Dark and glossy on top, with a flipped copy for the underside.
     /// Ripples are two procedural normal maps on the Standard shader (main and detail), tiled in world metres
     /// and scrolled in different directions, so sun and sky break into moving glints.
     public class SeaSurface : MonoBehaviour
@@ -154,7 +154,7 @@ namespace TitanVT
                 {
                     float level = SeaLevel.Vertex(x, z);
                     float wx = ox + x * cell, wz = oz + z * cell;
-                    vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz);
+                    vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz); // NaN: never used
                     uvs[z * grid + x] = new Vector2(wx, wz);
                 }
 
@@ -163,11 +163,12 @@ namespace TitanVT
                 for (int x = 0; x < grid - 1; x++)
                 {
                     int i = z * grid + x;
-                    if (float.IsNaN(SeaLevel.Vertex(x, z)) && float.IsNaN(SeaLevel.Vertex(x + 1, z))
-                        && float.IsNaN(SeaLevel.Vertex(x, z + 1)) && float.IsNaN(SeaLevel.Vertex(x + 1, z + 1))) continue;
-                    // Clockwise seen from above: the front faces up.
-                    triangles.Add(i); triangles.Add(i + grid); triangles.Add(i + grid + 1);
-                    triangles.Add(i); triangles.Add(i + grid + 1); triangles.Add(i + 1);
+                    bool a = !float.IsNaN(SeaLevel.Vertex(x, z)), d = !float.IsNaN(SeaLevel.Vertex(x + 1, z + 1));
+                    if (!a || !d) continue;
+                    // Clockwise seen from above: the front faces up. Each triangle only where all its corners have a level
+                    // (SeaLevel.At splits the cell the same way).
+                    if (!float.IsNaN(SeaLevel.Vertex(x, z + 1))) { triangles.Add(i); triangles.Add(i + grid); triangles.Add(i + grid + 1); }
+                    if (!float.IsNaN(SeaLevel.Vertex(x + 1, z))) { triangles.Add(i); triangles.Add(i + grid + 1); triangles.Add(i + 1); }
                 }
             if (triangles.Count == 0)
             {
@@ -182,7 +183,7 @@ namespace TitanVT
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            Debug.Log($"[TitanVT] methane surface: {triangles.Count / 6} quads");
+            Debug.Log($"[TitanVT] methane surface: {triangles.Count / 3} triangles");
             return mesh;
         }
 

@@ -31,7 +31,7 @@ Titan has its own terrain, modelled on features of the real moon:
 - **Kraken Mare** and **Ligeia Mare** - seas of liquid methane over flat floors, ringed by terraced old shorelines, with **Mayda Insula** and the **Magic Islands** standing out of them.
 - **Winnipeg Lacus** - a cluster of raised-rim blast pits, each holding a small, deep methane lake.
 - **Belet Dune Sea** - long east-west dunes over a flat sand plain.
-- **Mithrim Montes** - a ridged mountain chain in the north-west, drained by the **Vid Flumina** channels.
+- **Mithrim Montes** - a ridged mountain chain in the north-west, drained by the **Vid Flumina**: gorges whose lower reaches are drowned by Kraken Mare, flat arms of liquid methane winding into the mountains.
 - **Hotei Plateau** - a raised upland with a ragged escarpment.
 - **Sotra Patera** - an old cryovolcano with a summit caldera.
 - **Selk** and **Ksa Craters**, the rugged **Xanadu Highlands** and the mesa-dotted **Shangri-La Flats**.

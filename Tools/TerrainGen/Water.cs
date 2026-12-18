@@ -1,13 +1,13 @@
 namespace TerrainGen;
 
-/// Liquid methane: one height field over the whole map, 256 x 256 vertices 16 m apart, read by the mod's
-/// SeaLevel (sea data file) and drawn by its SeaSurface wherever a vertex is wet. Dry vertices count as the
-/// minimum (0 m), far below any ground, so the shore slopes down under the bank.
+/// Liquid methane: one height field over the whole map, 512 x 512 vertices 8 m apart (fine enough for rivers), read by the mod's
+/// SeaLevel (sea data file) and drawn by its SeaSurface as the triangles whose three vertices all have a level
+/// (NaN = none). Rings of edge vertices just under the ground keep the edge of the surface out of sight.
 public static class Water
 {
     /// Highest level a body may reach, and the level a dry vertex counts as between vertices.
     public const int MinHeight = 0, MaxHeight = 255;
-    const int Grid = 256, Cell = Voxel.WorldSize / Grid, Half = Voxel.WorldSize / 2;
+    const int Grid = 512, Cell = Voxel.WorldSize / Grid, Half = Voxel.WorldSize / 2;
 
     /// MaxLevel: the intended level; lower only if the liquid would otherwise spill past a MustStayDry point.
     /// MaxRadius: for a lake in a pit or pan, the liquid may not reach farther than this from the seed, so it
@@ -15,11 +15,17 @@ public static class Water
     public sealed record Body(string Name, float SeedX, float SeedZ, (float x, float z)[] MustStayDry, int MaxLevel = MaxHeight - 1,
         float MaxRadius = float.PositiveInfinity, float MinDepth = 0);
 
+    /// A point on a river's course: its liquid surface there and how far to either side the liquid may reach.
+    public sealed record RiverPoint(float X, float Z, float Level, float HalfWidth);
+
     /// Vertex levels (NaN = dry). Each body floods from its seed at the highest whole-metre level that
     /// keeps every MustStayDry point dry, so the liquid stops at the lowest sill instead of spilling.
-    public static float[,] Fill(float[,] h, IEnumerable<Body> bodies, Action<string> log)
+    /// Rivers: each vertex near a course that has ground under the river's surface takes that surface (the
+    /// highest where courses or a sea meet), except within 60 m of a MustStayDry point.
+    public static float[,] Fill(float[,] h, IEnumerable<Body> bodies, IEnumerable<RiverPoint> rivers,
+        (float x, float z)[] riversStayDry, Action<string> log)
     {
-        // Lowest ground in each vertex's 16 m block: a vertex next to the liquid is wet when any of its block is
+        // Lowest ground in each vertex's block (one cell across): a vertex next to the liquid is wet when any of its block is
         // below the level, so the surface reaches the shore. The liquid spreads only through vertices whose middle
         // (core) is below it, so it cannot leak between two pits whose rims fall inside one block.
         var low = new float[Grid, Grid];
@@ -71,13 +77,44 @@ public static class Water
             log($"water: {b.Name} level {bestLevel} m (deepest {bestLevel - floor:F1} m, {count * Cell * Cell / 1e6f:F2} km2)");
         }
 
-        // Carry each level two vertices past the shore, so the cells along the shore stay flat under
-        // the bank instead of sagging toward the dry minimum where the liquid is still visible. Only onto
-        // ground that stands above the level: a lake perched above lower ground outside its rim
-        // (Winnipeg) must not show up on that ground.
+        // Each vertex near rivers takes the level of the nearest river point that has ground under it (where two
+        // rivers overlap at a confluence, each side keeps its own river's level instead of the higher one
+        // spilling over), and over a sea the higher of the two.
+        int riverVertices = 0;
+        var river = new float[Grid, Grid];
+        var nearest = new float[Grid, Grid];
+        for (int i = 0; i < Grid; i++) for (int j = 0; j < Grid; j++) { river[j, i] = float.NaN; nearest[j, i] = float.MaxValue; }
+        foreach (var r in rivers)
+        {
+            if (riversStayDry.Any(p => MathF.Abs(p.x - r.X) < 60 && MathF.Abs(p.z - r.Z) < 60)) continue;
+            var (cj, ci) = ToVertex(r.X, r.Z);
+            int span = (int)MathF.Ceiling(r.HalfWidth / Cell) + 1;
+            for (int i = Math.Max(0, ci - span); i <= Math.Min(Grid - 1, ci + span); i++)
+                for (int j = Math.Max(0, cj - span); j <= Math.Min(Grid - 1, cj + span); j++)
+                {
+                    float dx = j * Cell - Half - r.X, dz = i * Cell - Half - r.Z, d2 = dx * dx + dz * dz;
+                    if (d2 > Sq(r.HalfWidth + Cell / 2) || low[j, i] >= r.Level || d2 >= nearest[j, i]) continue;
+                    nearest[j, i] = d2;
+                    river[j, i] = r.Level;
+                }
+        }
+        for (int i = 0; i < Grid; i++)
+            for (int j = 0; j < Grid; j++)
+            {
+                if (float.IsNaN(river[j, i])) continue;
+                if (float.IsNaN(level[j, i])) riverVertices++;
+                level[j, i] = float.IsNaN(level[j, i]) ? river[j, i] : MathF.Max(level[j, i], river[j, i]);
+            }
+        if (riverVertices > 0) log($"water: rivers cover {riverVertices * Cell * Cell / 1e6f:F2} km2");
+
+        // Edge rings: the game draws only triangles whose three vertices all have a level, so the surface ends
+        // at the outermost ring. Two rings of vertices around the liquid take the level of their highest wet
+        // neighbour, but no more than 1 m under the lowest ground of their own block: under a bank the surface
+        // stays flat, and where the ground beside the liquid is lower (a perched lake, a river above a slope)
+        // it dips just under the ground. Either way the edge of the drawn surface is always under the terrain.
         for (int pass = 0; pass < 2; pass++)
         {
-            var grown = (float[,])level.Clone();
+            var ring = (float[,])level.Clone();
             for (int i = 0; i < Grid; i++)
                 for (int j = 0; j < Grid; j++)
                 {
@@ -90,11 +127,43 @@ public static class Water
                             if (a < 0 || c < 0 || a >= Grid || c >= Grid || float.IsNaN(level[a, c])) continue;
                             m = float.IsNaN(m) ? level[a, c] : MathF.Max(m, level[a, c]);
                         }
-                    grown[j, i] = !float.IsNaN(m) && core[j, i] >= m ? m : float.NaN;
+                    if (!float.IsNaN(m)) ring[j, i] = MathF.Min(m, low[j, i] - 1);
                 }
-            level = grown;
+            level = ring;
         }
         return level;
+    }
+
+    static float Sq(float v) => v * v;
+
+    /// Where the drawn surface shows as a steep sheet: liquid above the ground (visible) at a point where the
+    /// surface slopes more than 1:2 (a curtain where it falls toward a dry vertex, or a step between two levels).
+    /// Scans the terrain at 1 m and logs the worst spots, one per 120 m.
+    public static int Exposed(float[,] h, float[,] level, Action<string> log)
+    {
+        var hits = new System.Collections.Concurrent.ConcurrentBag<(float x, float z, float s, float lv, float g)>();
+        Parallel.For(1, Voxel.WorldSize - 1, x =>
+        {
+            for (int z = 1; z < Voxel.WorldSize - 1; z++)
+            {
+                float wx = x - Half, wz = z - Half;
+                float s0 = SurfaceAt(level, wx, wz);
+                if (s0 < 1 || s0 <= h[x, z] + 0.2f) continue;
+                float gx = (SurfaceAt(level, wx + 1, wz) - SurfaceAt(level, wx - 1, wz)) / 2;
+                float gz = (SurfaceAt(level, wx, wz + 1) - SurfaceAt(level, wx, wz - 1)) / 2;
+                float slope = MathF.Sqrt(gx * gx + gz * gz);
+                if (slope > 0.5f) hits.Add((wx, wz, slope, s0, h[x, z]));
+            }
+        });
+        var shown = new List<(float x, float z)>();
+        foreach (var e in hits.OrderByDescending(e => (e.lv - e.g) * e.s))
+        {
+            if (shown.Any(p => MathF.Abs(p.x - e.x) < 120 && MathF.Abs(p.z - e.z) < 120)) continue;
+            shown.Add((e.x, e.z));
+            if (shown.Count <= 15) log($"water: steep visible surface at ({e.x}, {e.z}): slope {e.s:F1}, liquid {e.lv:F1} m over ground {e.g:F1} m");
+        }
+        log($"water: {hits.Count} m2 of steep visible surface");
+        return hits.Count;
     }
 
     /// Farthest wet vertex from the seed, in vertices.
@@ -148,15 +217,16 @@ public static class Water
                 w.Write(level[j, i]);
     }
 
-    /// The surface the mod will draw, at full resolution: bilinear between vertices, dry = MinHeight.
+    /// The surface the mod will draw, at full resolution: the mesh's triangles, (x, z), (x, z+1), (x+1, z+1) and
+    /// (x, z), (x+1, z+1), (x+1, z); a triangle with a vertex that has no level is not drawn (MinHeight).
     public static float SurfaceAt(float[,] level, float wx, float wz)
     {
         float u = (wx + Half) / Cell, v = (wz + Half) / Cell;
-        int j = Math.Clamp((int)u, 0, Grid - 1), i = Math.Clamp((int)v, 0, Grid - 1);
-        int j1 = Math.Min(j + 1, Grid - 1), i1 = Math.Min(i + 1, Grid - 1);
+        int j = Math.Clamp((int)u, 0, Grid - 2), i = Math.Clamp((int)v, 0, Grid - 2);
         float t = u - j, s = v - i;
-        float L(int a, int c) => float.IsNaN(level[a, c]) ? MinHeight : level[a, c];
-        float top = L(j, i) + (L(j1, i) - L(j, i)) * t, bot = L(j, i1) + (L(j1, i1) - L(j, i1)) * t;
-        return top + (bot - top) * s;
+        float a = level[j, i], d = level[j + 1, i + 1];
+        float r = s >= t ? a + (level[j, i + 1] - a) * s + (d - level[j, i + 1]) * t
+                         : a + (level[j + 1, i] - a) * t + (d - level[j + 1, i]) * s;
+        return float.IsNaN(r) ? MinHeight : r;
     }
 }

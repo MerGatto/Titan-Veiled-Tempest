@@ -7,16 +7,13 @@ using UnityEngine;
 namespace TitanVT
 {
     /// Where the liquid methane is: the one place the rest of the mod asks. The data is a height field written by
-    /// Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where dry, bilinear between vertices. The
-    /// surface is drawn by SeaSurface from the same data.
+    /// Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where there is none. Between vertices the
+    /// surface is made of the same triangles SeaSurface draws, and only where all three corners have a level, so
+    /// what the mod treats as liquid is exactly what is drawn. The edge vertices lie just under the ground.
     public static class SeaLevel
     {
         /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled mods).
         const string WorldDirectory = "GameData/Worlds/TitanVT", FileName = "titan_methane_sea.bin";
-        /// Between vertices a dry one counts as this level, so the shore slopes down under the bank; below
-        /// DryLevel the point is dry.
-        const float DryVertex = 0f, DryLevel = 1f;
-
         static WorldSetting _world;   // the world the data was loaded for
         static float[] _levels;       // z rows of x, NaN = dry
         static int _grid;
@@ -89,6 +86,7 @@ namespace TitanVT
         }
 
         /// Liquid surface height (m) over a point, or NaN where there is no sea. Safe from worker threads.
+        /// Cell (x, z) is split along its (x, z)-(x+1, z+1) diagonal, like the drawn mesh.
         public static float At(Vector3 position)
         {
             var levels = _levels;
@@ -98,13 +96,16 @@ namespace TitanVT
             if (u < 0 || v < 0 || u > grid - 1 || v > grid - 1) return float.NaN;
             int x0 = Mathf.Min((int)u, grid - 2), z0 = Mathf.Min((int)v, grid - 2);
             float t = u - x0, s = v - z0;
-            float a = L(levels[z0 * grid + x0]), b = L(levels[z0 * grid + x0 + 1]);
-            float c = L(levels[(z0 + 1) * grid + x0]), d = L(levels[(z0 + 1) * grid + x0 + 1]);
-            float level = Mathf.Lerp(Mathf.Lerp(a, b, t), Mathf.Lerp(c, d, t), s);
-            return level < DryLevel ? float.NaN : level;
+            float a = levels[z0 * grid + x0], d = levels[(z0 + 1) * grid + x0 + 1];
+            // NaN in any corner of the triangle makes the result NaN: no liquid there.
+            if (s >= t)
+            {
+                float c = levels[(z0 + 1) * grid + x0];
+                return a + (c - a) * s + (d - c) * t;
+            }
+            float b = levels[z0 * grid + x0 + 1];
+            return a + (b - a) * t + (d - b) * s;
         }
-
-        static float L(float level) => float.IsNaN(level) ? DryVertex : level;
 
         /// How far a point lies below the surface (m); 0 when above it or where there is no sea.
         public static float Depth(Vector3 position)
