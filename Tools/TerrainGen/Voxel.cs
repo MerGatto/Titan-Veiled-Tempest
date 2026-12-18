@@ -45,6 +45,8 @@ public static class Voxel
         public long Leaves, Inner, Unmodified;
         public readonly long[] LeafTypes = new long[256];
         public long CompressedBytes, RawBytes;
+        /// Chunk files whose stored checksum differs from the one recomputed from their nodes.
+        public int ChecksumMismatches;
     }
 
     /// Returns surface height per column (octree x, z), in world metres; NaN where there is no ground.
@@ -70,7 +72,11 @@ public static class Voxel
             ReadNode(data, ref pos, x0, 0, z0, ChunkSize, topY, topD, stats);
             int stored = BitConverter.ToInt32(data, pos);
             int computed = Checksum(data, 4, pos);
-            if (stored != computed) Console.WriteLine($"  {path}: checksum stored {stored} computed {computed}");
+            if (stored != computed)
+            {
+                stats.ChecksumMismatches++;
+                Console.WriteLine($"  {path}: checksum stored {stored} computed {computed}");
+            }
         }
 
         for (int x = 0; x < WorldSize; x++)

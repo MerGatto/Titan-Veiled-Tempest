@@ -1,0 +1,105 @@
+using System.Xml.Linq;
+using TerrainGen;
+using Xunit;
+
+namespace TitanVT.Tests;
+
+/// GameData's XML: well formed, and its cross references resolve (language keys, regions, textures,
+/// minables, start conditions).
+public class GameDataTests
+{
+    static XDocument Load(params string[] parts) => XDocument.Load(TestData.GameData(parts));
+
+    static XDocument WorldXml => Load("Worlds", "TitanVT", "TitanVT.xml");
+
+    public static IEnumerable<object[]> XmlFiles() =>
+        Directory.GetFiles(TestData.GameData(), "*.xml", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(Path.Combine(TestData.Root, "About"), "*.xml", SearchOption.AllDirectories))
+            .Select(f => new object[] { Path.GetRelativePath(TestData.Root, f) });
+
+    [Theory]
+    [MemberData(nameof(XmlFiles))]
+    public void XmlIsWellFormed(string file)
+    {
+        XDocument.Load(Path.Combine(TestData.Root, file));
+    }
+
+    /// The mod's own text keys (those naming TitanVT) are all in the language file; the rest are the game's.
+    [Fact]
+    public void LanguageKeysExist()
+    {
+        var keys = Load("Language", "english.xml").Descendants("Key").Select(k => k.Value.Trim()).ToHashSet();
+        var used = new[] { WorldXml, Load("startconditions.xml") }
+            .SelectMany(d => d.Descendants().Attributes("Key"))
+            .Select(a => a.Value)
+            .Where(k => k.Contains("TitanVT"))
+            .Distinct()
+            .ToList();
+        Assert.NotEmpty(used);
+        Assert.Empty(used.Where(k => !keys.Contains(k)));
+    }
+
+    /// The mod's own files (GameData/...); other paths are the game's (Textures/saturn_diffuse.png).
+    [Fact]
+    public void GameDataPathsExist()
+    {
+        var paths = WorldXml.Descendants().Attributes("Path").Select(a => a.Value).Where(p => p.StartsWith("GameData/")).Distinct().ToList();
+        Assert.NotEmpty(paths);
+        Assert.Empty(paths.Where(p => !File.Exists(Path.Combine(TestData.Root, p)) && !Directory.Exists(Path.Combine(TestData.Root, p))));
+    }
+
+    [Fact]
+    public void ReferencedRegionsAreDefined()
+    {
+        var world = WorldXml;
+        var defined = world.Descendants("RegionSet").Elements("Region").Select(r => (string)r.Attribute("Id")).ToHashSet();
+        var used = world.Descendants("Region").Where(r => r.Parent?.Name != "RegionSet").Select(r => (string)r.Attribute("Id")).Distinct().ToList();
+        Assert.NotEmpty(used);
+        Assert.Empty(used.Where(id => !defined.Contains(id)));
+    }
+
+    /// Each region of a region set has a colour of its own, and its texture paints it somewhere.
+    [Fact]
+    public void RegionsArePaintedInTheirTextures()
+    {
+        var missing = new List<string>();
+        foreach (var set in WorldXml.Descendants("RegionSet").Where(s => s.Element("Texture") != null))
+        {
+            var regions = set.Elements("Region").Select(r => ((string)r.Attribute("Id"), ((int)r.Attribute("R"), (int)r.Attribute("G"), (int)r.Attribute("B")))).ToList();
+            Assert.Equal(regions.Count, regions.Select(r => r.Item2).Distinct().Count());
+
+            string texture = Path.Combine(TestData.Root, (string)set.Element("Texture").Attribute("Path"));
+            TestData.RequireLfs(texture);
+            var img = Png.Read(texture);
+            var colours = new HashSet<(int, int, int)>();
+            for (int y = 0; y < img.Height; y++)
+                for (int x = 0; x < img.Width; x++)
+                    colours.Add((B(img[x, y, 0]), B(img[x, y, 1]), B(img[x, y, 2])));
+            missing.AddRange(regions.Where(r => !colours.Contains(r.Item2)).Select(r => $"{set.Attribute("Id")}/{r.Item1}"));
+        }
+        Assert.Empty(missing);
+    }
+
+    static int B(float v) => (int)MathF.Round(v * 255);
+
+    /// The world's Minables entries carry the OreDensity; their veins come from mineables.xml with the same id.
+    [Fact]
+    public void WorldMinablesHaveVeins()
+    {
+        var veins = Load("mineables.xml").Descendants("Minables")
+            .Where(m => m.Elements("OreVein").Any())
+            .Select(m => (string)m.Attribute("Id")).ToHashSet();
+        var world = WorldXml.Descendants("Minables").Select(m => (string)m.Attribute("Id")).ToList();
+        Assert.NotEmpty(world);
+        Assert.Empty(world.Where(id => !veins.Contains(id)));
+    }
+
+    [Fact]
+    public void WorldStartConditionsAreDefined()
+    {
+        var defined = Load("startconditions.xml").Descendants("StartCondition").Select(s => (string)s.Attribute("Id")).ToHashSet();
+        var own = WorldXml.Descendants("StartCondition").Select(s => (string)s.Attribute("Id")).Where(id => id.StartsWith("TitanVT")).ToList();
+        Assert.NotEmpty(own);
+        Assert.Empty(own.Where(id => !defined.Contains(id)));
+    }
+}

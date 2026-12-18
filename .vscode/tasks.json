@@ -23,6 +23,25 @@
         "clear": true
       },
       "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Run tests",
+      "detail": "Regression tests for the terrain generator, the sea code and the shipped GameData.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "Tests/TitanVT.Tests"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": "$msCompile"
     }
   ]
 }

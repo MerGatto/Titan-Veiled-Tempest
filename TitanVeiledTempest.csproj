@@ -32,6 +32,9 @@
         <!-- Offline terrain generator, a separate console project -->
         <Compile Remove="Tools\**" />
         <None Remove="Tools\**" />
+        <!-- Regression tests, run with dotnet test Tests/TitanVT.Tests -->
+        <Compile Remove="Tests\**" />
+        <None Remove="Tests\**" />
     </ItemGroup>
     <ItemGroup>
         <_CopyItemsGameData Include="$(ProjectDir)\GameData\**\*.*" />

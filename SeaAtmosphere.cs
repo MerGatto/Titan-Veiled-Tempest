@@ -124,19 +124,8 @@ namespace TitanVT
             return mix;
         }
 
-        /// Liquid share of the 2 m cell centred at `centre`, 0..1. None where the column's ground is at or above
-        /// the level (the bank the level field reaches onto); in a cell the original ground cuts through, only the
-        /// part above the ground counts. A cell wholly below the original ground was dug out and fills from the bottom.
-        static float Fill(Vector3 centre)
-        {
-            float level = SeaLevel.At(centre);
-            if (float.IsNaN(level)) return 0f;
-            float ground = SeaLevel.Ground(centre);
-            if (ground >= level) return 0f;
-            float bottom = centre.y - 1f;
-            if (centre.y + 1f > ground) bottom = Mathf.Max(bottom, ground);
-            return Mathf.Clamp01((level - bottom) * 0.5f);
-        }
+        /// Liquid share of the 2 m cell centred at `centre`, 0..1 (see SeaGrid.FillUnder).
+        static float Fill(Vector3 centre) => SeaLevel.CellFill(centre);
 
         /// An outdoor cell just over the sea (its bottom less than one cell above the surface) that is not itself
         /// a sea cell. Once something (digging, a drain) makes local cells there, they trade gas and heat with the
@@ -175,7 +164,7 @@ namespace TitanVT
         }
 
         /// Which shared sea atmosphere (1..Steps) a cell with this liquid share uses; 0 = none.
-        static int StepOf(float fill) => fill <= 0f ? 0 : Mathf.Clamp(Mathf.CeilToInt(fill * Steps), 1, Steps);
+        static int StepOf(float fill) => SeaGrid.StepOf(fill, Steps);
 
         static int Step(WorldGrid grid) =>
             !Enabled || grid == WorldGrid.INVALID ? 0 : StepOf(Fill(grid.Value.ToVector3()));

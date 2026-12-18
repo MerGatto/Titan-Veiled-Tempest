@@ -46,6 +46,13 @@ dotnet run -c Release --project Tools/TerrainGen -- generate GameData/Worlds/Tit
 ```
 It also writes previews and the inputs for the game's own importer (console command `terraineditor`) to `Tools/TerrainGen/preview/`.
 
+### Tests
+Regression tests, no game install needed (the shipped GameData must be pulled from Git LFS):
+```
+dotnet test Tests/TitanVT.Tests
+```
+They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry (`SeaGrid.cs`, the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
+
 ## Credits
 - [Vivien](https://steamcommunity.com/profiles/76561198187662981/) and [murk](https://steamcommunity.com/id/iammurk) for the original inspiration
 - **pardeike** - Creator of [Harmony](https://github.com/pardeike)
