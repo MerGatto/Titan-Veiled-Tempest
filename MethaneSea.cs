@@ -12,9 +12,9 @@ namespace TitanVT
     /// and scrolled in different directions, so sun and sky break into moving glints.
     public class SeaSurface : MonoBehaviour
     {
-        // Near-black amber-brown (methane stained by haze tholins); the red of the game's liquid methane is only
-        // an undertone, so the sea reads as dark clear liquid rather than an opaque red sheet.
-        static readonly Color Methane = new Color(0.08f, 0.045f, 0.03f, 1f);
+        // Near-black with a faint wine cast: a nod to the game's red liquid methane, dark enough that the sea
+        // reads as dark glass, mostly reflection, rather than an opaque red or brown surface.
+        static readonly Color Methane = new Color(0.04f, 0.02f, 0.024f, 1f);
         const string UndersideName = "TitanVT_MethaneUnderside";
         /// Metres per tile of the broad ripple layer and of the fine one; their scroll speeds in tiles per second.
         /// Liquid methane is far runnier than water, so the fine, fast wavelets carry the look and the broad
