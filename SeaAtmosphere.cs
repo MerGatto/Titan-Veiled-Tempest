@@ -19,9 +19,11 @@ namespace TitanVT
     /// Every patch here does nothing unless Enabled: on worlds without sea data the game runs unchanged.
     public static class SeaAtmosphere
     {
-        /// Real Titan seas are ~94 K. Colder than the air (127-142 K), so the methane stays liquid at modest
-        /// cover-gas pressure: the game's methane boils above ~25 kPa at 95 K, above ~200 kPa at 127 K.
-        public const float SeaTemperature = 95f;
+        /// Real Titan seas are ~94 K, but the game's air here is 127-142 K: keep the sea as close to it as the
+        /// methane allows. At the surface (~147 kPa) the game's methane boils above ~123.7 K, so 115 K leaves the
+        /// sea, and what a drain lifts from it into a pipe, some margin before it boils. Deeper it only gets safer
+        /// (hydrostatic pressure).
+        public const float SeaTemperature = 115f;
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
         const int Steps = 10;
@@ -138,7 +140,7 @@ namespace TitanVT
 
         /// An outdoor cell just over the sea (its bottom less than one cell above the surface) that is not itself
         /// a sea cell. Once something (digging, a drain) makes local cells there, they trade gas and heat with the
-        /// 95 K sea every tick and never match the planet's air again: the game then keeps them forever, spreads
+        /// colder sea every tick and never match the planet's air again: the game then keeps them forever, spreads
         /// new ones along the surface, and draws their pressure differences as endless wind and condensing fog.
         public static bool OverSea(Atmosphere atmosphere)
         {
