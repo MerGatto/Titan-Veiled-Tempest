@@ -611,6 +611,10 @@
       <TerrainSettings Path="GameData/Worlds/TitanVT/Terrain" WorldSize="4096">
         <Curvature Value="0.25"/>
         <MiniMap Path="GameData/Worlds/TitanVT/Textures/titan_minimap.png" Format="DXT1" LoadType="OnRequest"/>
+        <!-- Liquid methane seas, drawn by the lava system (see MethaneSea.cs). Min/Max must match Tools/TerrainGen/Water.cs. -->
+        <Lava MinHeight="0" MaxHeight="255">
+          <HeightTexture Path="GameData/Worlds/TitanVT/Textures/titan_methane_heights.png" Format="BC4" Linear="true" LoadType="OnRequest"/>
+        </Lava>
         <MaterialSettings>
           <Macro>
             <MacroTextureBlend Value="1"/>

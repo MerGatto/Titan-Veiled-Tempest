@@ -270,6 +270,16 @@ public static class Generator
         var pois = FindPois(height, sand, mission, spawns);
         Png.Write(Path.Combine(textures, "titan_poi_regions.png"), PoiMap(pois));
 
+        // Liquid methane (the game's lava system). Test: only southern Kraken, held back by the strait's sill.
+        Log("methane");
+        var water = Water.Fill(height, new[]
+        {
+            new Water.Body("Kraken south", KrakenS.Cx, KrakenS.Cz, new[] { (KrakenN.Cx, KrakenN.Cz), StraitA, Delta }),
+        }, Log);
+        Png.Write(Path.Combine(textures, "titan_methane_heights.png"), Water.Texture(water), sixteenBit: true);
+        Png.Write(Path.Combine(preview, "relief_kraken_methane.png"), WaterRelief(height, water, KrakenS.Cx - 150, KrakenS.Cz + 100, 1400, 1024));
+        Png.Write(Path.Combine(preview, "relief_kraken_throat.png"), WaterRelief(height, water, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2, 512, 1024));
+
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "overview.png"), Overview(height, named, pois, spawns));
@@ -576,9 +586,13 @@ public static class Generator
         }
         h = Terrace(h, floor, band);
 
-        // Bathymetry: deepest in the south basin, scoured along the strait.
-        float deep = 16 * Smoothstep(0.85f, 0.15f, eS) + 7 * Smoothstep(0.85f, 0.25f, eN) + 9 * Smoothstep(1.0f, 0.2f, ds);
+        // Bathymetry: deepest in the south basin, scoured along the strait except at the Throat, where a
+        // sill rises a few metres above the floor and holds the southern sea's methane back from the north.
+        float sillR = 130 * (1 + 0.3f * n.Fbm(wx / 80f + 9, wz / 80f - 4, 3));
+        float sill = Smoothstep(1.0f, 0.25f, Dist(wx, wz, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2) / sillR);
+        float deep = 16 * Smoothstep(0.85f, 0.15f, eS) + 7 * Smoothstep(0.85f, 0.25f, eN) + 9 * Smoothstep(1.0f, 0.2f, ds) * (1 - sill);
         h -= deep * m * (1 - mi);
+        h += 4 * sill * (1 - mi);
         sand = MathF.Max(sand, m);
         basin = MathF.Max(basin, m);
         return h;
@@ -1320,6 +1334,25 @@ public static class Generator
                 float elev = Math.Clamp((h[x, z] - 30) / 260f, 0, 1);
                 float v = 0.15f + 0.7f * shade;
                 img[px, py, 0] = v * (0.75f + 0.25f * elev); img[px, py, 1] = v * (0.8f + 0.1f * elev); img[px, py, 2] = v * (1.0f - 0.2f * elev);
+            }
+        return img;
+    }
+
+    /// Relief with the liquid the game will draw: dark where its surface is above the ground, deeper = darker.
+    static Image WaterRelief(float[,] h, float[,] water, float cx, float cz, float extent, int size)
+    {
+        var img = Relief(h, cx, cz, extent, size);
+        float m = extent / size;
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size; px++)
+            {
+                float wx = cx - extent / 2 + px * m, wz = cz + extent / 2 - py * m;
+                int x = Math.Clamp((int)wx + Half, 0, N - 1), z = Math.Clamp((int)wz + Half, 0, N - 1);
+                float depth = Water.SurfaceAt(water, wx, wz) - h[x, z];
+                if (depth <= 0) continue;
+                float a = 0.55f + 0.4f * Math.Clamp(depth / 15f, 0, 1);
+                float[] liquid = { 0.16f, 0.11f, 0.05f };
+                for (int c = 0; c < 3; c++) img[px, py, c] = img[px, py, c] * (1 - a) + liquid[c] * a;
             }
         return img;
     }
