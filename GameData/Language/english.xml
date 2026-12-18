@@ -190,7 +190,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiRoofOfTitanDescription</Key>
-        <Value>The highest peaks on Titan: ice bedrock that buckled upward as the moon's crust cooled and shrank</Value>
+        <Value>Titan's highest peaks, buckled up as the crust shrank</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiDoomMonsName</Key>
@@ -198,7 +198,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiDoomMonsDescription</Key>
-        <Value>Summit of an ice volcano. Instead of lava it may once have erupted slush of water and ammonia</Value>
+        <Value>An ice volcano that may have erupted slush</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiSotraPateraName</Key>
@@ -206,7 +206,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiSotraPateraDescription</Key>
-        <Value>The deepest known pit on Titan, where the ground caved in beside Doom Mons, perhaps after its slush drained away</Value>
+        <Value>The deepest known pit on Titan</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMohiniFluctusName</Key>
@@ -214,7 +214,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiMohiniFluctusDescription</Key>
-        <Value>Tongues of slush that ran down from Doom Mons and froze where they stopped, wrinkled like cooling lava</Value>
+        <Value>Frozen tongues of slush from Doom Mons</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiSelkMeltLakeName</Key>
@@ -222,7 +222,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiSelkMeltLakeDescription</Key>
-        <Value>The impact melted the ice into a lake of liquid water. It may have stayed liquid for thousands of years before it froze and cracked</Value>
+        <Value>Impact melt: once a lake of liquid water</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiSelkBreachName</Key>
@@ -230,7 +230,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiSelkBreachDescription</Key>
-        <Value>A methane river cut through Selk's rim here, leaving the one easy way down to the crater floor</Value>
+        <Value>A river cut through the rim: the easy way in</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiDragonflyFieldName</Key>
@@ -238,7 +238,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiDragonflyFieldDescription</Key>
-        <Value>Flat ground between the dunes south of Selk, picked as the landing site of NASA's Dragonfly rotorcraft</Value>
+        <Value>Landing site of NASA's Dragonfly rotorcraft</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiKsaCraterName</Key>
@@ -246,7 +246,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiKsaCraterDescription</Key>
-        <Value>A young crater, its ejecta still fresh: rain and drifting dunes wear most craters on Titan away</Value>
+        <Value>A young crater the dunes have not yet buried</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiSoiCraterName</Key>
@@ -254,7 +254,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiSoiCraterDescription</Key>
-        <Value>One of fewer than a hundred known craters on Titan. The thick air burns up small meteors before they land</Value>
+        <Value>Rare on Titan: the thick air stops most meteors</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiWinnipegPitsName</Key>
@@ -262,7 +262,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiWinnipegPitsDescription</Key>
-        <Value>Steep pits with raised rims, maybe blown out when buried liquid nitrogen boiled off in a warmer age</Value>
+        <Value>Pits maybe blown out by boiling nitrogen</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiKrakenDeepName</Key>
@@ -270,7 +270,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiKrakenDeepDescription</Key>
-        <Value>The deepest part of Kraken Mare, once the largest sea on Titan, its methane more than a hundred metres deep</Value>
+        <Value>Floor of Titan's largest sea, once 100 m deep</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiThroatOfKrakenName</Key>
@@ -278,7 +278,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiThroatOfKrakenDescription</Key>
-        <Value>Seldon Fretum, the narrow strait between Kraken's two basins, scoured by the strongest current in the sea</Value>
+        <Value>The strait between Kraken's two basins</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMaydaInsulaName</Key>
@@ -286,7 +286,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiMaydaInsulaDescription</Key>
-        <Value>The first island ever named on another world. Its summit stands behind sea cliffs above the dry seabed</Value>
+        <Value>The first island named on another world</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMagicIslandsName</Key>
@@ -294,7 +294,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiMagicIslandsDescription</Key>
-        <Value>Bright patches came and went on the sea here: nitrogen fizzing out of the methane. These mounds are what is left</Value>
+        <Value>Mounds left by nitrogen fizzing out of the sea</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiVidGorgesName</Key>
@@ -302,7 +302,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiVidGorgesDescription</Key>
-        <Value>Steep gorges cut into ice bedrock by rivers of methane that still run after the storms</Value>
+        <Value>Gorges carved by rivers of liquid methane</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiElivagarDeltaName</Key>
@@ -310,7 +310,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiElivagarDeltaDescription</Key>
-        <Value>Braided methane rivers spread their rounded ice pebbles into a fan where they ran into the Kraken sea</Value>
+        <Value>Ice pebbles dumped where rivers met the sea</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiBeletCrestName</Key>
@@ -318,7 +318,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiBeletCrestDescription</Key>
-        <Value>These dunes are grains of frozen hydrocarbons, not sand. Rare storm gusts piled them up against the usual wind</Value>
+        <Value>Dunes of frozen hydrocarbons, not sand</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiXanaduTorName</Key>
@@ -326,7 +326,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiXanaduTorDescription</Key>
-        <Value>Xanadu was the first place on Titan's surface anyone saw: a bright blur in Hubble images from 1994</Value>
+        <Value>Xanadu: first surface feature seen on Titan</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiSikunLabyrinthName</Key>
@@ -334,7 +334,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiSikunLabyrinthDescription</Key>
-        <Value>A plateau of organic sediment cut into a maze of canyons as methane rain dissolved it, like water does limestone</Value>
+        <Value>A plateau dissolved into a maze by methane rain</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiHuygensRestName</Key>
@@ -342,7 +342,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiHuygensRestDescription</Key>
-        <Value>Rounded ice cobbles on a dry floodplain, the kind of ground the Huygens probe landed on in 2005</Value>
+        <Value>Ice cobbles like those Huygens landed on in 2005</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMenrvaRingName</Key>
@@ -350,7 +350,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiMenrvaRingDescription</Key>
-        <Value>Part of the rim of Menrva, the largest crater on Titan, worn down to a ring of low hills</Value>
+        <Value>Rim of Menrva, Titan's largest crater</Value>
       </Record>
     </Interface>
 </Language>

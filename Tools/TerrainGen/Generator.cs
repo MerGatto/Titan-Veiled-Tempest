@@ -1082,47 +1082,47 @@ public static class Generator
         var list = new (string Key, string Name, string Desc, (float x, float z) At)[]
         {
             ("RoofOfTitan", "Roof of Titan",
-                "The highest peaks on Titan: ice bedrock that buckled upward as the moon's crust cooled and shrank", roof),
+                "Titan's highest peaks, buckled up as the crust shrank", roof),
             ("DoomMons", "Doom Mons",
-                "Summit of an ice volcano. Instead of lava it may once have erupted slush of water and ammonia", DoomMons),
+                "An ice volcano that may have erupted slush", DoomMons),
             ("SotraPatera", "Sotra Patera",
-                "The deepest known pit on Titan, where the ground caved in beside Doom Mons, perhaps after its slush drained away", pit),
+                "The deepest known pit on Titan", pit),
             ("MohiniFluctus", "Mohini Fluctus",
-                "Tongues of slush that ran down from Doom Mons and froze where they stopped, wrinkled like cooling lava", mohini),
+                "Frozen tongues of slush from Doom Mons", mohini),
             ("SelkMeltLake", "Selk Melt Lake",
-                "The impact melted the ice into a lake of liquid water. It may have stayed liquid for thousands of years before it froze and cracked", (Selk.Cx - 110, Selk.Cz + 40)),
+                "Impact melt: once a lake of liquid water", (Selk.Cx - 110, Selk.Cz + 40)),
             ("SelkBreach", "Selk Breach",
-                "A methane river cut through Selk's rim here, leaving the one easy way down to the crater floor", breach),
+                "A river cut through the rim: the easy way in", breach),
             ("DragonflyField", "Dragonfly Field",
-                "Flat ground between the dunes south of Selk, picked as the landing site of NASA's Dragonfly rotorcraft", field),
+                "Landing site of NASA's Dragonfly rotorcraft", field),
             ("KsaCrater", "Ksa Crater",
-                "A young crater, its ejecta still fresh: rain and drifting dunes wear most craters on Titan away", (Ksa.Cx, Ksa.Cz)),
+                "A young crater the dunes have not yet buried", (Ksa.Cx, Ksa.Cz)),
             ("SoiCrater", "Soi Crater",
-                "One of fewer than a hundred known craters on Titan. The thick air burns up small meteors before they land", (Soi.Cx, Soi.Cz)),
+                "Rare on Titan: the thick air stops most meteors", (Soi.Cx, Soi.Cz)),
             ("WinnipegPits", "Winnipeg Pits",
-                "Steep pits with raised rims, maybe blown out when buried liquid nitrogen boiled off in a warmer age", (WinnipegPits[0].x, WinnipegPits[0].z)),
+                "Pits maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
-                "The deepest part of Kraken Mare, once the largest sea on Titan, its methane more than a hundred metres deep", deep),
+                "Floor of Titan's largest sea, once 100 m deep", deep),
             ("ThroatOfKraken", "Throat of Kraken",
-                "Seldon Fretum, the narrow strait between Kraken's two basins, scoured by the strongest current in the sea", throat),
+                "The strait between Kraken's two basins", throat),
             ("MaydaInsula", "Mayda Insula",
-                "The first island ever named on another world. Its summit stands behind sea cliffs above the dry seabed", mayda),
+                "The first island named on another world", mayda),
             ("MagicIslands", "Magic Islands",
-                "Bright patches came and went on the sea here: nitrogen fizzing out of the methane. These mounds are what is left", MagicIslands),
+                "Mounds left by nitrogen fizzing out of the sea", MagicIslands),
             ("VidGorges", "Vid Gorges",
-                "Steep gorges cut into ice bedrock by rivers of methane that still run after the storms", VidConfluence),
+                "Gorges carved by rivers of liquid methane", VidConfluence),
             ("ElivagarDelta", "Elivagar Delta",
-                "Braided methane rivers spread their rounded ice pebbles into a fan where they ran into the Kraken sea", Delta),
+                "Ice pebbles dumped where rivers met the sea", Delta),
             ("BeletCrest", "Belet Crest",
-                "These dunes are grains of frozen hydrocarbons, not sand. Rare storm gusts piled them up against the usual wind", crest),
+                "Dunes of frozen hydrocarbons, not sand", crest),
             ("XanaduTor", "Xanadu Tor",
-                "Xanadu was the first place on Titan's surface anyone saw: a bright blur in Hubble images from 1994", tor),
+                "Xanadu: first surface feature seen on Titan", tor),
             ("SikunLabyrinth", "Sikun Labyrinth",
-                "A plateau of organic sediment cut into a maze of canyons as methane rain dissolved it, like water does limestone", mesa),
+                "A plateau dissolved into a maze by methane rain", mesa),
             ("HuygensRest", "Huygens Rest",
-                "Rounded ice cobbles on a dry floodplain, the kind of ground the Huygens probe landed on in 2005", HuygensAt),
+                "Ice cobbles like those Huygens landed on in 2005", HuygensAt),
             ("MenrvaRing", "Menrva Ring",
-                "Part of the rim of Menrva, the largest crater on Titan, worn down to a ring of low hills", ring),
+                "Rim of Menrva, Titan's largest crater", ring),
         };
 
         var pois = new List<Poi>();
@@ -1131,6 +1131,9 @@ public static class Generator
             var p = list[i];
             if (!IsPlayable(mission, p.At.x, p.At.z))
                 throw new InvalidOperationException($"POI {p.Key} is outside the playable area");
+            // The discovery popup shows the description on one line; longer text runs off the screen.
+            if (p.Desc.Length > 60)
+                throw new InvalidOperationException($"POI {p.Key} description is {p.Desc.Length} characters, keep it to 60");
             foreach (var s in spawns)
                 if (Dist(p.At.x, p.At.z, s.X, s.Z) < PoiRadius * 2.5f)
                     throw new InvalidOperationException($"POI {p.Key} is on top of spawn {s.Key}");
