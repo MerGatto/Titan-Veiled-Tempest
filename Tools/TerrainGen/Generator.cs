@@ -217,21 +217,106 @@ public static class Generator
         new("Western Outlands", "WestOutlands", 140, 140, 140, -1, 0, 1),
     };
 
-    /// Deep mining profiles: same ids and colours as the world XML; weight = number of cells.
-    static readonly (string Id, int R, int G, int B, int Weight)[] DeepMining =
+    /// Deep mining profiles: same ids and colours as the world XML.
+    static readonly (string Id, int R, int G, int B)[] DeepMining =
     {
-        ("Iron", 255, 129, 0, 5),
-        ("Silicon", 255, 8, 0, 4),
-        ("IronCopperSilicon", 0, 255, 180, 5),
-        ("Coal", 255, 0, 239, 3),
-        ("Nickel", 184, 0, 255, 3),
-        ("Lead", 0, 237, 255, 3),
-        ("Silver", 0, 153, 255, 3),
-        ("Gold", 0, 66, 255, 2),
-        ("Cobalt", 119, 255, 0, 3),
-        ("GoldSilver", 255, 255, 0, 2),
-        ("SilverLeadNickel", 255, 194, 0, 3),
+        ("Iron", 255, 129, 0),
+        ("Silicon", 255, 8, 0),
+        ("IronCopperSilicon", 0, 255, 180),
+        ("Coal", 255, 0, 239),
+        ("Nickel", 184, 0, 255),
+        ("Lead", 0, 237, 255),
+        ("Silver", 0, 153, 255),
+        ("Gold", 0, 66, 255),
+        ("Cobalt", 119, 255, 0),
+        ("GoldSilver", 255, 255, 0),
+        ("SilverLeadNickel", 255, 194, 0),
     };
+
+    /// Deep mining is laid out the way the game's own worlds do it (compare the Moon's): a patchwork in which every
+    /// ore turns up in several places, with landforms stamping their own shapes over it. Each named region is cut into
+    /// a few patches (its outer border stays the named one) of ores that fit the ground there.
+    static readonly Dictionary<string, string[]> RegionOres = new()
+    {
+        // Fold mountains: metal veins (Mithrim also has the Roof of Titan corner, see OreCorners)
+        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver" },
+        ["AngmarMontes"] = new[] { "Silver", "Gold", "Iron" },
+        // River country: gravels on the banks, placers in the gorges themselves (OreShapes)
+        ["VidFlumina"] = new[] { "Iron", "Silicon" },
+        ["ElivagarFlumina"] = new[] { "Silicon", "Iron" },
+        // Cryovolcanic ground: sulphides
+        ["TuiRegio"] = new[] { "Cobalt", "Nickel", "Iron" },
+        ["HoteiPlateau"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon" },
+        ["GanesaMacula"] = new[] { "Cobalt", "Lead" },
+        ["TortolaFacula"] = new[] { "Cobalt", "Nickel" },
+        ["SotraPatera"] = new[] { "Cobalt" }, // all of it goes to the Doom Mons corner
+        // Seas: organics settled out and pressed into coal, evaporites along the shores
+        ["LigeiaBasin"] = new[] { "Coal", "Lead" },
+        ["KrakenBasin"] = new[] { "Coal", "Lead", "Coal" },
+        ["PungaStrand"] = new[] { "Lead", "IronCopperSilicon" },
+        // Old battered crust
+        ["MenrvaRise"] = new[] { "IronCopperSilicon", "Silver", "Nickel" },
+        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver" },
+        // Impact melt and the dark flows spreading toward it
+        ["PolaznikMacula"] = new[] { "Nickel", "Lead" },
+        ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon" },
+        // Plains
+        ["AdiriPlains"] = new[] { "Iron", "Silicon", "IronCopperSilicon" },
+        // Karst: vein minerals left behind as the plateau dissolved
+        ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Lead", "Silver" },
+        // Dunes: Titan's sand is grains of frozen hydrocarbons, so coal as well as silicates
+        ["FensalDunes"] = new[] { "Silicon", "Coal" },
+        ["AztlanErg"] = new[] { "Silicon", "Nickel", "Iron" },
+        ["BeletDuneSea"] = new[] { "Silicon", "Coal", "Iron" },
+        // Dried-out sea beds
+        ["ShangriLa"] = new[] { "SilverLeadNickel", "Lead", "Silicon" },
+        ["SenkyoLowlands"] = new[] { "Lead", "Coal", "IronCopperSilicon" },
+    };
+
+    /// Ordinary patches are about this many region-map pixels (8 x 8 m) each: roughly 0.35 km2.
+    const float PatchPixels = 5500;
+
+    /// Landmarks where three patches meet, cut out of the landmark's own region: ore by bearing (0 = east, 90 = north).
+    sealed record OreCorner(string Poi, string Region, float Radius, (float Deg, string Ore)[] Patches);
+
+    static readonly OreCorner[] OreCorners =
+    {
+        // Doom Mons: sulphides on the north flank round the Sotra pit, nickel down the Mohini flows, iron toward Huygens
+        new("DoomMons", "SotraPatera", 260, new[] { (90f, "Cobalt"), (-30f, "Nickel"), (210f, "Iron") }),
+        // Roof of Titan: silver along the northern crest, gold in the western fold belt, gold and silver down toward Vid
+        new("RoofOfTitan", "MithrimMontes", 280, new[] { (90f, "Silver"), (200f, "Gold"), (-40f, "GoldSilver") }),
+    };
+
+    /// A landform's own deposit, drawn over the patches: a disc of radius R, or with Line a strip R wide each side.
+    sealed record OreShape(string Ore, float X, float Z, float R, (float x, float z)[] Line = null);
+
+    static readonly OreShape[] OreShapes = BuildOreShapes();
+
+    static OreShape[] BuildOreShapes()
+    {
+        var list = new List<OreShape>
+        {
+            // Placers along the river courses (the Vid's upper gorge would bury the Roof of Titan corner)
+            new("GoldSilver", 0, 0, 55, Channels[0].Points[1..]),
+            new("GoldSilver", 0, 0, 50, Channels[1].Points),
+            new("GoldSilver", 0, 0, 50, Channels[2].Points),
+            new("Gold", 0, 0, 85, Channels[3].Points),
+            new("Silver", 0, 0, 60, Channels[4].Points),
+            // Impact melt on the floor of Selk, meteoritic metal in Soi, a rich pocket under young Ksa
+            new("Nickel", Selk.Cx, Selk.Cz, Selk.R * 0.8f),
+            new("Nickel", Soi.Cx, Soi.Cz, Soi.R * 1.4f),
+            new("GoldSilver", Ksa.Cx, Ksa.Cz, Ksa.R * 1.35f),
+            // Islands and pits
+            new("Iron", Mayda.Cx, Mayda.Cz, 170),
+            new("Cobalt", MagicIslands.x, MagicIslands.z, 190),
+            new("GoldSilver", SotraPit.Cx, SotraPit.Cz, 105),
+        };
+        list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));
+        // The larger unnamed craters, each a small pocket
+        string[] crater = { "SilverLeadNickel", "Nickel", "Cobalt", "Silver", "Gold" };
+        list.AddRange(SmallCraters.Where(c => c.R >= 60).Select((c, i) => new OreShape(crater[i % crater.Length], c.Cx, c.Cz, c.R * 1.4f)));
+        return list.ToArray();
+    }
 
     // ------------------------------------------------------------------ entry
 
@@ -290,10 +375,12 @@ public static class Generator
         var mission = Png.Read(Path.Combine(textures, "4KMissionArea.png"));
         var named = NamedRegionMap(noise, mission);
         Png.Write(Path.Combine(textures, "titan_named_regions.png"), named);
-        Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), DeepMiningMap(noise, seed));
         var spawns = FindSpawns(height, mission, sites);
         var pois = FindPois(height, sand, mission, spawns);
         Png.Write(Path.Combine(textures, "titan_poi_regions.png"), PoiMap(pois));
+        var (deep, ores) = DeepMiningMap(noise, seed, pois, mission, spawns);
+        Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
+        Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
 
         // Liquid methane (the mod's own sea, see SeaLevel.cs). Each sea stops at its lowest sill; spawn pads always stay dry.
         Log("methane");
@@ -1260,15 +1347,7 @@ public static class Generator
                 }
                 else
                 {
-                    float qx = wx + 160 * n.Fbm(wx / 700f + 11, wz / 700f, 4);
-                    float qz = wz + 160 * n.Fbm(wx / 700f, wz / 700f + 23, 4);
-                    float best = float.MaxValue;
-                    int bi = 0;
-                    for (int i = 0; i < NamedRegions.Length; i++)
-                    {
-                        float d = Dist(qx, qz, NamedRegions[i].X, NamedRegions[i].Z) / NamedRegions[i].Scale;
-                        if (d < best) { best = d; bi = i; }
-                    }
+                    int bi = NamedIndex(n, wx, wz);
                     pick = NamedRegions[bi];
                     counts[bi]++;
                 }
@@ -1279,35 +1358,209 @@ public static class Generator
         return img;
     }
 
-    static Image DeepMiningMap(Noise n, int seed)
+    /// Domain warp of the named regions.
+    static (float x, float z) RegionWarp(Noise n, float wx, float wz) =>
+        (wx + 160 * n.Fbm(wx / 700f + 11, wz / 700f, 4), wz + 160 * n.Fbm(wx / 700f, wz / 700f + 23, 4));
+
+    /// Named region under a world position, ignoring the playable area (outlands continue the region next to them).
+    static int NamedIndex(Noise n, float wx, float wz)
     {
-        // One profile per Voronoi cell, cells about 650 m across, shuffled with a fixed seed.
-        var cells = DeepMining.SelectMany(p => Enumerable.Repeat(p, p.Weight)).ToList();
-        var rng = new Random(seed * 31 + 7);
-        for (int i = cells.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (cells[i], cells[j]) = (cells[j], cells[i]); }
-        int grid = 6;
-        var seeds = new List<(float x, float z)>();
-        for (int gz = 0; gz < grid; gz++)
-            for (int gx = 0; gx < grid; gx++)
-                seeds.Add(((gx + 0.15f + 0.7f * (float)rng.NextDouble()) * N / grid - Half,
-                           (gz + 0.15f + 0.7f * (float)rng.NextDouble()) * N / grid - Half));
-        var img = new Image(RegionTexSize, RegionTexSize, 3);
-        for (int row = 0; row < RegionTexSize; row++)
-            for (int px = 0; px < RegionTexSize; px++)
+        var (qx, qz) = RegionWarp(n, wx, wz);
+        int bi = 0;
+        float best = float.MaxValue;
+        for (int i = 0; i < NamedRegions.Length; i++)
+        {
+            float d = Dist(qx, qz, NamedRegions[i].X, NamedRegions[i].Z) / NamedRegions[i].Scale;
+            if (d < best) { best = d; bi = i; }
+        }
+        return bi;
+    }
+
+    /// Deep mining map: each named region cut into patches (k-means cells, so they come out even), the corner
+    /// regions cut into three around their landmark, then OreShapes drawn on top. Returns the map and the ore per pixel.
+    static (Image img, int[,] ore) DeepMiningMap(Noise n, int seed, List<Poi> pois, Image mission, List<Spawn> spawns)
+    {
+        const int S = RegionTexSize;
+        int Ore(string id) => Array.FindIndex(DeepMining, d => d.Id == id) is var i && i >= 0 ? i
+            : throw new InvalidOperationException($"no deep mining profile {id}");
+        // Patch borders wiggle on a finer warp than the named regions'.
+        (float x, float z) Warp(float wx, float wz) =>
+            (wx + 70 * n.Fbm(wx / 300f + 41, wz / 300f, 3), wz + 70 * n.Fbm(wx / 300f, wz / 300f - 17, 3));
+
+        var region = new int[S, S];
+        var q = new (float x, float z)[S, S];
+        Parallel.For(0, S, row =>
+        {
+            for (int px = 0; px < S; px++)
             {
-                var (wx, wz) = RegionPixelToWorld(px, row, RegionTexSize);
-                float qx = wx + 220 * n.Fbm(wx / 600f - 5, wz / 600f, 4);
-                float qz = wz + 220 * n.Fbm(wx / 600f, wz / 600f - 9, 4);
-                int bi = 0; float best = float.MaxValue;
-                for (int i = 0; i < seeds.Count; i++)
+                var (wx, wz) = RegionPixelToWorld(px, row, S);
+                region[px, row] = NamedIndex(n, wx, wz);
+                q[px, row] = Warp(wx, wz);
+            }
+        });
+
+        var rng = new Random(seed * 31 + 7);
+        var seeds = new List<(int region, float x, float z, int ore)>();
+        for (int r = 0; r < NamedRegions.Length; r++)
+        {
+            string key = NamedRegions[r].Key;
+            if (!RegionOres.TryGetValue(key, out var ores)) throw new InvalidOperationException($"no deep mining ores for {key}");
+            var corner = OreCorners.FirstOrDefault(c => c.Region == key);
+            (float x, float z) cq = default;
+            if (corner != null)
+            {
+                // Three seeds evenly round the landmark (in warped space) put the patches' meeting point right on it.
+                var poi = pois.Single(p => p.Key == corner.Poi);
+                if (NamedIndex(n, poi.X, poi.Z) != r) throw new InvalidOperationException($"corner {corner.Poi} is not in {key}");
+                cq = Warp(poi.X, poi.Z);
+                foreach (var (deg, patchOre) in corner.Patches)
                 {
-                    float d = Dist(qx, qz, seeds[i].x, seeds[i].z);
-                    if (d < best) { best = d; bi = i; }
+                    float a = deg * MathF.PI / 180f;
+                    seeds.Add((r, cq.x + corner.Radius * MathF.Cos(a), cq.z + corner.Radius * MathF.Sin(a), Ore(patchOre)));
                 }
-                var c = cells[bi];
+            }
+            var pts = new List<(float x, float z)>();
+            for (int row = 0; row < S; row++)
+                for (int px = 0; px < S; px++)
+                    if (region[px, row] == r && (corner == null || Dist(q[px, row].x, q[px, row].z, cq.x, cq.z) > corner.Radius * 2.2f))
+                        pts.Add(q[px, row]);
+            int k = Math.Clamp((int)MathF.Round(pts.Count / PatchPixels), corner == null ? 1 : 0, ores.Length);
+            if (k == 0 || pts.Count == 0) continue;
+            // Farthest-point start, then a few Lloyd steps.
+            var centres = new List<(float x, float z)> { pts[rng.Next(pts.Count)] };
+            while (centres.Count < k)
+                centres.Add(pts.MaxBy(p => centres.Min(c => Dist(p.x, p.z, c.x, c.z))));
+            for (int it = 0; it < 8; it++)
+            {
+                var sum = new (double x, double z, int c)[k];
+                foreach (var p in pts)
+                {
+                    int bi = 0;
+                    for (int i = 1; i < k; i++)
+                        if (Dist(p.x, p.z, centres[i].x, centres[i].z) < Dist(p.x, p.z, centres[bi].x, centres[bi].z)) bi = i;
+                    sum[bi] = (sum[bi].x + p.x, sum[bi].z + p.z, sum[bi].c + 1);
+                }
+                for (int i = 0; i < k; i++)
+                    if (sum[i].c > 0) centres[i] = ((float)(sum[i].x / sum[i].c), (float)(sum[i].z / sum[i].c));
+            }
+            for (int i = 0; i < k; i++) seeds.Add((r, centres[i].x, centres[i].z, Ore(ores[i])));
+        }
+
+        var ore = new int[S, S];
+        Parallel.For(0, S, row =>
+        {
+            for (int px = 0; px < S; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, S);
+                var (qx, qz) = q[px, row];
+                int r = region[px, row], pick = -1;
+                float best = float.MaxValue;
+                foreach (var s in seeds)
+                {
+                    if (s.region != r) continue;
+                    float d = Dist(qx, qz, s.x, s.z);
+                    if (d < best) { best = d; pick = s.ore; }
+                }
+                // Landform deposits, edges wobbled a little.
+                for (int i = 0; i < OreShapes.Length; i++)
+                {
+                    var sh = OreShapes[i];
+                    bool inside;
+                    if (sh.Line == null)
+                    {
+                        float dx = wx - sh.X, dz = wz - sh.Z, len = MathF.Max(MathF.Sqrt(dx * dx + dz * dz), 1e-3f);
+                        inside = len < sh.R * (1 + 0.15f * n.Perlin(dx / len * 1.5f + i * 7.1f, dz / len * 1.5f - i * 3.3f));
+                    }
+                    else
+                    {
+                        float d = float.MaxValue;
+                        for (int j = 0; j + 1 < sh.Line.Length; j++) d = MathF.Min(d, SegmentDist(wx, wz, sh.Line[j], sh.Line[j + 1]));
+                        inside = d < sh.R * (1 + 0.3f * n.Perlin(wx / 150f + i * 5.7f, wz / 150f));
+                    }
+                    if (inside) pick = Ore(sh.Ore);
+                }
+                ore[px, row] = pick;
+            }
+        });
+
+        var img = new Image(S, S, 3);
+        for (int row = 0; row < S; row++)
+            for (int px = 0; px < S; px++)
+            {
+                var c = DeepMining[ore[px, row]];
                 img[px, row, 0] = c.R / 255f; img[px, row, 1] = c.G / 255f; img[px, row, 2] = c.B / 255f;
             }
-        return img;
+
+        // Each corner must show all three of its ores right round the landmark (nothing drawn over it).
+        foreach (var c in OreCorners)
+        {
+            var poi = pois.Single(p => p.Key == c.Poi);
+            var round = new SortedSet<string>();
+            for (int a = 0; a < 16; a++)
+            {
+                float wx = poi.X + 48 * MathF.Cos(a * MathF.PI / 8), wz = poi.Z + 48 * MathF.Sin(a * MathF.PI / 8);
+                int px = Math.Clamp((int)((wx + Half) * S / N), 0, S - 1), row = Math.Clamp(S - 1 - (int)((wz + Half) * S / N), 0, S - 1);
+                round.Add(DeepMining[ore[px, row]].Id);
+            }
+            var want = new SortedSet<string>(c.Patches.Select(p => p.Ore));
+            Log($"deep mining round {poi.Name}: {string.Join(", ", round)}");
+            if (!round.SetEquals(want)) throw new InvalidOperationException($"corner {c.Poi} shows {string.Join(", ", round)}, want {string.Join(", ", want)}");
+        }
+
+        var (area, patches) = OreStats(ore, mission);
+        float playable = area.Sum();
+        for (int i = 0; i < DeepMining.Length; i++)
+        {
+            Log($"deep mining {DeepMining[i].Id}: {100f * area[i] / playable:F1}% of the playable area, {patches[i]} patches");
+            if (patches[i] < 2) throw new InvalidOperationException($"deep mining {DeepMining[i].Id} turns up in {patches[i]} places, want at least 2");
+        }
+        foreach (var s in spawns)
+        {
+            var near = new SortedSet<string>();
+            for (int row = 0; row < S; row++)
+                for (int px = 0; px < S; px++)
+                {
+                    var (wx, wz) = RegionPixelToWorld(px, row, S);
+                    if (Dist(wx, wz, s.X, s.Z) < 400) near.Add(DeepMining[ore[px, row]].Id);
+                }
+            Log($"deep mining within 400 m of {s.Name}: {string.Join(", ", near)}");
+        }
+        return (img, ore);
+    }
+
+    /// Playable pixels per ore, and how many separate patches (over 40 pixels) of it there are.
+    static (int[] area, int[] patches) OreStats(int[,] ore, Image mission)
+    {
+        const int S = RegionTexSize;
+        var area = new int[DeepMining.Length];
+        var patches = new int[DeepMining.Length];
+        var seen = new bool[S, S];
+        var stack = new Stack<(int x, int y)>();
+        for (int row = 0; row < S; row++)
+            for (int px = 0; px < S; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, S);
+                if (!IsPlayable(mission, wx, wz)) { seen[px, row] = true; continue; }
+                area[ore[px, row]]++;
+            }
+        for (int row = 0; row < S; row++)
+            for (int px = 0; px < S; px++)
+            {
+                if (seen[px, row]) continue;
+                int o = ore[px, row], size = 0;
+                seen[px, row] = true;
+                stack.Push((px, row));
+                while (stack.Count > 0)
+                {
+                    var (x, y) = stack.Pop();
+                    size++;
+                    foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                        if (nx >= 0 && ny >= 0 && nx < S && ny < S && !seen[nx, ny] && ore[nx, ny] == o)
+                        { seen[nx, ny] = true; stack.Push((nx, ny)); }
+                }
+                if (size > 40) patches[o]++;
+            }
+        return (area, patches);
     }
 
     sealed record Poi(string Key, string Name, string Description, float X, float Z, int R, int G, int B);
@@ -1683,6 +1936,84 @@ public static class Generator
         ly += 12;
         PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
         return outImg;
+    }
+
+    /// Minimap tinted by deep mining profile, profile borders in black, named-region borders faint,
+    /// POIs and spawns marked by number, and a legend of the profiles.
+    static Image DeepMiningPreview(float[,] h, Image deep, int[,] ores, Image named, Image mission, List<Poi> pois, List<Spawn> spawns)
+    {
+        var mini = Minimap(h);
+        const int scale = 2, mapPx = RegionTexSize * scale, panelW = 470, line = 19;
+        var img = new Image(mapPx + panelW, mapPx, 3);
+        bool Differs(Image src, int x0, int y0, int x1, int y1)
+        {
+            if (x1 < 0 || y1 < 0 || x1 >= RegionTexSize || y1 >= RegionTexSize) return false;
+            for (int c = 0; c < 3; c++) if (MathF.Abs(src[x0, y0, c] - src[x1, y1, c]) > 0.01f) return true;
+            return false;
+        }
+        for (int y = 0; y < mapPx; y++)
+            for (int x = 0; x < mapPx + panelW; x++)
+            {
+                if (x >= mapPx) { for (int c = 0; c < 3; c++) img[x, y, c] = 0.12f; continue; }
+                int sx = x / scale, sy = y / scale;
+                // borders on the right and bottom edge of each source pixel
+                int nx = (x % scale == scale - 1) ? sx + 1 : sx, ny = (y % scale == scale - 1) ? sy + 1 : sy;
+                bool edge = (nx != sx || ny != sy) && (Differs(deep, sx, sy, nx, sy) || Differs(deep, sx, sy, sx, ny));
+                bool namedEdge = (nx != sx || ny != sy) && (Differs(named, sx, sy, nx, sy) || Differs(named, sx, sy, sx, ny));
+                for (int c = 0; c < 3; c++)
+                    img[x, y, c] = edge ? 0.02f : namedEdge ? 0.85f : mini[sx, sy, c] * 0.45f + deep[sx, sy, c] * 0.55f;
+            }
+
+        var spawnCol = (1f, 0.25f, 0.2f);
+        var poiCol = (1f, 1f, 1f);
+        var white = (0.95f, 0.95f, 0.95f);
+        void Marker(int px, int py, (float r, float g, float b) col, int size)
+        {
+            for (int dy = -size - 1; dy <= size + 1; dy++)
+                for (int dx = -size - 1; dx <= size + 1; dx++)
+                {
+                    int x = px + dx, y = py + dy;
+                    if (x < 0 || y < 0 || x >= mapPx || y >= mapPx) continue;
+                    bool rim = Math.Abs(dx) > size || Math.Abs(dy) > size;
+                    img[x, y, 0] = rim ? 0.05f : col.r; img[x, y, 1] = rim ? 0.05f : col.g; img[x, y, 2] = rim ? 0.05f : col.b;
+                }
+        }
+        void OnMap(float wx, float wz, string label, (float r, float g, float b) col, int size)
+        {
+            int px = (int)((wx + Half) / 8 * scale), py = mapPx - 1 - (int)((wz + Half) / 8 * scale);
+            Marker(px, py, col, size);
+            int w = PixelFont.Measure(label, 2);
+            int lx = px + size + 4 + w < mapPx ? px + size + 4 : px - size - 4 - w;
+            PixelFont.Draw(img, lx, py - PixelFont.GlyphH, label, 2, col, outline: true);
+        }
+        for (int i = 0; i < pois.Count; i++) OnMap(pois[i].X, pois[i].Z, $"{i + 1}", poiCol, 3);
+        for (int i = 0; i < spawns.Count; i++) OnMap(spawns[i].X, spawns[i].Z, $"S{i + 1}", spawnCol, 5);
+
+        int ly = 14, lx0 = mapPx + 16;
+        PixelFont.Draw(img, lx0, ly, "DEEP MINING", 2, white); ly += line + 6;
+        var (area, patches) = OreStats(ores, mission);
+        float total = area.Sum();
+        for (int k = 0; k < DeepMining.Length; k++)
+        {
+            var d = DeepMining[k];
+            for (int y = ly; y < ly + 14; y++)
+                for (int x = lx0; x < lx0 + 30; x++)
+                { img[x, y, 0] = d.R / 255f; img[x, y, 1] = d.G / 255f; img[x, y, 2] = d.B / 255f; }
+            PixelFont.Draw(img, lx0 + 42, ly, $"{d.Id.ToUpperInvariant()} {100f * area[k] / total:F0} PCT X{patches[k]}", 2, white);
+            ly += line;
+        }
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "CORNERS", 2, white); ly += line + 6;
+        foreach (var c in OreCorners)
+        {
+            int i = pois.FindIndex(p => p.Key == c.Poi);
+            PixelFont.Draw(img, lx0, ly, $"{i + 1} {pois[i].Name.ToUpperInvariant()}", 2, white);
+            ly += line;
+        }
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "BLACK: PROFILE BORDER", 2, white); ly += line;
+        PixelFont.Draw(img, lx0, ly, "WHITE: NAMED REGION BORDER", 2, white);
+        return img;
     }
 
     static string Snippets(List<Poi> pois, List<Spawn> spawns)
