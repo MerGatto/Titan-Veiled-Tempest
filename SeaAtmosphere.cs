@@ -11,7 +11,7 @@ namespace TitanVT
 {
     /// Prototype: the methane seas as real atmosphere, not just a surface. Outdoor cells below the sea level
     /// (the lava height field, see MethaneSea) read a sea atmosphere instead of the planet's air: liquid methane
-    /// with a nitrogen cover gas at ambient pressure, at sea temperature. Pumping a cell out lets it refill from
+    /// with nitrogen gas (MaxFill) at the sea pressure, at sea temperature. Pumping a cell out lets it refill from
     /// the sea, an endless reservoir. The game's own global-liquid checks (swimming, buoyancy, IsSubmerged,
     /// shorting cables, drains and vents) are pointed at the same level.
     public static class SeaAtmosphere
@@ -22,8 +22,10 @@ namespace TitanVT
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
         const int Steps = 10;
-        /// Liquid share of a fully submerged cell; the rest is the cover gas.
-        const float MaxFill = 0.95f;
+        /// Liquid share of a fully submerged cell; the rest is nitrogen gas. Titan's seas hold ~10-20 % dissolved
+        /// nitrogen, but the game has no solubility and its liquid nitrogen boils above ~82 K at Titan's pressure
+        /// (while methane freezes below 81.5 K), so the sea's nitrogen is carried as gas mixed through every cell.
+        const float MaxFill = 0.85f;
         /// Cover-gas pressure if the planet's pressure can't be read.
         const double FallbackPressureKPa = 150;
         /// Weight of the methane above a submerged cell: ~450 kg/m³ at Titan's 1.35 m/s².
@@ -79,7 +81,7 @@ namespace TitanVT
             _built = true;
 
             var full = _worldMix[Steps];
-            Debug.Log($"[TitanVT] sea atmosphere: {SeaTemperature} K, cover N2 at {ambient.ToDouble():F1} kPa, " +
+            Debug.Log($"[TitanVT] sea atmosphere: {SeaTemperature} K, N2 at {ambient.ToDouble():F1} kPa, " +
                       $"{full.LiquidMethane.Quantity.ToDouble():F0} mol liquid methane + {full.Nitrogen.Quantity.ToDouble():F1} mol N2 per full cell " +
                       $"(in-world liquid scale {worldScale:F2}), methane boils above " +
                       $"{MoleHelper.EvaporationPressure(Chemistry.GasType.LiquidMethane, temperature).ToDouble():F1} kPa; " +
@@ -106,7 +108,7 @@ namespace TitanVT
         }
 
         /// One 2 m cell's worth of sea: `fill` of the cell is liquid as the atmosphere will count it
-        /// (World cells scale liquid volume by `liquidScale`), the rest cover gas at `pressure`.
+        /// (World cells scale liquid volume by `liquidScale`), the rest nitrogen at `pressure`.
         static GasMixture Mix(float fill, double liquidScale, AtmosphereHelper.AtmosphereMode mode, PressurekPa pressure, TemperatureKelvin temperature)
         {
             double grid = Chemistry.GridVolume.ToDouble();
@@ -219,7 +221,7 @@ namespace TitanVT
         /// of a few hundred litres, and anything left to the simulation (a drain emptying the cell, liquid
         /// boiling into the pocket, the refill squeezing that vapour back) swings it by hundreds of kPa and
         /// flings whatever is nearby. So:
-        /// - gas: the nitrogen cover gas at the sea pressure for this depth, filling whatever room the liquid
+        /// - gas: the nitrogen at the sea pressure for this depth, filling whatever room the liquid
         ///   leaves; vapour and stray gases are taken back into the sea, and the pocket never drops low enough
         ///   for the methane to boil;
         /// - temperature: the sea's; the sea is an endless heat sink;
