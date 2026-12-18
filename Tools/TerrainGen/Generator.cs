@@ -287,7 +287,7 @@ public static class Generator
 
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
-        Png.Write(Path.Combine(preview, "overview.png"), Overview(height, named, pois, spawns));
+        Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
         // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
@@ -1361,14 +1361,36 @@ public static class Generator
         return img;
     }
 
-    static Image Overview(float[,] h, Image named, List<Poi> pois, List<Spawn> spawns)
+    /// Minimap tinted by named region; liquid methane in solid blue (darker = deeper) with a white shoreline;
+    /// POIs yellow, spawns red.
+    static Image Overview(float[,] h, float[,] water, Image named, List<Poi> pois, List<Spawn> spawns)
     {
         var mini = Minimap(h);
         var img = new Image(512, 512, 3);
+        var depth = new float[512, 512];
         for (int y = 0; y < 512; y++)
             for (int x = 0; x < 512; x++)
+            {
+                float wx = x * 8 + 4 - Half, wz = (511 - y) * 8 + 4 - Half;
+                depth[x, y] = Water.SurfaceAt(water, wx, wz) - h[(int)wx + Half, (int)wz + Half];
+            }
+        for (int y = 0; y < 512; y++)
+            for (int x = 0; x < 512; x++)
+            {
+                float d = depth[x, y];
+                if (d > 0)
+                {
+                    bool shore = false;
+                    foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                        if (nx >= 0 && ny >= 0 && nx < 512 && ny < 512 && depth[nx, ny] <= 0) shore = true;
+                    float t = Math.Clamp(d / 20f, 0, 1);
+                    float[] col = shore ? new[] { 0.92f, 0.97f, 1f } : new[] { Lerp(0.25f, 0.04f, t), Lerp(0.55f, 0.16f, t), Lerp(0.95f, 0.5f, t) };
+                    for (int c = 0; c < 3; c++) img[x, y, c] = col[c];
+                    continue;
+                }
                 for (int c = 0; c < 3; c++)
                     img[x, y, c] = mini[x, y, c] * 0.7f + named[x, y, c] * 0.3f;
+            }
         void Dot(float wx, float wz, float r, float g, float b, int size)
         {
             int px = (int)((wx + Half) / 8), py = 511 - (int)((wz + Half) / 8);
