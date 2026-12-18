@@ -12,12 +12,15 @@ namespace TitanVT
     /// and scrolled in different directions, so sun and sky break into moving glints.
     public class SeaSurface : MonoBehaviour
     {
-        // Deep red, matching how the game shows liquid methane, kept dark so the sea still reads as a liquid body.
-        static readonly Color Methane = new Color(0.17f, 0.035f, 0.025f, 1f);
+        // Near-black amber-brown (methane stained by haze tholins); the red of the game's liquid methane is only
+        // an undertone, so the sea reads as dark clear liquid rather than an opaque red sheet.
+        static readonly Color Methane = new Color(0.08f, 0.045f, 0.03f, 1f);
         const string UndersideName = "TitanVT_MethaneUnderside";
         /// Metres per tile of the broad ripple layer and of the fine one; their scroll speeds in tiles per second.
-        const float BroadTile = 9f, FineTile = 3.3f;
-        static readonly Vector2 BroadDrift = new Vector2(0.011f, 0.006f), FineDrift = new Vector2(-0.017f, 0.023f);
+        /// Liquid methane is far runnier than water, so the fine, fast wavelets carry the look and the broad
+        /// layer only stays faint, to keep glints scattered into small points rather than big blobs.
+        const float BroadTile = 6f, FineTile = 2.2f;
+        static readonly Vector2 BroadDrift = new Vector2(0.016f, 0.009f), FineDrift = new Vector2(-0.04f, 0.055f);
 
         Material _material;
 
@@ -84,13 +87,13 @@ namespace TitanVT
                 material.SetTexture("_MainTex", RippleTextures.Albedo);
                 material.SetTextureScale("_MainTex", Vector2.one / BroadTile);
                 material.SetTexture("_BumpMap", RippleTextures.Broad);
-                material.SetFloat("_BumpScale", 0.55f);
+                material.SetFloat("_BumpScale", 0.25f);
                 material.EnableKeyword("_NORMALMAP");
                 if (material.HasProperty("_DetailNormalMap"))
                 {
                     material.SetTexture("_DetailNormalMap", RippleTextures.Fine);
                     material.SetTextureScale("_DetailAlbedoMap", Vector2.one / FineTile);
-                    material.SetFloat("_DetailNormalMapScale", 0.35f);
+                    material.SetFloat("_DetailNormalMapScale", 0.5f);
                     material.SetFloat("_UVSec", 0f);
                     material.EnableKeyword("_DETAIL_MULX2");
                 }
@@ -209,8 +212,8 @@ namespace TitanVT
         static Texture2D _broad, _fine, _albedo;
         static float[] _broadHeights;
 
-        public static Texture2D Broad => _broad ? _broad : (_broad = Normals("TitanVT_RippleBroad", 1234, 22, 1, 9, out _broadHeights));
-        public static Texture2D Fine => _fine ? _fine : (_fine = Normals("TitanVT_RippleFine", 987, 18, 3, 14, out _));
+        public static Texture2D Broad => _broad ? _broad : (_broad = Normals("TitanVT_RippleBroad", 1234, 24, 3, 14, out _broadHeights));
+        public static Texture2D Fine => _fine ? _fine : (_fine = Normals("TitanVT_RippleFine", 987, 24, 5, 20, out _));
 
         public static Texture2D Albedo
         {
@@ -313,7 +316,7 @@ namespace TitanVT
     /// beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
-        static readonly Color Murk = new Color(0.24f, 0.06f, 0.04f, 1f);
+        static readonly Color Murk = new Color(0.2f, 0.1f, 0.05f, 1f);
         const float SurfaceAlpha = 0.6f, DeepAlpha = 0.88f, DeepAt = 12f;
 
         static MethaneTint _instance;
