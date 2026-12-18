@@ -8,7 +8,7 @@ namespace TerrainGen;
 /// Coordinates: world x / z in metres, -2048..2048, north = +z. Column (x, z) of the height array is
 /// world (x - 2048, z - 2048). All images are written north-up (top row = +z), which is how the game
 /// samples them (RegionManager.TryGetRegionAtWorldPosition, terrain macro UVs).
-public static class Generator
+public static partial class Generator
 {
     const int N = Voxel.WorldSize;
     const int Half = N / 2;
@@ -418,6 +418,12 @@ public static class Generator
         RiverPoints(rivers), pads, Log);
         Water.Save(water, height, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Water.Exposed(height, water, Log);
+
+        Log("surface deposits");
+        var (deposits, depositCls) = SurfaceDepositMap(noise, height, water, courses, mission, spawns);
+        Png.Write(Path.Combine(textures, "titan_surface_deposits.png"), deposits);
+        Png.Write(Path.Combine(preview, "surface_deposits.png"), SurfaceDepositPreview(height, deposits, depositCls, spawns));
+
         // How much of each river (below its head) actually has liquid over the bed.
         foreach (var rv in rivers)
         {

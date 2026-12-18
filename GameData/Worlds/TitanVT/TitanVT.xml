@@ -28,10 +28,38 @@
       <MaxSunIntensity>0.7</MaxSunIntensity>
       <Gravity>-1.35</Gravity>
       <StartingCondition>Default</StartingCondition>
-      <Minables Id="TitanVTMinablesSurface">
+      <!-- The game takes only the veins from mineables.xml: OreDensity must be set here (see mineables.xml). -->
+      <Minables Id="TitanVTMinablesSurface" OreDensity="1.33">
         <Surface Value="true"/>
+        <Conditions Operator="None">
+          <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
+          <Region Id="TitanVTSurfaceDepositRiverBed"/>
+          <Region Id="TitanVTSurfaceDepositDelta"/>
+          <Region Id="TitanVTSurfaceDepositSeaFloor"/>
+          <Region Id="TitanVTSurfaceDepositShore"/>
+        </Conditions>
       </Minables>
-      <Minables Id="TitanVTMinables">
+      <Minables Id="TitanVTMinablesNitrogenVents" OreDensity="1.51">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesRiverBed" OreDensity="1.55">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositRiverBed"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesDelta" OreDensity="1.89">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositDelta"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesSeaFloor" OreDensity="1.67">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositSeaFloor"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesShore" OreDensity="1.80">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositShore"/>
+      </Minables>
+      <Minables Id="TitanVTMinables" OreDensity="2.06">
         <Surface Value="false"/>
       </Minables>
 
@@ -204,6 +232,16 @@
         <Region Id="TitanVTDeepMiningRegionIron" R="255" G="129" B="0"/>
         <Region Id="TitanVTDeepMiningRegionSilicon" R="255" G="8" B="0"/>
         <Region Id="TitanVTDeepMiningRegionCoalIron" R="150" G="75" B="40"/>
+      </RegionSet>
+
+      <!-- Surface deposits round the liquid (Tools/TerrainGen SurfaceDeposits.cs); black = the planet-wide set. -->
+      <RegionSet Id="TitanVTSurfaceDepositRegions">
+        <Texture Path="GameData/Worlds/TitanVT/Textures/titan_surface_deposits.png" Format="RGB24" LoadType="OnRequest"/>
+        <Region Id="TitanVTSurfaceDepositNitrogenVents" R="220" G="80" B="220"/>
+        <Region Id="TitanVTSurfaceDepositRiverBed" R="60" G="200" B="230"/>
+        <Region Id="TitanVTSurfaceDepositDelta" R="200" G="120" B="60"/>
+        <Region Id="TitanVTSurfaceDepositSeaFloor" R="40" G="70" B="170"/>
+        <Region Id="TitanVTSurfaceDepositShore" R="230" G="200" B="90"/>
       </RegionSet>
 
       <DeepMinables Id="DeepMinableProfileIron">
