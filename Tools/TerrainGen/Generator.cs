@@ -127,7 +127,7 @@ public static class Generator
         new("", -1750, -1700, 50, 6, 8, 0),
     };
 
-    // Winnipeg: cluster of steep raised-rim pits (explosion craters, not impacts)
+    // Winnipeg Lacus: cluster of steep raised-rim pits (explosion craters, not impacts), each holding a lake
     static readonly (float x, float z, float r)[] WinnipegPits =
     {
         (-1450, -650, 70), (-1555, -575, 42), (-1370, -760, 38), (-1530, -745, 30),
@@ -279,11 +279,19 @@ public static class Generator
             // Kraken Mare: both basins and the Throat between them, around Mayda Insula, a few metres over the
             // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
             new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(VidConfluence), MaxLevel: (int)KrakenFloor + 4),
-        }, Log);
+            // Ligeia Mare, Titan's second sea: the same few metres over the old floor, the Magic Islands standing out of it.
+            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaFloor + 5),
+        }
+        // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its lowest rim.
+        // (MaxRadius allows one 16 m sea cell past the rim crest for the shore.)
+        .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads, MaxRadius: p.r + 16, MinDepth: 2))),
+        Log);
         Water.Save(water, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Png.Write(Path.Combine(preview, "relief_kraken_methane.png"), WaterRelief(height, water, KrakenS.Cx - 150, KrakenS.Cz + 100, 1400, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda_methane.png"), WaterRelief(height, water, KrakenN.Cx, KrakenN.Cz + 50, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_kraken_throat.png"), WaterRelief(height, water, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2, 512, 1024));
+        Png.Write(Path.Combine(preview, "relief_ligeia_methane.png"), WaterRelief(height, water, Ligeia.Cx, Ligeia.Cz, 1000, 1024));
+        Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 30, WinnipegPits[0].z - 40, 400, 800));
 
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
@@ -752,10 +760,13 @@ public static class Generator
         float ang = MathF.Atan2(wz - cz, wx - cx);
         float dr = d / (r0 * (1 + 0.07f * n.Perlin(ang * 3 + cx, 0.4f)));
         float rim = 0.2f * r0, depth = 0.32f * r0;
-        if (dr >= 1) return h + rim * MathF.Exp(-Sq((dr - 1) / 0.16f));
         float b0 = BaseHeight(n, cx, cz, out _, out _);
+        // Where the ground falls away below the pit's own level, a rampart holds the pit up to that level, so the
+        // wall never dips below the floor and the pit can hold a lake (Winnipeg Lacus).
+        float datum = Lerp(MathF.Max(h, b0), h, Smoothstep(1.0f, 1.5f, dr));
+        if (dr >= 1) return datum + rim * MathF.Exp(-Sq((dr - 1) / 0.16f));
         float inner = Lerp(-depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2), rim, MathF.Pow(Smoothstep(0.78f, 1.0f, dr), 1.4f));
-        return Lerp(h, b0, Smoothstep(1.0f, 0.7f, dr)) + inner;
+        return Lerp(datum, b0, Smoothstep(1.0f, 0.7f, dr)) + inner;
     }
 
     static float[,] RasterizeChannels(Noise n)
@@ -1136,8 +1147,8 @@ public static class Generator
                 "A young crater the dunes have not yet buried", (Ksa.Cx, Ksa.Cz)),
             ("SoiCrater", "Soi Crater",
                 "Rare on Titan: the thick air stops most meteors", (Soi.Cx, Soi.Cz)),
-            ("WinnipegPits", "Winnipeg Pits",
-                "Pits maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
+            ("WinnipegPits", "Winnipeg Lacus",
+                "Crater lakes, maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
                 "Deepest point of Kraken Mare, 20 m under methane", deep),
             ("ThroatOfKraken", "Throat of Kraken",

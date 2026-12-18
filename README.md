@@ -28,7 +28,8 @@ For an added challenge, consider using **Free Lunch's Structure Thermodynamics m
 
 ## The Map
 Titan has its own terrain, modelled on features of the real moon:
-- **Kraken** and **Ligeia Basins** - dry methane lakebeds with flat floors and terraced old shorelines.
+- **Kraken Mare** and **Ligeia Mare** - seas of liquid methane over flat floors, ringed by terraced old shorelines, with **Mayda Insula** and the **Magic Islands** standing out of them.
+- **Winnipeg Lacus** - a cluster of raised-rim blast pits, each holding a small, deep methane lake.
 - **Belet Dune Sea** - long east-west dunes over a flat sand plain.
 - **Mithrim Montes** - a ridged mountain chain in the north-west, drained by the **Vid Flumina** channels.
 - **Hotei Plateau** - a raised upland with a ragged escarpment.
