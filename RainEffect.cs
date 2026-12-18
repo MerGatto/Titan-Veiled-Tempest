@@ -62,6 +62,7 @@ namespace TitanVT
         // and windows) and drops that strayed into any room are removed.
         private bool _sheltered;
         private ParticleSystem.Particle[] _particles;
+        private ParticleSystem.EmitParams _splashEmit = new ParticleSystem.EmitParams { applyShapeToPosition = true };
 
         private void Update()
         {
@@ -107,7 +108,16 @@ namespace TitanVT
                 _rain.Play(true);
 
             UpdateRain(camera);
-            UpdateOverlayCamera(camera, !_sheltered);
+
+            // Under the sea the drops would be drawn over the murk (the overlay camera even after it): hide
+            // them, but keep them falling so the rain is all there again on surfacing.
+            bool submerged = MethaneTint.Submerged(camera.transform.position);
+            _rainRenderer.enabled = !submerged;
+            _splashRenderer.enabled = !submerged;
+            if (submerged)
+                SetOverlayEnabled(false);
+            else
+                UpdateOverlayCamera(camera, !_sheltered);
         }
 
         private void UpdateOverlayCamera(Camera main, bool visible)
@@ -257,20 +267,21 @@ namespace TitanVT
             splashMain.startColor = Dim(SplashColor, brightness);
 
             _sheltered = IsSheltered(cameraPosition);
-            if (_sheltered)
-                CullDropsInRooms();
+            CullDrops(_sheltered ? RoomController.World : null, SeaSurface.Shown);
         }
 
         /// <summary>
-        /// Removes drops inside any room: the roof doesn't always catch them (particle collision skips
-        /// checks), and indoors the main camera draws them, so they would be seen through open doors.
-        /// Outside every room is the open world, where drops belong.
+        /// Removes drops that have no business being drawn:
+        /// - in a room, when sheltered: the roof doesn't always catch them (particle collision skips checks),
+        ///   and indoors the main camera draws them, so they would be seen through open doors. Outside every
+        ///   room is the open world, where drops belong.
+        /// - below the sea surface, which has no collider: the overlay camera ignores depth, so drops falling
+        ///   on through the liquid would show through it. Those splash on the surface instead.
         /// </summary>
-        private void CullDropsInRooms()
+        private void CullDrops(RoomController rooms, bool sea)
         {
-            RoomController rooms = RoomController.World;
             int count = _rain.particleCount;
-            if (rooms == null || count == 0)
+            if ((rooms == null && !sea) || count == 0)
                 return;
             if (_particles == null || _particles.Length < _rain.main.maxParticles)
                 _particles = new ParticleSystem.Particle[_rain.main.maxParticles];
@@ -279,7 +290,17 @@ namespace TitanVT
             bool changed = false;
             for (int i = 0; i < count; i++)
             {
-                if (rooms.GetRoom(_particles[i].position) == null)
+                Vector3 position = _particles[i].position;
+                // SeaLevel.At, not WetAt: it runs flat a little onto the shore, but there the ground stops the
+                // drop first, and it skips the ground lookup for each of thousands of drops.
+                float level = sea ? SeaLevel.At(position) : float.NaN;
+                if (position.y < level)
+                {
+                    position.y = level;
+                    _splashEmit.position = position;
+                    _splash.Emit(_splashEmit, Random.Range(1, 4));
+                }
+                else if (rooms == null || rooms.GetRoom(position) == null)
                     continue;
                 _particles[i].remainingLifetime = -1f;
                 changed = true;

@@ -63,7 +63,8 @@ namespace TitanVT
             float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
             _intensity = Mathf.MoveTowards(_intensity, target, rate);
 
-            bool enclosed = EnvironmentalAudioHandler.Enclosed || RainEffect.IsSheltered(camera.transform.position);
+            Vector3 listener = camera.transform.position;
+            bool enclosed = EnvironmentalAudioHandler.Enclosed || RainEffect.IsSheltered(listener) || MethaneTint.Submerged(listener);
             float targetVolume = _intensity * (enclosed ? EnclosedVolume : 1f);
             _volume = Mathf.MoveTowards(_volume, targetVolume, Time.deltaTime / RoomTransitionSeconds);
 
