@@ -8,10 +8,18 @@ namespace TitanVT
     /// The methane sea's surface: one mesh over SeaLevel's height field, built by the mod itself. Quads with at
     /// least one wet vertex are drawn; dry vertices sit at the dry level, so the shore slopes down under the
     /// bank and the terrain hides the edge. Dark and glossy on top, with a flipped copy for the underside.
+    /// Ripples are two procedural normal maps on the Standard shader (main and detail), tiled in world metres
+    /// and scrolled in different directions, so sun and sky break into moving glints.
     public class SeaSurface : MonoBehaviour
     {
-        static readonly Color Methane = new Color(0.075f, 0.055f, 0.03f, 1f);
+        // Deep red, matching how the game shows liquid methane, kept dark so the sea still reads as a liquid body.
+        static readonly Color Methane = new Color(0.17f, 0.035f, 0.025f, 1f);
         const string UndersideName = "TitanVT_MethaneUnderside";
+        /// Metres per tile of the broad ripple layer and of the fine one; their scroll speeds in tiles per second.
+        const float BroadTile = 9f, FineTile = 3.3f;
+        static readonly Vector2 BroadDrift = new Vector2(0.011f, 0.006f), FineDrift = new Vector2(-0.017f, 0.023f);
+
+        Material _material;
 
         static SeaSurface _instance;
         MeshFilter _filter, _underFilter;
@@ -36,7 +44,7 @@ namespace TitanVT
 
         void Awake()
         {
-            var material = CreateMaterial();
+            var material = _material = CreateMaterial();
             _filter = GetComponent<MeshFilter>();
             _renderer = GetComponent<MeshRenderer>();
             Setup(_renderer, material, receiveShadows: true);
@@ -68,8 +76,25 @@ namespace TitanVT
             }
             var material = new Material(shader) { name = "TitanVT_Methane" };
             material.color = Methane;
-            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.93f);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.9f);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+            if (material.HasProperty("_BumpMap"))
+            {
+                // Mesh UVs are world metres; the tiling turns them into ripple tiles.
+                material.SetTexture("_MainTex", RippleTextures.Albedo);
+                material.SetTextureScale("_MainTex", Vector2.one / BroadTile);
+                material.SetTexture("_BumpMap", RippleTextures.Broad);
+                material.SetFloat("_BumpScale", 0.55f);
+                material.EnableKeyword("_NORMALMAP");
+                if (material.HasProperty("_DetailNormalMap"))
+                {
+                    material.SetTexture("_DetailNormalMap", RippleTextures.Fine);
+                    material.SetTextureScale("_DetailAlbedoMap", Vector2.one / FineTile);
+                    material.SetFloat("_DetailNormalMapScale", 0.35f);
+                    material.SetFloat("_UVSec", 0f);
+                    material.EnableKeyword("_DETAIL_MULX2");
+                }
+            }
             Debug.Log("[TitanVT] methane surface uses " + shader.name);
             return material;
         }
@@ -82,7 +107,16 @@ namespace TitanVT
             show &= _filter.sharedMesh != null && _renderer.sharedMaterial != null;
             _renderer.enabled = show;
             _underRenderer.enabled = show;
+            if (show && _material != null && _material.HasProperty("_BumpMap"))
+            {
+                // Wrapped, so the offsets stay small however long the game runs.
+                float t = Time.time;
+                _material.SetTextureOffset("_MainTex", Wrap(BroadDrift * t));
+                _material.SetTextureOffset("_DetailAlbedoMap", Wrap(FineDrift * t));
+            }
         }
+
+        static Vector2 Wrap(Vector2 v) => new Vector2(v.x - Mathf.Floor(v.x), v.y - Mathf.Floor(v.y));
 
         void Build()
         {
@@ -111,11 +145,14 @@ namespace TitanVT
             int grid = SeaLevel.Grid;
             float cell = SeaLevel.Cell, ox = SeaLevel.OriginX, oz = SeaLevel.OriginZ;
             var vertices = new Vector3[grid * grid];
+            var uvs = new Vector2[grid * grid];
             for (int z = 0; z < grid; z++)
                 for (int x = 0; x < grid; x++)
                 {
                     float level = SeaLevel.Vertex(x, z);
-                    vertices[z * grid + x] = new Vector3(ox + x * cell, float.IsNaN(level) ? 0f : level, oz + z * cell);
+                    float wx = ox + x * cell, wz = oz + z * cell;
+                    vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz);
+                    uvs[z * grid + x] = new Vector2(wx, wz);
                 }
 
             var triangles = new System.Collections.Generic.List<int>();
@@ -137,8 +174,10 @@ namespace TitanVT
 
             var mesh = new Mesh { name = "TitanVT_Methane", indexFormat = IndexFormat.UInt32 };
             mesh.vertices = vertices;
+            mesh.uv = uvs;
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             Debug.Log($"[TitanVT] methane surface: {triangles.Count / 6} quads");
             return mesh;
@@ -157,15 +196,124 @@ namespace TitanVT
             var normals = flipped.normals;
             for (int i = 0; i < normals.Length; i++) normals[i] = -normals[i];
             flipped.normals = normals;
+            flipped.RecalculateTangents();
             return flipped;
         }
     }
 
-    /// Murky brown view while the camera is below the methane surface: an unlit, alpha-blended quad just
+    /// Tileable ripple textures, made once: normal maps from a sum of sine waves with whole wave numbers per
+    /// tile (so they wrap seamlessly), and a faint albedo mottle from the same heights.
+    static class RippleTextures
+    {
+        const int Size = 512;
+        static Texture2D _broad, _fine, _albedo;
+        static float[] _broadHeights;
+
+        public static Texture2D Broad => _broad ? _broad : (_broad = Normals("TitanVT_RippleBroad", 1234, 22, 1, 9, out _broadHeights));
+        public static Texture2D Fine => _fine ? _fine : (_fine = Normals("TitanVT_RippleFine", 987, 18, 3, 14, out _));
+
+        public static Texture2D Albedo
+        {
+            get
+            {
+                if (_albedo) return _albedo;
+                if (_broadHeights == null) _ = Broad;
+                var h = _broadHeights;
+                float min = float.MaxValue, max = float.MinValue;
+                foreach (var v in h) { min = Mathf.Min(min, v); max = Mathf.Max(max, v); }
+                var pixels = new Color32[h.Length];
+                for (int i = 0; i < h.Length; i++)
+                {
+                    // Crests a touch lighter than troughs: 0.86..1.
+                    byte b = (byte)(255 * (0.86f + 0.14f * (h[i] - min) / (max - min)));
+                    pixels[i] = new Color32(b, b, b, 255);
+                }
+                _albedo = Create("TitanVT_RippleAlbedo", false);
+                _albedo.SetPixels32(pixels);
+                _albedo.Apply(true, true);
+                return _albedo;
+            }
+        }
+
+        static Texture2D Create(string name, bool linear) =>
+            new Texture2D(Size, Size, TextureFormat.RGBA32, true, linear)
+            {
+                name = name, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8,
+            };
+
+        /// waves sine waves with wave numbers minK..maxK cycles per tile, mostly along a prevailing direction.
+        static Texture2D Normals(string name, int seed, int waves, int minK, int maxK, out float[] heights)
+        {
+            var rng = new System.Random(seed);
+            var kx = new int[waves];
+            var ky = new int[waves];
+            var amp = new float[waves];
+            var phase = new float[waves];
+            for (int w = 0; w < waves; w++)
+            {
+                int x, y;
+                do
+                {
+                    float angle = 0.6f + (float)(rng.NextDouble() - 0.5) * (w % 3 == 0 ? Mathf.PI * 2f : 1.6f);
+                    float k = minK + (float)rng.NextDouble() * (maxK - minK);
+                    x = Mathf.RoundToInt(Mathf.Cos(angle) * k);
+                    y = Mathf.RoundToInt(Mathf.Sin(angle) * k);
+                } while (x == 0 && y == 0);
+                kx[w] = x;
+                ky[w] = y;
+                // Slope of each wave ~ amp * |k|: equal slopes, with some spread.
+                amp[w] = (0.5f + (float)rng.NextDouble()) / Mathf.Sqrt(x * x + y * y);
+                phase[w] = (float)(rng.NextDouble() * Mathf.PI * 2);
+            }
+
+            heights = new float[Size * Size];
+            var dx = new float[Size * Size];
+            var dy = new float[Size * Size];
+            float maxSlope = 0;
+            const float Tau = Mathf.PI * 2f;
+            for (int py = 0; py < Size; py++)
+                for (int px = 0; px < Size; px++)
+                {
+                    float u = (float)px / Size, v = (float)py / Size, h = 0, gx = 0, gy = 0;
+                    for (int w = 0; w < waves; w++)
+                    {
+                        float a = Tau * (kx[w] * u + ky[w] * v) + phase[w];
+                        // Sharpened crests: sin -> sin - 0.25 sin(2a).
+                        h += amp[w] * (Mathf.Sin(a) - 0.25f * Mathf.Sin(2 * a));
+                        float d = amp[w] * Tau * (Mathf.Cos(a) - 0.5f * Mathf.Cos(2 * a));
+                        gx += d * kx[w];
+                        gy += d * ky[w];
+                    }
+                    int i = py * Size + px;
+                    heights[i] = h;
+                    dx[i] = gx;
+                    dy[i] = gy;
+                    maxSlope = Mathf.Max(maxSlope, Mathf.Sqrt(gx * gx + gy * gy));
+                }
+
+            // Steepest point tilts ~45 degrees before _BumpScale.
+            var pixels = new Color32[Size * Size];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                var n = new Vector3(-dx[i] / maxSlope, -dy[i] / maxSlope, 1f).normalized;
+                byte x = (byte)Mathf.RoundToInt((n.x * 0.5f + 0.5f) * 255);
+                byte y = (byte)Mathf.RoundToInt((n.y * 0.5f + 0.5f) * 255);
+                byte z = (byte)Mathf.RoundToInt((n.z * 0.5f + 0.5f) * 255);
+                // X in alpha with red at 1 and Y in green: reads right both as DXT5nm (AG) and as RG-or-AG.
+                pixels[i] = new Color32(255, y, z, x);
+            }
+            var texture = Create(name, true);
+            texture.SetPixels32(pixels);
+            texture.Apply(true, true);
+            return texture;
+        }
+    }
+
+    /// Murky red view while the camera is below the methane surface: an unlit, alpha-blended quad just
     /// beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
-        static readonly Color Murk = new Color(0.17f, 0.11f, 0.045f, 1f);
+        static readonly Color Murk = new Color(0.24f, 0.06f, 0.04f, 1f);
         const float SurfaceAlpha = 0.6f, DeepAlpha = 0.88f, DeepAt = 12f;
 
         static MethaneTint _instance;
