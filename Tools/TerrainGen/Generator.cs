@@ -416,7 +416,7 @@ public static class Generator
         .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads, MaxRadius: p.r + 16, MinDepth: 2))),
         // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
         RiverPoints(rivers), pads, Log);
-        Water.Save(water, Path.Combine(worldDir, "titan_methane_sea.bin"));
+        Water.Save(water, height, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Water.Exposed(height, water, Log);
         // How much of each river (below its head) actually has liquid over the bed.
         foreach (var rv in rivers)

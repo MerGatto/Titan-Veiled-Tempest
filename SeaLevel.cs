@@ -18,6 +18,10 @@ namespace TitanVT
         static float[] _levels;       // z rows of x, NaN = dry
         static int _grid;
         static float _originX, _originZ, _cell;
+        /// Lowest ground of each 2 m column under the liquid, per sea cell (index z * (grid - 1) + x): null where
+        /// the file has none (version 1 files, cells with no level), and then the ground is not checked.
+        static System.Collections.Generic.Dictionary<int, float[]> _ground;
+        static int _columns;
 
         /// Bumped on every load, so the surface knows to rebuild.
         public static int Version { get; private set; }
@@ -40,6 +44,7 @@ namespace TitanVT
             if (ReferenceEquals(world, _world) && _levels != null) return;
             _world = null;
             _levels = null;
+            _ground = null;
             Version++;
             if (world == null || WorldManager.CurrentWorldId != Const.TitanVTId) return;
 
@@ -54,9 +59,13 @@ namespace TitanVT
                 float[] levels;
                 int grid;
                 float ox, oz, cell;
+                int columns;
+                System.Collections.Generic.Dictionary<int, float[]> ground = null;
                 using (var r = new BinaryReader(File.OpenRead(path)))
                 {
-                    if (new string(r.ReadChars(5)) != "TVSEA" || r.ReadByte() != 1) throw new InvalidDataException("not a version 1 sea data file");
+                    if (new string(r.ReadChars(5)) != "TVSEA") throw new InvalidDataException("not a sea data file");
+                    int version = r.ReadByte();
+                    if (version != 1 && version != 2) throw new InvalidDataException("sea data version " + version);
                     grid = r.ReadInt32();
                     if (grid < 2 || grid > 4096) throw new InvalidDataException("grid size " + grid);
                     ox = r.ReadSingle();
@@ -65,16 +74,32 @@ namespace TitanVT
                     if (!(cell > 0)) throw new InvalidDataException("vertex spacing " + cell);
                     levels = new float[grid * grid];
                     for (int i = 0; i < levels.Length; i++) levels[i] = r.ReadSingle();
+                    columns = Mathf.RoundToInt(cell / 2f);
+                    if (version >= 2)
+                    {
+                        int count = r.ReadInt32();
+                        ground = new System.Collections.Generic.Dictionary<int, float[]>(count);
+                        for (int b = 0; b < count; b++)
+                        {
+                            int index = r.ReadInt32();
+                            var block = new float[columns * columns];
+                            for (int k = 0; k < block.Length; k++) block[k] = r.ReadUInt16() * 0.01f;
+                            ground[index] = block;
+                        }
+                    }
                 }
 
                 _grid = grid;
                 _originX = ox;
                 _originZ = oz;
                 _cell = cell;
+                _ground = ground;
+                _columns = columns;
                 _levels = levels;
                 _world = world;
                 Version++;
-                Debug.Log($"[TitanVT] sea data: {grid}x{grid} vertices, {cell} m apart, from {path}");
+                Debug.Log($"[TitanVT] sea data: {grid}x{grid} vertices, {cell} m apart, " +
+                          (ground != null ? $"ground under {ground.Count} cells, " : "no ground data, ") + $"from {path}");
                 // Spot checks: southern Kraken should read its sea level, dry ground NaN.
                 foreach (var p in new[] { new Vector3(-430, 0, -600), new Vector3(-1020, 0, -120), new Vector3(0, 0, 0) })
                     Debug.Log($"[TitanVT] methane level at ({p.x}, {p.z}): {At(p)} m (NaN = dry)");
@@ -107,10 +132,33 @@ namespace TitanVT
             return a + (b - a) * t + (d - b) * s;
         }
 
+        /// Lowest original ground (m) in the 2 m column over a point (the game's atmosphere cells), or -infinity if
+        /// not known. Digging only lowers the ground, so ground at or above the sea level there means the column is
+        /// bank, not sea: the level field runs flat for up to one vertex spacing onto the shore. Safe from worker threads.
+        public static float Ground(Vector3 position)
+        {
+            var ground = _ground;
+            if (ground == null || _levels == null) return float.NegativeInfinity;
+            int grid = _grid, columns = _columns;
+            float u = (position.x - _originX) / _cell, v = (position.z - _originZ) / _cell;
+            if (u < 0 || v < 0 || u >= grid - 1 || v >= grid - 1) return float.NegativeInfinity;
+            int x0 = (int)u, z0 = (int)v;
+            if (!ground.TryGetValue(z0 * (grid - 1) + x0, out var block)) return float.NegativeInfinity;
+            int cx = Mathf.Clamp((int)((u - x0) * columns), 0, columns - 1), cz = Mathf.Clamp((int)((v - z0) * columns), 0, columns - 1);
+            return block[cz * columns + cx];
+        }
+
+        /// Liquid surface over a point where liquid can be (the ground of its column is under it), else NaN.
+        public static float WetAt(Vector3 position)
+        {
+            float level = At(position);
+            return float.IsNaN(level) || Ground(position) >= level ? float.NaN : level;
+        }
+
         /// How far a point lies below the surface (m); 0 when above it or where there is no sea.
         public static float Depth(Vector3 position)
         {
-            float level = At(position);
+            float level = WetAt(position);
             return float.IsNaN(level) ? 0f : Mathf.Max(0f, level - position.y);
         }
 

@@ -200,14 +200,19 @@ public static class Water
     static (int j, int i) ToVertex(float wx, float wz) =>
         (Math.Clamp((int)MathF.Round((wx + Half) / Cell), 0, Grid - 1), Math.Clamp((int)MathF.Round((wz + Half) / Cell), 0, Grid - 1));
 
-    /// The sea data file the mod reads (SeaLevel.Load), little-endian: "TVSEA" + version byte 1, int32 grid size,
+    /// Ground columns per sea cell side: the game's atmosphere cells are 2 m across.
+    public const int Columns = Cell / 2;
+
+    /// The sea data file the mod reads (SeaLevel.Load), little-endian: "TVSEA" + version byte 2, int32 grid size,
     /// float32 x and z of vertex (0, 0) and the vertex spacing (m), then grid x grid float32 levels, z rows of
-    /// x, NaN = dry.
-    public static void Save(float[,] level, string path)
+    /// x, NaN = dry. Then the ground under the liquid, so the mod can tell a bank above the level from the sea: int32
+    /// block count, then per block int32 cell index (z * (grid - 1) + x) and Columns x Columns uint16, z rows of x,
+    /// the lowest ground (cm) of each 2 m column of that cell. One block for every cell with a level at a corner.
+    public static void Save(float[,] level, float[,] h, string path)
     {
         using var w = new BinaryWriter(File.Create(path));
         w.Write("TVSEA"u8);
-        w.Write((byte)1);
+        w.Write((byte)2);
         w.Write(Grid);
         w.Write((float)-Half);
         w.Write((float)-Half);
@@ -215,6 +220,28 @@ public static class Water
         for (int i = 0; i < Grid; i++)
             for (int j = 0; j < Grid; j++)
                 w.Write(level[j, i]);
+
+        var cells = new List<int>();
+        for (int i = 0; i < Grid - 1; i++)
+            for (int j = 0; j < Grid - 1; j++)
+                if (!float.IsNaN(level[j, i]) || !float.IsNaN(level[j + 1, i]) || !float.IsNaN(level[j, i + 1]) || !float.IsNaN(level[j + 1, i + 1]))
+                    cells.Add(i * (Grid - 1) + j);
+        w.Write(cells.Count);
+        foreach (int c in cells)
+        {
+            w.Write(c);
+            int x0 = c % (Grid - 1) * Cell, z0 = c / (Grid - 1) * Cell;
+            for (int cz = 0; cz < Columns; cz++)
+                for (int cx = 0; cx < Columns; cx++)
+                {
+                    // Heights are samples at whole metres: the column's samples and those on its far edges.
+                    float m = float.MaxValue;
+                    for (int dz = 0; dz <= 2; dz++)
+                        for (int dx = 0; dx <= 2; dx++)
+                            m = MathF.Min(m, h[Math.Min(x0 + cx * 2 + dx, Voxel.WorldSize - 1), Math.Min(z0 + cz * 2 + dz, Voxel.WorldSize - 1)]);
+                    w.Write((ushort)Math.Clamp((int)MathF.Floor(m * 100), 0, ushort.MaxValue));
+                }
+        }
     }
 
     /// The surface the mod will draw, at full resolution: the mesh's triangles, (x, z), (x, z+1), (x+1, z+1) and

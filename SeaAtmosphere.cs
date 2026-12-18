@@ -123,12 +123,54 @@ namespace TitanVT
             return mix;
         }
 
-        /// Liquid share of the 2 m cell centred at `centre`, 0..1.
+        /// Liquid share of the 2 m cell centred at `centre`, 0..1. None where the column's ground is at or above
+        /// the level (the bank the level field reaches onto); in a cell the original ground cuts through, only the
+        /// part above the ground counts. A cell wholly below the original ground was dug out and fills from the bottom.
         static float Fill(Vector3 centre)
         {
             float level = SeaLevel.At(centre);
             if (float.IsNaN(level)) return 0f;
-            return Mathf.Clamp01((level - (centre.y - 1f)) * 0.5f);
+            float ground = SeaLevel.Ground(centre);
+            if (ground >= level) return 0f;
+            float bottom = centre.y - 1f;
+            if (centre.y + 1f > ground) bottom = Mathf.Max(bottom, ground);
+            return Mathf.Clamp01((level - bottom) * 0.5f);
+        }
+
+        /// An outdoor cell just over the sea (its bottom less than one cell above the surface) that is not itself
+        /// a sea cell. Once something (digging, a drain) makes local cells there, they trade gas and heat with the
+        /// 95 K sea every tick and never match the planet's air again: the game then keeps them forever, spreads
+        /// new ones along the surface, and draws their pressure differences as endless wind and condensing fog.
+        public static bool OverSea(Atmosphere atmosphere)
+        {
+            if (!Live || atmosphere == null || atmosphere.Mode != AtmosphereHelper.AtmosphereMode.World
+                || atmosphere.Room != null) return false;
+            var centre = atmosphere.WorldGrid.Value.ToVector3();
+            float level = SeaLevel.WetAt(centre);
+            return !float.IsNaN(level) && Fill(centre) <= 0f && centre.y - 1f < level + 2f;
+        }
+
+        /// Share of the way back to the planet's air the layer over the sea goes per atmospherics tick. Enough to
+        /// outpace what the sea pulls in (a sixth or so of the difference per tick, from one of up to six
+        /// neighbours), so the cell ends close enough to the planet's air for the game to retire it; gentle enough
+        /// that a vent or heater right over the water still has some effect.
+        const float AirRecoveryPerTick = 0.5f;
+
+        /// The air over the sea drifts back to the planet's air (gases and temperature), undoing what the sea's
+        /// cold and nitrogen push into it, so the game retires the cell like any other. Liquid in it (rain,
+        /// condensate) is left to fall into the sea.
+        static void SettleOver(Atmosphere atmosphere)
+        {
+            var air = PlanetaryAtmosphereSimulation.ReadOnlyGlobal(atmosphere.WorldGrid);
+            var global = PlanetaryAtmosphereSimulation.GetGlobalGasMix();
+            if (air == null || global == null || !(global.Volume.ToDouble() > 0)) return;
+            // The copy carries no energy: take the temperature first, then set it back after the lerp.
+            double from = atmosphere.GasMixture.Temperature.ToDouble(), to = air.GasMixture.Temperature.ToDouble();
+            var target = PlanetaryAtmosphereSimulation.GetGlobalGasMixCopy(AtmosphereHelper.MatterState.Gas);
+            target.Scale((atmosphere.Volume / global.Volume).ToDouble());
+            atmosphere.GasMixture.LerpGasses(ref target, AirRecoveryPerTick);
+            double temperature = double.IsNaN(from) || from <= 0 ? to : from + (to - from) * AirRecoveryPerTick;
+            atmosphere.GasMixture.TotalEnergy = new MoleEnergy(atmosphere.GasMixture.HeatCapacity, new TemperatureKelvin(temperature));
         }
 
         static int Step(WorldGrid grid)
@@ -231,7 +273,11 @@ namespace TitanVT
         {
             if (!AtmosphereHelper.CanWriteAccess || Assets.Scripts.Networking.NetworkManager.IsClient) return;
             float fill = SeaCellFill(atmosphere);
-            if (fill <= 0f) return;
+            if (fill <= 0f)
+            {
+                if (OverSea(atmosphere)) SettleOver(atmosphere);
+                return;
+            }
             var centre = atmosphere.WorldGrid.Value.ToVector3();
 
             int step = Mathf.Clamp(Mathf.CeilToInt(fill * Steps), 1, Steps);
@@ -329,7 +375,8 @@ namespace TitanVT
     /// A cell's wind pushes everything in it, the player included. It is written by the cell's own mix and also
     /// by every neighbour's (Atmosphere.CalculateDirectionVectorsMixInWorld adds to the neighbours' Direction),
     /// at any point in the tick, so damp every write: none when fully submerged, full at the surface (the game
-    /// itself drops it in cells over 99 % liquid).
+    /// itself drops it in cells over 99 % liquid). None in the layer of air just over the sea either (see
+    /// SeaAtmosphere.OverSea): whatever it gets is the sea's cold, not weather.
     [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.Direction), MethodType.Setter)]
     [UsedImplicitly]
     public static class Atmosphere_Direction_Setter_Patch
@@ -338,19 +385,21 @@ namespace TitanVT
         {
             float fill = SeaAtmosphere.SeaCellFill(__instance);
             if (fill > 0f) value *= 1f - fill;
+            else if (SeaAtmosphere.OverSea(__instance)) value = Vector3.zero;
         }
     }
 
     /// No boiling or condensing in the sea: its cells are held at the sea's state, and a phase change mid-tick
     /// (a drain just emptied the cell, the gas pocket briefly expands) would only make vapour, clouds and a
-    /// pressure kick. Clearing Condensation also stops the fog effect (AtmosphericFog reads it).
+    /// pressure kick. Clearing Condensation also stops the fog effect (AtmosphericFog reads it). The same for the
+    /// layer of cells just over the sea, chilled by it: no methane mist hanging over the surface.
     [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.StateChange))]
     [UsedImplicitly]
     public static class Atmosphere_StateChange_Patch
     {
         public static bool Prefix(Atmosphere __instance)
         {
-            if (SeaAtmosphere.SeaCellFill(__instance) <= 0f) return true;
+            if (SeaAtmosphere.SeaCellFill(__instance) <= 0f && !SeaAtmosphere.OverSea(__instance)) return true;
             __instance.Condensation = false;
             return false;
         }
