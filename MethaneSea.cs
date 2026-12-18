@@ -28,6 +28,10 @@ namespace TitanVT
         MeshFilter _filter, _underFilter;
         MeshRenderer _renderer, _underRenderer;
         int _builtVersion = -1;
+        /// Flat vertex positions, and the same bent down by the terrain's world curvature as seen from _bentFrom.
+        Vector3[] _flat, _bent;
+        Vector3 _bentFrom;
+        float _bentProbe = float.NaN;
 
         /// True while the sea is drawn: sea data for the loaded world and a game in progress.
         public static bool Shown => _instance != null && _instance._renderer.enabled;
@@ -110,6 +114,7 @@ namespace TitanVT
             show &= _filter.sharedMesh != null && _renderer.sharedMaterial != null;
             _renderer.enabled = show;
             _underRenderer.enabled = show;
+            if (show) Bend();
             if (show && _material != null && _material.HasProperty("_BumpMap"))
             {
                 // Wrapped, so the offsets stay small however long the game runs.
@@ -121,16 +126,42 @@ namespace TitanVT
 
         static Vector2 Wrap(Vector2 v) => new Vector2(v.x - Mathf.Floor(v.x), v.y - Mathf.Floor(v.y));
 
+        /// The terrain shader bends the world down with distance from the camera (TerrainSettings Curvature,
+        /// ~215 m at 2 km for 0.25), so a flat sea would hang above the distant horizon. Bend the sea the same
+        /// way, with the game's own formula (as it does for distant light flares), whenever the camera moves.
+        void Bend()
+        {
+            if (_flat == null) return;
+            TerrainCurvature.Refresh();
+            var from = CameraController.CameraPosition;
+            // Drop 1 km out: changes when the curvature settings do (orbital view), not only when the camera moves.
+            float probe = TerrainCurvature.Drop(from + new Vector3(1000f, 0f, 0f), from);
+            var moved = new Vector2(from.x - _bentFrom.x, from.z - _bentFrom.z);
+            if (probe == _bentProbe && moved.sqrMagnitude < 0.25f * 0.25f) return;
+            _bentFrom = from;
+            _bentProbe = probe;
+            for (int i = 0; i < _flat.Length; i++) _bent[i] = TerrainCurvature.Curve(_flat[i], from);
+            _filter.sharedMesh.vertices = _bent;
+            _underFilter.sharedMesh.vertices = _bent;
+        }
+
         void Build()
         {
             _builtVersion = SeaLevel.Version;
             var top = CreateMesh();
             Replace(_filter, top);
             Replace(_underFilter, top != null ? Flip(top) : null);
+            _flat = top?.vertices;
+            _bent = _flat != null ? new Vector3[_flat.Length] : null;
+            _bentProbe = float.NaN;
             if (top == null) return;
-            // Generous bounds, so the sea is never culled while any part of it is in view.
+            top.MarkDynamic();
+            _underFilter.sharedMesh.MarkDynamic();
+            // Generous bounds, so the sea is never culled while any part of it is in view; deep below too, for
+            // the curvature drop.
             var bounds = top.bounds;
             bounds.Expand(new Vector3(bounds.size.x, 0f, bounds.size.z));
+            bounds.Encapsulate(bounds.min - new Vector3(0f, 3000f, 0f));
             _renderer.localBounds = bounds;
             _underRenderer.localBounds = bounds;
             gameObject.layer = 0;
@@ -176,9 +207,27 @@ namespace TitanVT
                 return null;
             }
 
+            // Keep only the vertices the triangles use: the dry grid is most of it, and the curvature bend
+            // rewrites every vertex whenever the camera moves.
+            var remap = new int[vertices.Length];
+            for (int i = 0; i < remap.Length; i++) remap[i] = -1;
+            var usedVertices = new System.Collections.Generic.List<Vector3>();
+            var usedUvs = new System.Collections.Generic.List<Vector2>();
+            for (int t = 0; t < triangles.Count; t++)
+            {
+                int v = triangles[t];
+                if (remap[v] < 0)
+                {
+                    remap[v] = usedVertices.Count;
+                    usedVertices.Add(vertices[v]);
+                    usedUvs.Add(uvs[v]);
+                }
+                triangles[t] = remap[v];
+            }
+
             var mesh = new Mesh { name = "TitanVT_Methane", indexFormat = IndexFormat.UInt32 };
-            mesh.vertices = vertices;
-            mesh.uv = uvs;
+            mesh.SetVertices(usedVertices);
+            mesh.SetUVs(0, usedUvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
