@@ -14,7 +14,8 @@ namespace TitanVT
     /// no fire view when submerged, and a dark glossy surface in place of the lava material.
     public static class MethaneSea
     {
-        public static bool Active => WorldManager.CurrentWorldId == Const.TitanVTId && WorldManager.HasLava;
+        /// The lava system is SeaLevel's backend for now: strip its lava behaviour wherever the sea is active.
+        public static bool Active => SeaLevel.Active;
 
         static Material _material;
 
@@ -119,7 +120,7 @@ namespace TitanVT
 
             // Spot checks: southern Kraken should read its sea level (50 m), dry ground the minimum.
             foreach (var p in new[] { new Vector3(-430, 0, -600), new Vector3(-1020, 0, -120), new Vector3(0, 0, 0) })
-                Debug.Log($"[TitanVT] methane level at ({p.x}, {p.z}): {WorldSetting.Current.GetLavaHeight(p)} m");
+                Debug.Log($"[TitanVT] methane level at ({p.x}, {p.z}): {SeaLevel.At(p)} m (NaN = dry)");
         }
     }
 
@@ -172,8 +173,7 @@ namespace TitanVT
             float depth = 0;
             if (cam != null && MethaneSea.Active)
             {
-                var p = cam.transform.position;
-                depth = WorldSetting.Current.GetLavaHeight(p) - p.y;
+                depth = SeaLevel.Depth(cam.transform.position);
             }
             if (depth <= 0)
             {

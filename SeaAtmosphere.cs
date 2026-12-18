@@ -1,0 +1,321 @@
+using System;
+using Assets.Scripts;
+using Assets.Scripts.Atmospherics;
+using Assets.Scripts.GridSystem;
+using Assets.Scripts.Objects.Pipes;
+using HarmonyLib;
+using JetBrains.Annotations;
+using UnityEngine;
+
+namespace TitanVT
+{
+    /// Prototype: the methane seas as real atmosphere, not just a surface. Outdoor cells below the sea level
+    /// (the lava height field, see MethaneSea) read a sea atmosphere instead of the planet's air: liquid methane
+    /// with a nitrogen cover gas at ambient pressure, at sea temperature. Pumping a cell out lets it refill from
+    /// the sea, an endless reservoir. The game's own global-liquid checks (swimming, buoyancy, IsSubmerged,
+    /// shorting cables, drains and vents) are pointed at the same level.
+    public static class SeaAtmosphere
+    {
+        /// Real Titan seas are ~94 K. Colder than the air (127-142 K), so the methane stays liquid at modest
+        /// cover-gas pressure: the game's methane boils above ~25 kPa at 95 K, above ~200 kPa at 127 K.
+        public const float SeaTemperature = 95f;
+
+        /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
+        const int Steps = 10;
+        /// Liquid share of a fully submerged cell; the rest is the cover gas.
+        const float MaxFill = 0.95f;
+        /// Cover-gas pressure if the planet's pressure can't be read.
+        const double FallbackPressureKPa = 150;
+        /// Weight of the methane above a submerged cell: ~450 kg/m³ at Titan's 1.35 m/s².
+        const double HydrostaticKPaPerMetre = 0.45 * 1.35;
+
+        static PressurekPa _ambient;
+
+        static bool _built;
+        static WorldSetting _world;   // the world the sea was built for
+
+        /// Built for the world that is loaded now: never carried over to another world (Vulcan has real lava).
+        static bool Live => _built && ReferenceEquals(WorldSetting.Current, _world);
+        static Atmosphere[] _readOnly;   // what an untouched sea cell reads, per fill step (Mode Global)
+        static GasMixture[] _worldMix;   // what a local (Mode World) sea cell is filled with, per fill step
+
+        public static bool Enabled => Live;
+
+        public static void Build()
+        {
+            _built = false;
+            _world = null;
+            _readOnly = null;
+            _worldMix = null;
+            if (!SeaLevel.Active) return;
+
+            var ambient = _ambient = AmbientPressure();
+            var temperature = new TemperatureKelvin(SeaTemperature);
+            double worldScale = MoleHelper.GetInWorldVolumeMultiplier(Chemistry.GasType.LiquidMethane);
+            _readOnly = new Atmosphere[Steps + 1];
+            _worldMix = new GasMixture[Steps + 1];
+            for (int s = 1; s <= Steps; s++)
+            {
+                float fill = MaxFill * s / Steps;
+                var mix = Mix(fill, 1.0, AtmosphereHelper.AtmosphereMode.Global, ambient, temperature);
+                mix.SetReadOnly(true);
+                _readOnly[s] = new Atmosphere
+                {
+                    Volume = Chemistry.GridVolume,
+                    GasMixture = mix,
+                    Mode = AtmosphereHelper.AtmosphereMode.Global
+                };
+                _worldMix[s] = Mix(fill, worldScale, AtmosphereHelper.AtmosphereMode.World, ambient, temperature);
+            }
+            // On the main thread an atmosphere reports cached values (liquid volume always), and nothing ticks
+            // these shared ones: fill their caches once from a worker thread, or the tablet and anything else
+            // on the main thread sees no liquid and the cover gas spread over the whole cell.
+            var shared = _readOnly;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                for (int s = 1; s <= Steps; s++) shared[s].UpdateCache();
+            }).Wait();
+            _world = WorldSetting.Current;
+            _built = true;
+
+            var full = _worldMix[Steps];
+            Debug.Log($"[TitanVT] sea atmosphere: {SeaTemperature} K, cover N2 at {ambient.ToDouble():F1} kPa, " +
+                      $"{full.LiquidMethane.Quantity.ToDouble():F0} mol liquid methane + {full.Nitrogen.Quantity.ToDouble():F1} mol N2 per full cell " +
+                      $"(in-world liquid scale {worldScale:F2}), methane boils above " +
+                      $"{MoleHelper.EvaporationPressure(Chemistry.GasType.LiquidMethane, temperature).ToDouble():F1} kPa; " +
+                      $"shared full cell as the main thread sees it: {shared[Steps].TotalVolumeLiquids.ToDouble():F0} L liquid, " +
+                      $"{shared[Steps].PressureGassesAndLiquids.ToDouble():F1} kPa");
+        }
+
+        static PressurekPa AmbientPressure()
+        {
+            try
+            {
+                var air = PlanetaryAtmosphereSimulation.ReadOnlyGlobal(new WorldGrid(Vector3.zero));
+                if (air != null)
+                {
+                    var p = IdealGas.Pressure(air.GasMixture.GetTotalMolesGasses, air.GasMixture.Temperature, air.Volume).ToDouble();
+                    if (p > 1 && !double.IsNaN(p) && !double.IsInfinity(p)) return new PressurekPa(p);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[TitanVT] could not read the planet's pressure: " + e.Message);
+            }
+            return new PressurekPa(FallbackPressureKPa);
+        }
+
+        /// One 2 m cell's worth of sea: `fill` of the cell is liquid as the atmosphere will count it
+        /// (World cells scale liquid volume by `liquidScale`), the rest cover gas at `pressure`.
+        static GasMixture Mix(float fill, double liquidScale, AtmosphereHelper.AtmosphereMode mode, PressurekPa pressure, TemperatureKelvin temperature)
+        {
+            double grid = Chemistry.GridVolume.ToDouble();
+            var liquid = IdealGas.Quantity(new VolumeLitres(grid * fill / liquidScale), Mole.MolarVolume(Chemistry.GasType.LiquidMethane));
+            var gasVolume = new VolumeLitres(Math.Max(grid * (1 - fill), Atmosphere.GetMinimumGasVolume(mode).ToDouble()));
+            var nitrogen = IdealGas.Quantity(pressure, gasVolume, temperature);
+
+            var mix = GasMixtureHelper.Create();
+            mix.LiquidMethane = new Mole(Chemistry.GasType.LiquidMethane, liquid, MoleEnergy.Zero);
+            mix.Nitrogen = new Mole(Chemistry.GasType.Nitrogen, nitrogen, MoleEnergy.Zero);
+            mix.TotalEnergy = new MoleEnergy(mix.HeatCapacity, temperature);
+            return mix;
+        }
+
+        /// Liquid share of the 2 m cell centred at `centre`, 0..1.
+        static float Fill(Vector3 centre)
+        {
+            float level = SeaLevel.At(centre);
+            if (float.IsNaN(level)) return 0f;
+            return Mathf.Clamp01((level - (centre.y - 1f)) * 0.5f);
+        }
+
+        static int Step(WorldGrid grid)
+        {
+            if (!Live || grid == WorldGrid.INVALID) return 0;
+            float fill = Fill(grid.Value.ToVector3());
+            return fill <= 0f ? 0 : Mathf.Clamp(Mathf.CeilToInt(fill * Steps), 1, Steps);
+        }
+
+        public static Atmosphere ReadOnly(WorldGrid grid)
+        {
+            int s = Step(grid);
+            return s == 0 ? null : _readOnly[s];
+        }
+
+        /// A fresh copy of the sea for a local atmosphere of `volume` at `grid`, or false if `grid` is dry.
+        public static bool TryGetWorldMix(WorldGrid grid, VolumeLitres volume, out GasMixture mix)
+        {
+            int s = Step(grid);
+            if (s == 0)
+            {
+                mix = default;
+                return false;
+            }
+            mix = _worldMix[s];   // struct: a copy
+            mix.Scale((volume / Chemistry.GridVolume).ToDouble());
+            return true;
+        }
+
+        public static bool IsUnder(Vector3 position) => Live && SeaLevel.IsUnder(position);
+
+        public static float CellFill(WorldGrid grid) => Live ? Fill(grid.Value.ToVector3()) : 0f;
+
+        /// Pressure in the sea at a point: the air above plus the weight of the methane over it.
+        public static PressurekPa PressureAt(Vector3 position) =>
+            new PressurekPa(_ambient.ToDouble() + HydrostaticKPaPerMetre * SeaLevel.Depth(position));
+
+        [ThreadStatic] static double _intakePressure;   // kPa while a floor drain under the sea ticks, else 0
+
+        /// The game's floor drain moves liquid into its pipe every tick until the pipe is brim-full (12 MPa by the
+        /// game's liquid pressure curve): fine for a puddle that runs dry, not for an endless sea. Under the sea it
+        /// works as an open intake instead: it fills the pipe only up to the sea pressure at its depth.
+        public static void BeginIntake(Vector3 position) =>
+            _intakePressure = Live && SeaLevel.IsUnder(position) ? PressureAt(position).ToDouble() : 0;
+
+        public static void EndIntake() => _intakePressure = 0;
+
+        public static void CapIntake(Atmosphere from, Atmosphere to, ref VolumeLitres maxVolumeToMove)
+        {
+            if (_intakePressure <= 0 || from == null || to == null) return;
+            if (to.PressureGasses.ToDouble() >= _intakePressure)
+            {
+                maxVolumeToMove = VolumeLitres.Zero;
+                return;
+            }
+            // Liquid share at which the game reads this pressure in a pipe: 10 / (1 - share) - 10 kPa
+            // (Atmosphere.LiquidPressureOffset).
+            double share = 1 - 10 / (_intakePressure + 10);
+            double room = share * to.Volume.ToDouble() - to.TotalVolumeLiquids.ToDouble();
+            double scale = from.LiquidWorldVolumeScale / to.LiquidWorldVolumeScale;
+            maxVolumeToMove = new VolumeLitres(Math.Max(0, Math.Min(maxVolumeToMove.ToDouble(), room * scale)));
+        }
+
+        /// After an outdoor cell under the sea has mixed with its neighbours (worker thread).
+        public static void AfterMix(Atmosphere atmosphere)
+        {
+            if (!Live || atmosphere.Room != null || atmosphere.Cell != null) return;
+            var centre = atmosphere.WorldGrid.Value.ToVector3();
+            float fill = Fill(centre);
+            if (fill <= 0f) return;
+
+            // A cell's wind (pressure differences with its neighbours) pushes everything in it, the player
+            // included: none when fully submerged (the game itself drops it in cells over 99 % liquid).
+            atmosphere.Direction *= 1f - fill;
+            if (fill < 1f) return;
+
+            // A submerged cell's gas is a pocket of a few hundred litres: every exchange with its neighbours or
+            // liquid flowing in swings its pressure by hundreds of kPa. Settle it at the pressure under this much
+            // methane instead. The liquid is left alone, so pumping and refilling work as before.
+            var target = _worldMix[Steps];   // struct: a copy
+            double have = target.GetTotalMolesGasses.ToDouble();
+            if (have <= 0) return;
+            var want = IdealGas.Quantity(PressureAt(centre), atmosphere.GetGasVolume(), new TemperatureKelvin(SeaTemperature));
+            target.Scale(want.ToDouble() / have, AtmosphereHelper.MatterState.Gas);
+            atmosphere.GasMixture.LerpGasses(ref target, 1f);
+        }
+    }
+
+    [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.CreateGlobalAtmosphere))]
+    [UsedImplicitly]
+    public static class PlanetaryAtmosphereSimulation_CreateGlobalAtmosphere_Patch
+    {
+        public static void Postfix() => SeaAtmosphere.Build();
+    }
+
+    /// Outdoor cells with no atmosphere of their own: under the sea they read the sea.
+    [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.ReadOnlyGlobal))]
+    [UsedImplicitly]
+    public static class PlanetaryAtmosphereSimulation_ReadOnlyGlobal_Patch
+    {
+        public static void Postfix(WorldGrid wGrid, ref Atmosphere __result)
+        {
+            var sea = SeaAtmosphere.ReadOnly(wGrid);
+            if (sea != null) __result = sea;
+        }
+    }
+
+    /// A local atmosphere created under the sea (a drain, vent or pump touching the outside) starts as sea.
+    [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.CloneGlobalGasMix))]
+    [UsedImplicitly]
+    public static class PlanetaryAtmosphereSimulation_CloneGlobalGasMix_Patch
+    {
+        public static bool Prefix(Atmosphere targetAtmosphere)
+        {
+            if (!SeaAtmosphere.TryGetWorldMix(targetAtmosphere.WorldGrid, targetAtmosphere.Volume, out var mix)) return true;
+            targetAtmosphere.GasMixture.Set(mix);
+            // Neighbour cells are cloned mid-mix and may wait before their first tick: cache them now (worker
+            // thread only; on the main thread the cache would read back its own stale values).
+            if (AtmosphereHelper.CanWriteAccess) targetAtmosphere.UpdateCache();
+            return false;
+        }
+    }
+
+    /// A local atmosphere under the sea drifts back to sea, not to the planet's air, and takes nothing from or
+    /// gives nothing to the planet's budget: the sea refills whatever is pumped out.
+    [HarmonyPatch(typeof(Atmosphere), "LerpToGlobalAtmosphere")]
+    [UsedImplicitly]
+    public static class Atmosphere_LerpToGlobalAtmosphere_Patch
+    {
+        public static bool Prefix(Atmosphere __instance)
+        {
+            if (!SeaAtmosphere.TryGetWorldMix(__instance.WorldGrid, __instance.Volume, out var target)) return true;
+            float t = AtmosphereHelper.LerpRate();
+            __instance.GasMixture.LerpGasses(ref target, t);
+            __instance.GasMixture.LerpLiquids(ref target, t);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(FloorDrain), nameof(FloorDrain.OnAtmosphericTick))]
+    [UsedImplicitly]
+    public static class FloorDrain_OnAtmosphericTick_Patch
+    {
+        public static void Prefix(FloorDrain __instance) => SeaAtmosphere.BeginIntake(__instance.Position);
+
+        // A finalizer runs even if the tick throws, so the cap never leaks to other liquid moves on this thread.
+        public static void Finalizer() => SeaAtmosphere.EndIntake();
+    }
+
+    [HarmonyPatch(typeof(AtmosphereHelper), nameof(AtmosphereHelper.DrainLiquids))]
+    [UsedImplicitly]
+    public static class AtmosphereHelper_DrainLiquids_Patch
+    {
+        public static void Prefix(Atmosphere fromAtmos, Atmosphere toAtmos, ref VolumeLitres maxVolumeToMove) =>
+            SeaAtmosphere.CapIntake(fromAtmos, toAtmos, ref maxVolumeToMove);
+    }
+
+    /// Calm the wind and settle the gas pressure in outdoor cells under the sea.
+    [HarmonyPatch(typeof(Atmosphere), "MixInWorld")]
+    [UsedImplicitly]
+    public static class Atmosphere_MixInWorld_Patch
+    {
+        public static void Postfix(Atmosphere __instance) => SeaAtmosphere.AfterMix(__instance);
+    }
+
+    /// The game's planet-wide liquid (terraforming), used for swimming, buoyancy, IsSubmerged, shorting and the
+    /// underwater view: answer from the sea level. Its flat render stays off (GlobalAtmosphereLiquid.IsRendered).
+    [HarmonyPatch(typeof(GlobalAtmosphereLiquid), nameof(GlobalAtmosphereLiquid.IsUnderGlobalLiquid))]
+    [UsedImplicitly]
+    public static class GlobalAtmosphereLiquid_IsUnderGlobalLiquid_Patch
+    {
+        public static bool Prefix(Vector3 pos, ref bool __result)
+        {
+            if (!SeaAtmosphere.IsUnder(pos)) return true;
+            __result = RoomController.World?.GetRoom(pos) == null;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(GlobalAtmosphereLiquid), nameof(GlobalAtmosphereLiquid.GetWorldGridLiquidVolumeRatio))]
+    [UsedImplicitly]
+    public static class GlobalAtmosphereLiquid_GetWorldGridLiquidVolumeRatio_Patch
+    {
+        public static bool Prefix(WorldGrid wgrid, ref float __result)
+        {
+            float fill = SeaAtmosphere.CellFill(wgrid);
+            if (fill <= 0f) return true;
+            __result = fill;
+            return false;
+        }
+    }
+}
