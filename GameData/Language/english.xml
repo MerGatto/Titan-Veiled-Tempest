@@ -50,7 +50,7 @@
       </Record>
       <Record>
         <Key>TitanVTSpawnMaydaInsulaDescription</Key>
-        <Value>A terraced bench on Mayda Insula, the island standing out of the dry Kraken seabed below its cliff-edged summit.</Value>
+        <Value>A terraced bench on Mayda Insula, the island standing out of Kraken Mare below its cliff-edged summit.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnSikunCanyonName</Key>
@@ -270,7 +270,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiKrakenDeepDescription</Key>
-        <Value>Floor of Titan's largest sea, once 100 m deep</Value>
+        <Value>Deepest point of Kraken Mare, 20 m under methane</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiThroatOfKrakenName</Key>
@@ -278,7 +278,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiThroatOfKrakenDescription</Key>
-        <Value>The strait between Kraken's two basins</Value>
+        <Value>Shallow strait joining Kraken's two basins</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMaydaInsulaName</Key>
@@ -310,7 +310,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiElivagarDeltaDescription</Key>
-        <Value>Ice pebbles dumped where rivers met the sea</Value>
+        <Value>Ice pebbles dumped where rivers meet the sea</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiBeletCrestName</Key>

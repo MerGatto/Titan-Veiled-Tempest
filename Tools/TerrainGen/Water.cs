@@ -11,7 +11,8 @@ public static class Water
     const int Grid = 256, Cell = Voxel.WorldSize / Grid, Half = Voxel.WorldSize / 2;
     public const int TexSize = 1024;
 
-    public sealed record Body(string Name, float SeedX, float SeedZ, (float x, float z)[] MustStayDry);
+    /// MaxLevel: the intended level; lower only if the liquid would otherwise spill past a MustStayDry point.
+    public sealed record Body(string Name, float SeedX, float SeedZ, (float x, float z)[] MustStayDry, int MaxLevel = MaxHeight - 1);
 
     /// Vertex levels (NaN = dry). Each body floods from its seed at the highest whole-metre level that
     /// keeps every MustStayDry point dry, so the liquid stops at the lowest sill instead of spilling.
@@ -41,7 +42,7 @@ public static class Water
             float bottom = low[seed.j, seed.i];
             bool[,] best = null;
             int bestLevel = 0;
-            for (int l = (int)MathF.Ceiling(bottom) + 1; l < MaxHeight; l++)
+            for (int l = (int)MathF.Ceiling(bottom) + 1; l <= b.MaxLevel; l++)
             {
                 var wet = Flood(low, seed, l);
                 if (wet == null) { log($"water: {b.Name} spills off the map at {l} m"); break; }

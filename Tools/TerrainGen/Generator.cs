@@ -270,14 +270,19 @@ public static class Generator
         var pois = FindPois(height, sand, mission, spawns);
         Png.Write(Path.Combine(textures, "titan_poi_regions.png"), PoiMap(pois));
 
-        // Liquid methane (the game's lava system). Test: only southern Kraken, held back by the strait's sill.
+        // Liquid methane (the game's lava system). Each sea stops at its lowest sill; spawn pads always stay dry.
         Log("methane");
+        var pads = sites.Select(s => (s.X, s.Z)).ToArray();
+        (float x, float z)[] Dry(params (float x, float z)[] extra) => extra.Concat(pads).ToArray();
         var water = Water.Fill(height, new[]
         {
-            new Water.Body("Kraken south", KrakenS.Cx, KrakenS.Cz, new[] { (KrakenN.Cx, KrakenN.Cz), StraitA, Delta }),
+            // Kraken Mare: both basins and the Throat between them, around Mayda Insula, a few metres over the
+            // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
+            new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(VidConfluence), MaxLevel: (int)KrakenFloor + 4),
         }, Log);
         Png.Write(Path.Combine(textures, "titan_methane_heights.png"), Water.Texture(water), sixteenBit: true);
         Png.Write(Path.Combine(preview, "relief_kraken_methane.png"), WaterRelief(height, water, KrakenS.Cx - 150, KrakenS.Cz + 100, 1400, 1024));
+        Png.Write(Path.Combine(preview, "relief_mayda_methane.png"), WaterRelief(height, water, KrakenN.Cx, KrakenN.Cz + 50, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_kraken_throat.png"), WaterRelief(height, water, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2, 512, 1024));
 
         ExportForGameImporter(raw, types, preview);
@@ -587,12 +592,11 @@ public static class Generator
         h = Terrace(h, floor, band);
 
         // Bathymetry: deepest in the south basin, scoured along the strait except at the Throat, where a
-        // sill rises a few metres above the floor and holds the southern sea's methane back from the north.
+        // shoal stays at floor level: the shallowest crossing between the basins.
         float sillR = 130 * (1 + 0.3f * n.Fbm(wx / 80f + 9, wz / 80f - 4, 3));
         float sill = Smoothstep(1.0f, 0.25f, Dist(wx, wz, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2) / sillR);
         float deep = 16 * Smoothstep(0.85f, 0.15f, eS) + 7 * Smoothstep(0.85f, 0.25f, eN) + 9 * Smoothstep(1.0f, 0.2f, ds) * (1 - sill);
         h -= deep * m * (1 - mi);
-        h += 4 * sill * (1 - mi);
         sand = MathF.Max(sand, m);
         basin = MathF.Max(basin, m);
         return h;
@@ -1135,9 +1139,9 @@ public static class Generator
             ("WinnipegPits", "Winnipeg Pits",
                 "Pits maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
-                "Floor of Titan's largest sea, once 100 m deep", deep),
+                "Deepest point of Kraken Mare, 20 m under methane", deep),
             ("ThroatOfKraken", "Throat of Kraken",
-                "The strait between Kraken's two basins", throat),
+                "Shallow strait joining Kraken's two basins", throat),
             ("MaydaInsula", "Mayda Insula",
                 "The first island named on another world", mayda),
             ("MagicIslands", "Magic Islands",
@@ -1145,7 +1149,7 @@ public static class Generator
             ("VidGorges", "Vid Gorges",
                 "Gorges carved by rivers of liquid methane", VidConfluence),
             ("ElivagarDelta", "Elivagar Delta",
-                "Ice pebbles dumped where rivers met the sea", Delta),
+                "Ice pebbles dumped where rivers meet the sea", Delta),
             ("BeletCrest", "Belet Crest",
                 "Dunes of frozen hydrocarbons, not sand", crest),
             ("XanaduTor", "Xanadu Tor",
@@ -1209,7 +1213,7 @@ public static class Generator
         new("SelkCrater", "Selk Crater",
             "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
         new("MaydaInsula", "Mayda Insula",
-            "A terraced bench on Mayda Insula, the island standing out of the dry Kraken seabed below its cliff-edged summit.",
+            "A terraced bench on Mayda Insula, the island standing out of Kraken Mare below its cliff-edged summit.",
             -999, -174, 32),
         new("SikunCanyon", "Sikun Canyon",
             "A canyon floor deep in the Sikun Labyrinthus, shut in by the walls of the mesas around it.", -1300, -1080, 30, true),
