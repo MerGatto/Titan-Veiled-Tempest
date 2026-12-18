@@ -28,5 +28,201 @@
             <Key>BrutalStartConditionTitanVT</Key>
             <Value>Brutal (Titan)</Value>
         </Record>
+      <Record>
+        <Key>TitanVTSpawnKrakenShoreName</Key>
+        <Value>Kraken Shore</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnKrakenShoreDescription</Key>
+        <Value>Flat lakebed below the old shorelines of the Kraken Basin.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnBeletCorridorName</Key>
+        <Value>Belet Corridor</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnBeletCorridorDescription</Key>
+        <Value>A flat corridor between the long dunes of the Belet Dune Sea.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnAdiriPlainsName</Key>
+        <Value>Adiri Plains</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnAdiriPlainsDescription</Key>
+        <Value>Open, gently rolling plains between the basin and the volcano.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnSelkCraterName</Key>
+        <Value>Selk Crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnSelkCraterDescription</Key>
+        <Value>The sheltered floor of Selk Crater, walled in by its rim.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnLigeiaFloorName</Key>
+        <Value>Ligeia Lakebed</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnLigeiaFloorDescription</Key>
+        <Value>The smooth bed of the Ligeia Basin, below the Xanadu Highlands.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionKrakenBasinName</Key>
+        <Value>Kraken Basin</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionLigeiaBasinName</Key>
+        <Value>Ligeia Basin</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionMithrimMontesName</Key>
+        <Value>Mithrim Montes</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionHoteiPlateauName</Key>
+        <Value>Hotei Plateau</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionSotraPateraName</Key>
+        <Value>Sotra Patera</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionSelkCraterName</Key>
+        <Value>Selk Crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionXanaduHighlandsName</Key>
+        <Value>Xanadu Highlands</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionBeletDuneSeaName</Key>
+        <Value>Belet Dune Sea</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionVidFluminaName</Key>
+        <Value>Vid Flumina</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionAdiriPlainsName</Key>
+        <Value>Adiri Plains</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionShangriLaFlatsName</Key>
+        <Value>Shangri-La Flats</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionMenrvaRiseName</Key>
+        <Value>Menrva Rise</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionWesternShelfName</Key>
+        <Value>Western Shelf</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionSenkyoLowlandsName</Key>
+        <Value>Senkyo Lowlands</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionOntarioShelfName</Key>
+        <Value>Ontario Shelf</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionNorthOutlandsName</Key>
+        <Value>Northern Outlands</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionEastOutlandsName</Key>
+        <Value>Eastern Outlands</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionSouthOutlandsName</Key>
+        <Value>Southern Outlands</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTNamedRegionWestOutlandsName</Key>
+        <Value>Western Outlands</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiDoomMonsName</Key>
+        <Value>Doom Mons</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiDoomMonsDescription</Key>
+        <Value>Highest summit of the Mithrim Montes</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiSotraCalderaName</Key>
+        <Value>Sotra Caldera</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiSotraCalderaDescription</Key>
+        <Value>Collapsed summit pit of an old cryovolcano</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiSelkPeakName</Key>
+        <Value>Selk Central Peak</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiSelkPeakDescription</Key>
+        <Value>Rebound peak in the middle of Selk Crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiKsaCraterName</Key>
+        <Value>Ksa Crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiKsaCraterDescription</Key>
+        <Value>A small, sharp-rimmed impact crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiKrakenFloorName</Key>
+        <Value>Kraken Floor</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiKrakenFloorDescription</Key>
+        <Value>The dry bed of a vanished methane sea</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiLigeiaFloorName</Key>
+        <Value>Ligeia Floor</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiLigeiaFloorDescription</Key>
+        <Value>A smaller lakebed, ringed by old shorelines</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiVidConfluenceName</Key>
+        <Value>Vid Confluence</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiVidConfluenceDescription</Key>
+        <Value>Where the Vid channels meet</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiHoteiSummitName</Key>
+        <Value>Hotei Summit</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiHoteiSummitDescription</Key>
+        <Value>Highest ground on the Hotei Plateau</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiGreatDuneName</Key>
+        <Value>Great Dune</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiGreatDuneDescription</Key>
+        <Value>Tallest crest of the Belet dune sea</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiXanaduSpireName</Key>
+        <Value>Xanadu Spire</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiXanaduSpireDescription</Key>
+        <Value>The highest ground in the Xanadu Highlands</Value>
+      </Record>
     </Interface>
 </Language>
