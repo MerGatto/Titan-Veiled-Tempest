@@ -6,7 +6,7 @@ using JetBrains.Annotations;
 namespace TitanVT
 {
     /// The gas jetpack's propellant check subtracts the outside atmosphere's total moles, scaled to the
-    /// canister's volume, as back-pressure. Total moles include liquids, and a sea cell holds ~170,000 mol of
+    /// canister's volume, as back-pressure. Total moles include liquids, and a sea cell holds ~200,000 mol of
     /// liquid methane, so underwater every canister reads as empty. Liquids add no pressure in the game's
     /// chemistry (the low/critical warnings already use pressure), so in the sea count only the outside gas;
     /// everywhere else (rooms, puddles, other worlds) the game's own check runs.

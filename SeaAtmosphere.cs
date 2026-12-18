@@ -12,7 +12,7 @@ namespace TitanVT
 {
     /// The methane seas as real atmosphere, not just a surface. Outdoor cells below the sea level
     /// (SeaLevel) read a sea atmosphere instead of the planet's air: liquid methane
-    /// with nitrogen gas (MaxFill) at the sea pressure, at sea temperature. Pumping a cell out lets it refill from
+    /// with a thin pocket of nitrogen (MaxFill) at the sea pressure, at sea temperature. Pumping a cell out lets it refill from
     /// the sea, an endless reservoir. The game's own global-liquid checks (swimming, buoyancy, IsSubmerged,
     /// shorting cables, drains and vents) are pointed at the same level.
     ///
@@ -25,10 +25,11 @@ namespace TitanVT
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
         const int Steps = 10;
-        /// Liquid share of a fully submerged cell; the rest is nitrogen gas. Titan's seas hold ~10-20 % dissolved
-        /// nitrogen, but the game has no solubility and its liquid nitrogen boils above ~82 K at Titan's pressure
-        /// (while methane freezes below 81.5 K), so the sea's nitrogen is carried as gas mixed through every cell.
-        const float MaxFill = 0.85f;
+        /// Liquid share of a fully submerged cell; the rest is a thin nitrogen pocket at the sea pressure (40 L
+        /// of a full 8000 L cell). A cell with more room than that is unstable: the game pours each cell's liquid
+        /// into the gas of the cell below, ignoring its pressure, and squeezes that gas to megapascals. Kept just
+        /// over the game's minimum gas volume (10 L) so a full cell never counts as overfull and spills upward.
+        const float MaxFill = 0.995f;
         /// Cover-gas pressure if the planet's pressure can't be read.
         const double FallbackPressureKPa = 150;
         /// Weight of the methane above a submerged cell: ~450 kg/m³ at Titan's 1.35 m/s².
@@ -74,6 +75,8 @@ namespace TitanVT
                 for (int s = 1; s <= Steps; s++) readOnly[s].UpdateCache();
             }).Wait();
 
+            _intakeLitresPerTick = Chemistry.LiquidPipeVolume.ToDouble() / worldScale;
+
             // Publish only once everything is filled in: Enabled turns true here.
             _readOnly = readOnly;
             _worldMix = worldMix;
@@ -106,11 +109,16 @@ namespace TitanVT
             var liquid = IdealGas.Quantity(new VolumeLitres(grid * fill / liquidScale), Mole.MolarVolume(Chemistry.GasType.LiquidMethane));
             var gasVolume = new VolumeLitres(Math.Max(grid * (1 - fill), Atmosphere.GetMinimumGasVolume(mode).ToDouble()));
             var nitrogen = IdealGas.Quantity(pressure, gasVolume, temperature);
+            return SeaMatter(liquid, nitrogen);
+        }
 
+        /// Liquid methane and nitrogen at the sea's temperature.
+        static GasMixture SeaMatter(MoleQuantity liquidMethane, MoleQuantity nitrogen)
+        {
             var mix = GasMixtureHelper.Create();
-            mix.LiquidMethane = new Mole(Chemistry.GasType.LiquidMethane, liquid, MoleEnergy.Zero);
+            mix.LiquidMethane = new Mole(Chemistry.GasType.LiquidMethane, liquidMethane, MoleEnergy.Zero);
             mix.Nitrogen = new Mole(Chemistry.GasType.Nitrogen, nitrogen, MoleEnergy.Zero);
-            mix.TotalEnergy = new MoleEnergy(mix.HeatCapacity, temperature);
+            mix.TotalEnergy = new MoleEnergy(mix.HeatCapacity, new TemperatureKelvin(SeaTemperature));
             return mix;
         }
 
@@ -210,46 +218,36 @@ namespace TitanVT
         public static PressurekPa PressureAt(Vector3 position) =>
             new PressurekPa(_ambient.ToDouble() + HydrostaticKPaPerMetre * SeaLevel.Depth(position));
 
-        [ThreadStatic] static double _intakePressure;   // kPa while a floor drain under the sea ticks, else 0
+        /// Liquid a floor drain takes in per tick, in pipe litres: what the game's drain takes from the world
+        /// (Chemistry.LiquidPipeVolume world litres), in the pipe's measure.
+        static double _intakeLitresPerTick;
 
-        /// The game's floor drain moves liquid into its pipe every tick until the pipe is brim-full (12 MPa by the
-        /// game's liquid pressure curve): fine for a puddle that runs dry, not for an endless sea. Under the sea it
-        /// works as an open intake instead: it fills the pipe only up to the sea pressure at its depth. That holds
-        /// for every outdoor cell it drains, not only sea cells: it reaches cells several metres away, and those
-        /// beside the sea (a bank, a dug tunnel) are refilled by the sea through the game's own flow. Liquid it
-        /// drains from a room (a base on the seabed) moves the game's way, and so does a drain inside a room.
-        public static void BeginIntake(Vector3 position) =>
-            _intakePressure = IsUnder(position) && RoomController.World?.GetRoom(position) == null
-                ? PressureAt(position).ToDouble()
-                : 0;
-
-        /// End of the drain's tick: an open intake can't hold its pipe above the sea's pressure. Liquid moving in
-        /// squeezes the gas already in the pipe, and the drain's own gas mixing adds more; whatever gas is above
-        /// the sea pressure goes back into the sea.
-        public static void ReliefIntake(Atmosphere pipe)
+        /// A floor drain under the open sea is an intake straight from the sea. It never touches the cells around
+        /// it, so it makes no local atmospheres, picks up nothing from the air above and can't drain the sea.
+        /// Each tick it tops the pipe up with sea liquid and holds the pipe's gas at the sea pressure at its depth,
+        /// as an open pipe in the sea would. Returns false where it isn't one (dry ground, inside a room): there
+        /// the game's own drain runs.
+        public static bool TryIntake(Vector3 position, Atmosphere pipe)
         {
-            if (_intakePressure <= 0 || pipe == null) return;
-            double pressure = pipe.PressureGasses.ToDouble();
-            if (pressure > _intakePressure)
-                pipe.GasMixture.Scale(_intakePressure / pressure, AtmosphereHelper.MatterState.Gas);
-        }
+            if (pipe == null || !IsUnder(position) || RoomController.World?.GetRoom(position) != null) return false;
+            double pressure = PressureAt(position).ToDouble();
 
-        public static void EndIntake() => _intakePressure = 0;
-
-        public static void CapIntake(Atmosphere from, Atmosphere to, ref VolumeLitres maxVolumeToMove)
-        {
-            if (_intakePressure <= 0 || from == null || to == null || from.Room != null) return;
-            if (to.PressureGasses.ToDouble() >= _intakePressure)
+            // Liquid, up to the share at which the game reads the sea pressure in a pipe:
+            // 10 / (1 - share) - 10 kPa (Atmosphere.LiquidPressureOffset).
+            double share = 1 - 10 / (pressure + 10);
+            double litres = Math.Min(_intakeLitresPerTick, share * pipe.Volume.ToDouble() - pipe.TotalVolumeLiquids.ToDouble());
+            if (litres > 0)
             {
-                maxVolumeToMove = VolumeLitres.Zero;
-                return;
+                var liquid = IdealGas.Quantity(new VolumeLitres(litres), Mole.MolarVolume(Chemistry.GasType.LiquidMethane));
+                pipe.Add(SeaMatter(liquid, MoleQuantity.Zero));
             }
-            // Liquid share at which the game reads this pressure in a pipe: 10 / (1 - share) - 10 kPa
-            // (Atmosphere.LiquidPressureOffset).
-            double share = 1 - 10 / (_intakePressure + 10);
-            double room = share * to.Volume.ToDouble() - to.TotalVolumeLiquids.ToDouble();
-            double scale = from.LiquidWorldVolumeScale / to.LiquidWorldVolumeScale;
-            maxVolumeToMove = new VolumeLitres(Math.Max(0, Math.Min(maxVolumeToMove.ToDouble(), room * scale)));
+
+            // Gas: the sea's nitrogen up to the sea pressure; anything above it goes back into the sea.
+            double have = pipe.GasMixture.GetTotalMolesGasses.ToDouble();
+            double want = IdealGas.Quantity(new PressurekPa(pressure), pipe.GetGasVolume(), pipe.Temperature).ToDouble();
+            if (have > want) pipe.GasMixture.Scale(want / have, AtmosphereHelper.MatterState.Gas);
+            else if (want > have) pipe.Add(SeaMatter(MoleQuantity.Zero, new MoleQuantity(want - have)));
+            return true;
         }
 
         /// Liquid share of an outdoor cell in the sea (0 = not a sea cell). Cells with structures in them (a drain,
@@ -266,6 +264,12 @@ namespace TitanVT
         /// (slot 0 of _readOnly is unused, hence > 0).
         public static bool IsSea(Atmosphere atmosphere) =>
             SeaCellFill(atmosphere) > 0f || (Enabled && Array.IndexOf(_readOnly, atmosphere) > 0);
+
+        /// Whether liquid would move from one sea cell to another. The game moves liquid between neighbouring
+        /// cells every tick (down into the cell below, and level with the cells beside), but Settle already sets
+        /// every sea cell's liquid: there is nothing for the game to move there, and what it moves only squeezes
+        /// the receiving cell's gas. Liquid between the sea and anything else (rain, a tunnel, a pipe) still moves.
+        public static bool SeaToSea(Atmosphere from, Atmosphere to) => SeaCellFill(from) > 0f && SeaCellFill(to) > 0f;
 
         /// Share of the missing liquid a sea cell gets back per atmospherics tick.
         const float RefillPerTick = 0.25f;
@@ -365,24 +369,21 @@ namespace TitanVT
         }
     }
 
+    /// A floor drain under the open sea takes straight from the sea instead (see SeaAtmosphere.TryIntake).
     [HarmonyPatch(typeof(FloorDrain), nameof(FloorDrain.OnAtmosphericTick))]
     [UsedImplicitly]
     public static class FloorDrain_OnAtmosphericTick_Patch
     {
-        public static void Prefix(FloorDrain __instance) => SeaAtmosphere.BeginIntake(__instance.Position);
-
-        public static void Postfix(FloorDrain __instance) => SeaAtmosphere.ReliefIntake(__instance.PipeNetwork?.Atmosphere);
-
-        // A finalizer runs even if the tick throws, so the cap never leaks to other liquid moves on this thread.
-        public static void Finalizer() => SeaAtmosphere.EndIntake();
+        public static bool Prefix(FloorDrain __instance) =>
+            !(__instance.HasOpenGrid && SeaAtmosphere.TryIntake(__instance.Position, __instance.PipeNetwork?.Atmosphere));
     }
 
+    /// No liquid moves between two sea cells (see SeaAtmosphere.SeaToSea).
     [HarmonyPatch(typeof(AtmosphereHelper), nameof(AtmosphereHelper.DrainLiquids))]
     [UsedImplicitly]
     public static class AtmosphereHelper_DrainLiquids_Patch
     {
-        public static void Prefix(Atmosphere fromAtmos, Atmosphere toAtmos, ref VolumeLitres maxVolumeToMove) =>
-            SeaAtmosphere.CapIntake(fromAtmos, toAtmos, ref maxVolumeToMove);
+        public static bool Prefix(Atmosphere fromAtmos, Atmosphere toAtmos) => !SeaAtmosphere.SeaToSea(fromAtmos, toAtmos);
     }
 
     /// A cell's wind pushes everything in it, the player included. It is written by the cell's own mix and also
