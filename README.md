@@ -53,6 +53,12 @@ dotnet test Tests/TitanVT.Tests
 ```
 They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry (`SeaGrid.cs`, the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
 
+A second set runs against the installed game (the `StationeersDirectory` in `TitanVeiledTempest.VS.props`), with the mod's sources compiled into it; run it after every game update:
+```
+dotnet test Tests/TitanVT.GameTests
+```
+It checks that every Harmony patch still finds its method and that its arguments bind, that the private fields the mod reads by name still exist, and the sea against the game's own chemistry: the sea stays liquid at the surface pressures it sees, sea cells hold their cover gas at the planet's pressure, drain pipes read the sea pressure without boiling, and the night air stays above methane's condensation point. Every weather event in `weather.xml` is run over a full day against the game's phase curves: none may freeze the methane or liquefy the nitrogen, dry ones must not rain methane, and the Methane Tempest must. Unity itself is not running, so game code that needs the engine is not covered.
+
 ## Credits
 - [Vivien](https://steamcommunity.com/profiles/76561198187662981/) and [murk](https://steamcommunity.com/id/iammurk) for the original inspiration
 - **pardeike** - Creator of [Harmony](https://github.com/pardeike)

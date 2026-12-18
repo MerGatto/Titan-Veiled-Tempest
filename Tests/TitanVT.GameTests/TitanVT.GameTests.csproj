@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests against the installed game: dotnet test Tests/TitanVT.GameTests. The mod's sources are compiled in
+       here (nothing is deployed), next to the game's assemblies from StationeersDirectory
+       (TitanVeiledTempest.VS.props). They check the Harmony patches and fields the mod looks up by name against
+       this game version, and the sea against the game's own chemistry. Unity's engine is not running: only
+       game code that is plain C# can be called. -->
+  <Import Project="..\..\TitanVeiledTempest.VS.props" />
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <!-- No implicit usings: the mod sources compiled in here would see System.Object/Random beside Unity's. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Managed>$(StationeersDirectory)rocketstation_Data\Managed\</Managed>
+    <!-- The mod's own warnings belong to its build, not this one. -->
+    <NoWarn>$(NoWarn);CS0169;CS0414;CS0649;CS0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\*.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- The same game assemblies as TitanVeiledTempest.csproj. -->
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)Assembly-CSharp.dll</HintPath></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)UnityEngine.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(Managed)UnityEngine.PhysicsModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(Managed)UnityEngine.ParticleSystemModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(Managed)UnityEngine.AudioModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(Managed)UnityEngine.AnimationModule.dll</HintPath></Reference>
+    <Reference Include="0Harmony"><HintPath>$(StationeersDirectory)BepInEx\core\0Harmony.dll</HintPath></Reference>
+    <Reference Include="BepInEx"><HintPath>$(StationeersDirectory)BepInEx\core\BepInEx.dll</HintPath></Reference>
+    <Reference Include="LaunchPadBooster"><HintPath>$(StationeersDirectory)BepInEx\plugins\StationeersLaunchPad\LaunchPadBooster.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>StationeersDirectory</_Parameter1>
+      <_Parameter2>$(StationeersDirectory)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.6.5" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.6">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

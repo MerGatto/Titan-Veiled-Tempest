@@ -26,6 +26,9 @@ namespace TitanVT
         // Only Methane Tempests before this day: new players meet the dust storm after a week, like vanilla's quiet start.
         public const int RainOnlyDays = 7;
 
+        // Private fields of PlanetaryAtmosphereSimulation the mod reads by name (checked by Tests/TitanVT.GameTests).
+        public const string GlobalGasMixField = "_globalGasMix", LiquidCloudsField = "_liquidClouds",
+            IceCloudsField = "_iceClouds", IceCapsField = "_iceCaps";
     }
 
     [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopCurrentWeatherEvent))]
@@ -53,17 +56,17 @@ namespace TitanVT
                 ConsoleWindow.Print("Clearing Liquid Clouds");
                 Type type = typeof(PlanetaryAtmosphereSimulation);
 
-                FieldInfo info = type.GetField("_globalGasMix", BindingFlags.NonPublic | BindingFlags.Static);
+                FieldInfo info = type.GetField(Const.GlobalGasMixField, BindingFlags.NonPublic | BindingFlags.Static);
                 var globalGasMix = (GlobalGasMix)info.GetValue(null);
 
                 // Clear LiquidClouds
-                info = type.GetField("_liquidClouds", BindingFlags.NonPublic | BindingFlags.Static);
+                info = type.GetField(Const.LiquidCloudsField, BindingFlags.NonPublic | BindingFlags.Static);
                 var liquidClouds = (GlobalGasMix)info.GetValue(null);
                 globalGasMix.Add(liquidClouds, AtmosphereHelper.MatterState.All);
                 liquidClouds.ClearQuantities(AtmosphereHelper.MatterState.All);
 
                 // Clear IceClouds
-                info = type.GetField("_iceClouds", BindingFlags.NonPublic | BindingFlags.Static);
+                info = type.GetField(Const.IceCloudsField, BindingFlags.NonPublic | BindingFlags.Static);
                 var iceClouds = (GlobalGasMix)info.GetValue(null);
                 globalGasMix.Add(iceClouds, AtmosphereHelper.MatterState.All);
                 iceClouds.ClearQuantities(AtmosphereHelper.MatterState.All);

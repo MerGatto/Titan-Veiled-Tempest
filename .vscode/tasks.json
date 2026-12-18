@@ -42,6 +42,22 @@
         "clear": true
       },
       "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Run game tests",
+      "detail": "Harmony patches and the sea's chemistry against the installed game. Run after a game update.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "Tests/TitanVT.GameTests"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": "$msCompile"
     }
   ]
 }

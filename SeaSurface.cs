@@ -447,8 +447,10 @@ namespace TitanVT
     [UsedImplicitly]
     public static class WeatherManager_ManagerUpdate_UnderwaterPatch
     {
+        /// Read by name (checked by Tests/TitanVT.GameTests).
+        internal const string PostEffectField = "stormPostEffect";
         static readonly AccessTools.FieldRef<WeatherManager, StormPostEffect> PostEffect =
-            AccessTools.FieldRefAccess<WeatherManager, StormPostEffect>("stormPostEffect");
+            AccessTools.FieldRefAccess<WeatherManager, StormPostEffect>(PostEffectField);
 
         public static void Postfix(WeatherManager __instance)
         {

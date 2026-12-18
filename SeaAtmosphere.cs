@@ -26,16 +26,16 @@ namespace TitanVT
         public const float SeaTemperature = 115f;
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
-        const int Steps = 10;
+        internal const int Steps = 10;
         /// Liquid share of a fully submerged cell; the rest is a thin nitrogen pocket at the sea pressure (40 L
         /// of a full 8000 L cell). A cell with more room than that is unstable: the game pours each cell's liquid
         /// into the gas of the cell below, ignoring its pressure, and squeezes that gas to megapascals. Kept just
         /// over the game's minimum gas volume (10 L) so a full cell never counts as overfull and spills upward.
-        const float MaxFill = 0.995f;
+        internal const float MaxFill = 0.995f;
         /// Cover-gas pressure if the planet's pressure can't be read.
-        const double FallbackPressureKPa = 150;
+        internal const double FallbackPressureKPa = 150;
         /// Weight of the methane above a submerged cell: ~450 kg/m³ at Titan's 1.35 m/s².
-        const double HydrostaticKPaPerMetre = 0.45 * 1.35;
+        internal const double HydrostaticKPaPerMetre = 0.45 * 1.35;
 
         static PressurekPa _ambient;
         static Atmosphere[] _readOnly;   // what an untouched sea cell reads, per fill step (Mode Global)
@@ -105,7 +105,7 @@ namespace TitanVT
 
         /// One 2 m cell's worth of sea: `fill` of the cell is liquid as the atmosphere will count it
         /// (World cells scale liquid volume by `liquidScale`), the rest nitrogen at `pressure`.
-        static GasMixture Mix(float fill, double liquidScale, AtmosphereHelper.AtmosphereMode mode, PressurekPa pressure, TemperatureKelvin temperature)
+        internal static GasMixture Mix(float fill, double liquidScale, AtmosphereHelper.AtmosphereMode mode, PressurekPa pressure, TemperatureKelvin temperature)
         {
             double grid = Chemistry.GridVolume.ToDouble();
             var liquid = IdealGas.Quantity(new VolumeLitres(grid * fill / liquidScale), Mole.MolarVolume(Chemistry.GasType.LiquidMethane));
@@ -115,7 +115,7 @@ namespace TitanVT
         }
 
         /// Liquid methane and nitrogen at the sea's temperature.
-        static GasMixture SeaMatter(MoleQuantity liquidMethane, MoleQuantity nitrogen)
+        internal static GasMixture SeaMatter(MoleQuantity liquidMethane, MoleQuantity nitrogen)
         {
             var mix = GasMixtureHelper.Create();
             mix.LiquidMethane = new Mole(Chemistry.GasType.LiquidMethane, liquidMethane, MoleEnergy.Zero);
@@ -223,9 +223,8 @@ namespace TitanVT
             if (pipe == null || !IsUnder(position) || RoomController.World?.GetRoom(position) != null) return false;
             double pressure = PressureAt(position).ToDouble();
 
-            // Liquid, up to the share at which the game reads the sea pressure in a pipe:
-            // 10 / (1 - share) - 10 kPa (Atmosphere.LiquidPressureOffset).
-            double share = 1 - 10 / (pressure + 10);
+            // Liquid, up to the share at which the game reads the sea pressure in the pipe.
+            double share = IntakeLiquidShare(pressure);
             double litres = Math.Min(_intakeLitresPerTick, share * pipe.Volume.ToDouble() - pipe.TotalVolumeLiquids.ToDouble());
             if (litres > 0)
             {
@@ -240,6 +239,10 @@ namespace TitanVT
             else if (want > have) pipe.Add(SeaMatter(MoleQuantity.Zero, new MoleQuantity(want - have)));
             return true;
         }
+
+        /// Liquid share of a pipe at which the game reads `pressureKPa` from its liquid:
+        /// 10 / (1 - share) - 10 kPa (Atmosphere.LiquidPressureOffset).
+        internal static double IntakeLiquidShare(double pressureKPa) => 1 - 10 / (pressureKPa + 10);
 
         /// Liquid share of an outdoor cell in the sea (0 = not a sea cell). Cells with structures in them (a drain,
         /// pipes, frames) are still open to the sea and count; rooms never do: a flooded seabed room keeps its own

@@ -42,9 +42,9 @@ namespace TitanVT
         // Planetary reservoirs that hold methane besides the global gas mix. They are private in the game.
         private static readonly System.Reflection.FieldInfo[] ReservoirInfos =
         {
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), "_liquidClouds"),
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), "_iceClouds"),
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), "_iceCaps")
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), Const.LiquidCloudsField),
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), Const.IceCloudsField),
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), Const.IceCapsField)
         };
 
         private static readonly Chemistry.GasType[] VolatileTypes = { Chemistry.GasType.Methane, Chemistry.GasType.LiquidMethane };

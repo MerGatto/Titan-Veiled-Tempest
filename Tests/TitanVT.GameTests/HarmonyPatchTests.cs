@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Assets.Scripts;
+using Assets.Scripts.GridSystem;
+using Assets.Scripts.Objects.Items;
+using System.Reflection;
+using Assets.Scripts.Atmospherics;
+using Assets.Scripts.Inventory;
+using Assets.Scripts.Objects.Entities;
+using Weather;
+using Xunit;
+
+namespace TitanVT.GameTests;
+
+/// Every Harmony patch in the mod against this game version: the method it patches exists, unambiguously,
+/// and every argument of every patch method binds. Harmony only finds out when the game loads the mod, and a
+/// patch that fails to apply stops the mod's PatchAll, so a game update that renames or reshapes one of these
+/// breaks the whole mod. (Harmony itself does not run on .NET 8, so this follows its rules by hand.)
+public class HarmonyPatchTests
+{
+    const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+    static readonly string[] PatchMethods = { "Prefix", "Postfix", "Transpiler", "Finalizer" };
+
+    public static IEnumerable<object[]> Patches() =>
+        typeof(SeaAtmosphere).Assembly.GetTypes()
+            .Where(t => t.Namespace == "TitanVT" && Attributes(t).Any())
+            .OrderBy(t => t.Name)
+            .Select(t => new object[] { t.Name });
+
+    static IEnumerable<CustomAttributeData> Attributes(Type t) =>
+        t.GetCustomAttributesData().Where(a => a.AttributeType.FullName == "HarmonyLib.HarmonyPatch");
+
+    static Type PatchClass(string name) => typeof(SeaAtmosphere).Assembly.GetType("TitanVT." + name, true);
+
+    /// What the class's [HarmonyPatch] attributes name, merged as Harmony merges them.
+    static (Type type, string name, int kind, Type[] args) Declared(Type patch)
+    {
+        Type type = null;
+        string name = null;
+        int kind = 0;   // HarmonyLib.MethodType: Normal, Getter, Setter, Constructor, StaticConstructor
+        Type[] args = null;
+        foreach (var a in Attributes(patch))
+            foreach (var arg in a.ConstructorArguments)
+            {
+                if (arg.Value is Type t) type = t;
+                else if (arg.Value is string s) name = s;
+                else if (arg.ArgumentType.FullName == "HarmonyLib.MethodType") kind = (int)arg.Value;
+                else if (arg.Value is IReadOnlyCollection<CustomAttributeTypedArgument> list) args = list.Select(x => (Type)x.Value).ToArray();
+            }
+        return (type, name, kind, args);
+    }
+
+    /// The method Harmony would patch, searching the type and then its bases, like AccessTools.
+    static MethodBase Target(Type patch)
+    {
+        var (type, name, kind, args) = Declared(patch);
+        Assert.True(type != null, $"{patch.Name}: no type to patch");
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            if (kind is 1 or 2)
+            {
+                var property = t.GetProperty(name, All);
+                if (property == null) continue;
+                var accessor = kind == 1 ? property.GetGetMethod(true) : property.GetSetMethod(true);
+                Assert.True(accessor != null, $"{patch.Name}: {t.Name}.{name} has no {(kind == 1 ? "getter" : "setter")}");
+                return accessor;
+            }
+            Assert.True(kind == 0, $"{patch.Name}: method type {kind} is not checked here");
+            var candidates = t.GetMethods(All).Where(m => m.Name == name)
+                .Where(m => args == null || m.GetParameters().Select(p => p.ParameterType).SequenceEqual(args))
+                .ToList();
+            if (candidates.Count == 0) continue;
+            Assert.True(candidates.Count == 1, $"{patch.Name}: {t.Name}.{name} has {candidates.Count} overloads; name the argument types");
+            return candidates[0];
+        }
+        Assert.Fail($"{patch.Name}: {type.FullName}.{name} not found");
+        return null;
+    }
+
+    [Fact]
+    public void FindsThePatches()
+    {
+        // A sanity check on the discovery above: the mod has at least this many.
+        Assert.True(Patches().Count() >= 20, $"only {Patches().Count()} patch classes found");
+    }
+
+    [Theory]
+    [MemberData(nameof(Patches))]
+    public void TargetExists(string patchClass)
+    {
+        Assert.NotNull(Target(PatchClass(patchClass)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Patches))]
+    public void PatchArgumentsBind(string patchClass)
+    {
+        var patch = PatchClass(patchClass);
+        var target = Target(patch);
+        var methods = patch.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static).Where(m => PatchMethods.Contains(m.Name)).ToList();
+        Assert.NotEmpty(methods);
+
+        var targetParameters = target.GetParameters();
+        var returnType = target is MethodInfo mi ? mi.ReturnType : typeof(void);
+        foreach (var m in methods)
+        {
+            Assert.True(m.IsStatic, $"{m.Name} must be static");
+            if (m.Name == "Prefix") Assert.True(m.ReturnType == typeof(void) || m.ReturnType == typeof(bool), $"Prefix returns {m.ReturnType}");
+            if (m.Name == "Postfix") Assert.True(m.ReturnType == typeof(void), $"Postfix returns {m.ReturnType}");
+
+            foreach (var p in m.GetParameters())
+            {
+                var type = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
+                string where = $"{patchClass}.{m.Name}({p.Name}) on {target.DeclaringType.Name}.{target.Name}";
+                switch (p.Name)
+                {
+                    case "__instance":
+                        Assert.False(target.IsStatic, $"{where}: the target is static");
+                        Assert.True(type.IsAssignableFrom(target.DeclaringType), $"{where}: {type.Name} is not a {target.DeclaringType.Name}");
+                        break;
+                    case "__result":
+                        Assert.True(returnType != typeof(void), $"{where}: the target returns nothing");
+                        Assert.True(type == returnType || type == typeof(object), $"{where}: {type.Name}, the target returns {returnType.Name}");
+                        if (m.Name == "Prefix") Assert.True(p.ParameterType.IsByRef, $"{where}: a prefix sets the result only by ref");
+                        break;
+                    case "__state":
+                    case "__originalMethod":
+                    case "__args":
+                    case "__runOriginal":
+                        break;
+                    default:
+                        if (p.Name.StartsWith("___"))
+                        {
+                            string field = p.Name.Substring(3);
+                            Assert.True(FindField(target.DeclaringType, field) != null, $"{where}: no field {field}");
+                            break;
+                        }
+                        var match = targetParameters.FirstOrDefault(tp => tp.Name == p.Name);
+                        Assert.True(match != null, $"{where}: the target has no argument {p.Name} (it has {string.Join(", ", targetParameters.Select(tp => tp.Name))})");
+                        var targetType = match.ParameterType.IsByRef ? match.ParameterType.GetElementType() : match.ParameterType;
+                        Assert.True(type == targetType || type == typeof(object), $"{where}: {type.Name}, the target takes {targetType.Name}");
+                        break;
+                }
+            }
+        }
+    }
+
+    static FieldInfo FindField(Type type, string name)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            var f = t.GetField(name, All);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    /// Fields the mod reads by name, through reflection or AccessTools field refs: the mod's own name constants.
+    /// (A new by-name lookup needs its constant added here.)
+    public static IEnumerable<object[]> FieldsByName() => new[]
+    {
+        new object[] { typeof(PlanetaryAtmosphereSimulation), Const.GlobalGasMixField, typeof(GlobalGasMix), true },
+        new object[] { typeof(PlanetaryAtmosphereSimulation), Const.LiquidCloudsField, typeof(GlobalGasMix), true },
+        new object[] { typeof(PlanetaryAtmosphereSimulation), Const.IceCloudsField, typeof(GlobalGasMix), true },
+        new object[] { typeof(PlanetaryAtmosphereSimulation), Const.IceCapsField, typeof(GlobalGasMix), true },
+        new object[] { typeof(WeatherManager), WeatherManager_ManagerUpdate_UnderwaterPatch.PostEffectField, typeof(StormPostEffect), false },
+        new object[] { typeof(MovementController), MovementController_PhysicsUpdate_SwimPatch.IsGroundField, typeof(bool), false },
+        new object[] { typeof(MovementController), MovementController_PhysicsUpdate_SwimPatch.NearGroundField, typeof(bool), false },
+    };
+
+    /// No string literal naming a field is left in the mod's reflection calls: they all go through the
+    /// constants above.
+    [Fact]
+    public void ModLooksFieldsUpOnlyThroughCheckedNames()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "TitanVT.sln"))) root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar));
+        var literal = new System.Text.RegularExpressions.Regex(@"(GetField|AccessTools\.Field|FieldRefAccess<[^>]*>|AccessTools\.Property|GetProperty|AccessTools\.Method|GetMethod)\(\s*(typeof\([^)]*\),\s*)?""");
+        var hits = Directory.GetFiles(root, "*.cs")
+            .SelectMany(f => File.ReadAllLines(f).Select((line, i) => (file: Path.GetFileName(f), line: i + 1, text: line)))
+            .Where(l => literal.IsMatch(l.text))
+            .Select(l => $"{l.file}:{l.line}: {l.text.Trim()}")
+            .ToList();
+        Assert.Empty(hits);
+    }
+
+    [Theory]
+    [MemberData(nameof(FieldsByName))]
+    public void FieldReadByNameExists(Type type, string name, Type fieldType, bool isStatic)
+    {
+        var field = FindField(type, name);
+        Assert.True(field != null, $"{type.Name}.{name} is gone");
+        Assert.Equal(fieldType, field.FieldType);
+        Assert.Equal(isStatic, field.IsStatic);
+    }
+}

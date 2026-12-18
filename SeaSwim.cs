@@ -30,18 +30,20 @@ namespace TitanVT
         /// Upper limit on the assist's acceleration (m/s²), so it stays weak.
         const float MaxAcceleration = 6f;
 
-        static readonly AccessTools.FieldRef<MovementController, bool> IsGroundRef = Bool("IsGround");
-        static readonly AccessTools.FieldRef<MovementController, bool> NearGroundRef = Bool("NearGround");
+        /// Backing fields of MovementController's IsGround and NearGround, read by name (checked by Tests/TitanVT.GameTests).
+        internal const string IsGroundField = "<IsGround>k__BackingField", NearGroundField = "<NearGround>k__BackingField";
+        static readonly AccessTools.FieldRef<MovementController, bool> IsGroundRef = Bool(IsGroundField);
+        static readonly AccessTools.FieldRef<MovementController, bool> NearGroundRef = Bool(NearGroundField);
 
-        static AccessTools.FieldRef<MovementController, bool> Bool(string property)
+        static AccessTools.FieldRef<MovementController, bool> Bool(string field)
         {
             try
             {
-                return AccessTools.FieldRefAccess<MovementController, bool>($"<{property}>k__BackingField");
+                return AccessTools.FieldRefAccess<MovementController, bool>(field);
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[TitanVT] swim assist: no {property} on MovementController ({e.Message})");
+                Debug.LogWarning($"[TitanVT] swim assist: no {field} on MovementController ({e.Message})");
                 return null;
             }
         }
