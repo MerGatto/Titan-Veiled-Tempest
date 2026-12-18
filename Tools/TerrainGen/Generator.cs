@@ -1,0 +1,2095 @@
+using System.Text;
+using static TerrainGen.Noise;
+
+namespace TerrainGen;
+
+/// Builds the TitanVT world: terrain chunks, macro textures, minimap and region maps.
+///
+/// Coordinates: world x / z in metres, -2048..2048, north = +z. Column (x, z) of the height array is
+/// world (x - 2048, z - 2048). All images are written north-up (top row = +z), which is how the game
+/// samples them (RegionManager.TryGetRegionAtWorldPosition, terrain macro UVs).
+public static partial class Generator
+{
+    const int N = Voxel.WorldSize;
+    const int Half = N / 2;
+    const int RegionTexSize = 512;
+
+    // ------------------------------------------------------------------ layout
+    //
+    // Every landform is a scaled-down stand-in for a real Titan feature of the same name: the map is
+    // 4 km across, the real ones are tens to hundreds of km, so shapes follow the real ones but not sizes.
+
+    sealed record Blob(float Cx, float Cz, float A, float B, float RotDeg, float Wobble, int Id)
+    {
+        /// Normalised elliptic distance: 1 on the (noisy) boundary.
+        public float Metric(Noise n, float x, float z)
+        {
+            float dx = x - Cx, dz = z - Cz;
+            float r = RotDeg * MathF.PI / 180f, c = MathF.Cos(r), s = MathF.Sin(r);
+            float u = (dx * c + dz * s) / A, v = (-dx * s + dz * c) / B;
+            float len = MathF.Sqrt(u * u + v * v);
+            if (len < 1e-4f) return 0;
+            float boundary = 1 + Wobble * n.Perlin(u / len * 1.7f + Id * 13.1f, v / len * 1.7f - Id * 7.3f);
+            return len / boundary;
+        }
+    }
+
+    /// Simple impact crater; Ejecta > 0 adds a lobed, rayed ejecta blanket.
+    sealed record Crater(string Key, float Cx, float Cz, float R, float Rim, float Depth, float Peak, float Ejecta = 0);
+
+    /// River course. Braids > 0: that many shallow interlacing threads in a broad valley instead of one gorge.
+    /// Liquid: depth of liquid methane running in the bed (0 = dry). A wet channel flows into a sea whose level is
+    /// Sea, or, with Into >= 0, joins the river of channel Into at its last point.
+    sealed record Channel(float Depth, float HalfWidth, (float x, float z)[] Points, int Braids = 0, float Liquid = 0,
+        int Into = -1, float Sea = 0);
+
+    /// One carved course, meandered: what RasterizeChannels stamps and what the rivers follow.
+    sealed record Course(List<(float x, float z)> Pts, float Depth, float HalfWidth, float Wall, float Liquid,
+        int Channel = -1, int Into = -1, float Sea = 0);
+
+    /// A river along a course: flat liquid at Level from point Head down to the mouth (the points above stay dry).
+    sealed record River(Course Course, int Head, float Level);
+
+    // Sea levels: each sea sits a few metres over its old floor, so the palaeo-shoreline terraces stay dry above it.
+    const float KrakenSea = KrakenFloor + 4, LigeiaSea = LigeiaFloor + 5;
+
+    /// Tongue of cryovolcanic slush: starts at (X, Z), runs Length along AngleDeg (0 = east, 90 = north)
+    /// and drapes whatever it runs over, with a steep lobed front and curved pressure ridges.
+    sealed record Flow(float X, float Z, float AngleDeg, float Length, float HalfWidth, float Thickness, int Id);
+
+    // Kraken Mare: two basins joined by a narrow strait (Seldon Fretum, the "Throat of Kraken"),
+    // with Mayda Insula in the northern one and the deepest floor in the southern one.
+    static readonly Blob KrakenN = new(-1020, -120, 420, 330, 40, 0.16f, 1);
+    static readonly Blob KrakenS = new(-430, -600, 480, 310, 20, 0.16f, 5);
+    static readonly (float x, float z) StraitA = (-860, -250), StraitB = (-590, -470);
+    const float StraitHalfWidth = 55;
+    // Mayda Insula: a broad island, summit plateau to the north-west behind sea cliffs, terraced bench to the south-east
+    static readonly Blob Mayda = new(-1080, -170, 200, 120, 40, 0.22f, 6);
+    static readonly Blob MaydaSummit = new(-1106, -139, 120, 60, 40, 0.3f, 8);
+    static readonly (float x, float z) Delta = (-820, 160);
+    const float KrakenFloor = 46;
+    // Elivagar delta distributaries: (bearing off the fan axis in radians, distance from the apex where it branches off, noise id)
+    static readonly (float bearing, float from, int id)[] DeltaThreads =
+    {
+        (-0.05f, 0, 1), (-0.55f, 20, 2), (0.5f, 30, 3),
+        (-0.85f, 110, 4), (0.22f, 95, 5), (0.85f, 130, 6), (-0.3f, 150, 7),
+    };
+
+    // Ligeia Mare, with the "Magic Islands" fizz mounds on its eastern floor
+    static readonly Blob Ligeia = new(900, 980, 420, 300, -30, 0.18f, 2);
+    static readonly (float x, float z) MagicIslands = (1060, 920);
+    // Islets as (offset x, offset z, radius, height) from the field centre, all in metres.
+    static readonly (float x, float z, float r, float h)[] MagicIslets =
+    {
+        (0, 0, 60, 20), (70, -55, 42, 14), (-85, 30, 48, 17), (-20, 95, 38, 12),
+        (95, 50, 32, 10), (-60, -80, 35, 13), (20, -120, 26, 9), (140, -10, 22, 8),
+    };
+    const float LigeiaFloor = 64;
+
+    // Upland plateau and dune sea
+    static readonly Blob Hotei = new(-80, 1120, 560, 430, 15, 0.12f, 3);
+    static readonly Blob Belet = new(320, -1230, 1450, 520, -6, 0.10f, 4);
+    static readonly (float x, float z) MegaDune = (650, -1290);
+    const float HoteiTop = 150;
+
+    // Mountain chain axis; a pass splits Mithrim from Angmar at MithrimPassT
+    static readonly (float x, float z) MithrimA = (-1750, 500), MithrimB = (-300, 1600);
+    const float MithrimPassT = 0.72f, RoofT = 0.38f;
+
+    // Sotra complex: Doom Mons cone, the Sotra Patera collapse pit on its flank, Erebor Mons beside it
+    static readonly (float x, float z) DoomMons = (560, 420), Erebor = (360, 720);
+    const float DoomR = 380, DoomHeight = 165, EreborR = 230, EreborHeight = 80;
+    static readonly Blob SotraPit = new(735, 575, 125, 70, 35, 0.3f, 7);
+    const float SotraPitFloor = 65;
+
+    // Pancake domes
+    static readonly (float x, float z) Tortola = (440, 990), Ganesa = (350, 1560);
+
+    static readonly Flow[] Flows =
+    {
+        // Mohini Fluctus, off the south-east flank of Doom Mons
+        new(650, 300, -25, 560, 75, 9, 1),
+        new(650, 300, -50, 400, 60, 8, 2),
+        new(650, 300, -5, 400, 65, 7, 3),
+        // Erebor Mons
+        new(360, 720, 150, 300, 55, 7, 4),
+        // Hotei Arcus: lobes spilling off the south edge of the plateau
+        new(-150, 760, -100, 280, 70, 8, 5),
+        new(120, 800, -75, 240, 70, 8, 6),
+        // Tui Regio flow field
+        new(-1800, -100, -40, 350, 70, 8, 7),
+        new(-1750, -20, -20, 300, 55, 6, 8),
+    };
+
+    // Selk: complex crater with terraced walls, a melt-sheet floor, central peaks and a river breach in the rim
+    static readonly Crater Selk = new("Selk", 1250, -450, 310, 36, 34, 46);
+    const float SelkBreachDeg = -100;
+    static readonly Crater Ksa = new("Ksa", 1480, 1280, 115, 16, 22, 10, 7);
+    static readonly Crater Soi = new("Soi", 720, -560, 60, 7, 11, 0, 3);
+
+    // Small unnamed craters scattered over the plains
+    static readonly Crater[] SmallCraters =
+    {
+        new("", -1200, -1450, 55, 7, 10, 0),
+        new("", -60, -880, 45, 6, 8, 0),
+        new("", -1650, 200, 40, 5, 7, 0),
+        new("", 120, 480, 50, 6, 9, 0),
+        new("", 1650, -950, 50, 6, 9, 0),
+        new("", -350, 220, 85, 5, 9, 0),
+        new("", 200, 280, 40, 5, 7, 0),
+        new("", -1700, 1300, 90, 8, 12, 8),
+        new("", -1250, 1600, 45, 6, 8, 0),
+        new("", 1750, -250, 70, 6, 10, 0, 3),
+        new("", 950, -1650, 55, 5, 8, 0),
+        new("", -800, -1650, 65, 6, 10, 0),
+        new("", 1100, 1600, 60, 7, 10, 0, 3),
+        new("", -1750, -1700, 50, 6, 8, 0),
+    };
+
+    // Winnipeg Lacus: cluster of steep raised-rim pits (explosion craters, not impacts), each holding a lake
+    static readonly (float x, float z, float r)[] WinnipegPits =
+    {
+        (-1450, -650, 70), (-1555, -575, 42), (-1370, -760, 38), (-1530, -745, 30),
+    };
+
+    // Menrva: the largest crater on Titan, here a worn double ring whose centre lies off the map
+    static readonly (float x, float z) Menrva = (2150, 1850);
+    const float MenrvaInner = 650, MenrvaOuter = 1000;
+
+    static readonly (float x, float z) Polaznik = (1080, -120), Senkyo = (1650, -1500), HuygensAt = (380, -20);
+
+    // River channels draining the mountains and plateau into the basins
+    static readonly Channel[] Channels =
+    {
+        // Vid Flumina: steep gorges from the Mithrim Montes down to the Kraken delta
+        // (Like the real Vid Flumina, the lower gorges are drowned: Kraken's methane fills them.)
+        new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f), (-820f, 160f) }, Liquid: 3, Sea: KrakenSea),
+        new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) }, Liquid: 2, Into: 0),
+        new(20, 18, new[] { (-2040f, 700f), (-1700f, 620f), (-1450f, 430f), (-1200f, 300f), (-960f, 260f) }, Liquid: 2, Into: 0),
+        // Elivagar Flumina: a braided river off the Hotei Plateau, feeding the same delta (dry, like the real one)
+        new(3.5f, 9, new[] { (-330f, 880f), (-480f, 600f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
+        // Down from Xanadu into Ligeia
+        new(12, 18, new[] { (1700f, 650f), (1420f, 760f), (1180f, 880f), (1010f, 940f) }, Liquid: 2, Sea: LigeiaSea),
+    };
+    static readonly (float x, float z) VidConfluence = (-1090, 470);
+
+    /// Named regions: weighted Voronoi around these seeds, outlands outside the playable area.
+    sealed record NamedRegion(string Name, string Key, int R, int G, int B, float X, float Z, float Scale);
+
+    /// Names are real Titan features (IAU), placed where the map has something like them, not to scale.
+    static readonly NamedRegion[] NamedRegions =
+    {
+        // north-west: mountains and rivers
+        new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1350, 750, 1.1f),
+        new("Angmar Montes", "AngmarMontes", 170, 90, 110, -650, 1500, 0.85f),
+        new("Vid Flumina", "VidFlumina", 70, 180, 160, -1150, 420, 0.8f),
+        new("Elivagar Flumina", "ElivagarFlumina", 90, 130, 110, -450, 450, 0.8f),
+        new("Tui Regio", "TuiRegio", 110, 110, 150, -1600, -350, 0.85f),
+        // north: plateau, volcano, lakebed
+        new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -80, 1120, 1.0f),
+        new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 350, 1550, 0.8f),
+        new("Tortola Facula", "TortolaFacula", 230, 150, 200, 500, 950, 0.75f),
+        new("Sotra Patera", "SotraPatera", 220, 60, 60, 620, 450, 1.0f),
+        new("Ligeia Basin", "LigeiaBasin", 40, 170, 220, 900, 980, 0.95f),
+        new("Menrva Rise", "MenrvaRise", 100, 150, 60, 1500, 1400, 0.85f),
+        // east: highlands and craters
+        new("Punga Strand", "PungaStrand", 30, 140, 200, 1450, 750, 0.8f),
+        new("Xanadu Highlands", "XanaduHighlands", 170, 200, 90, 1600, 250, 0.95f),
+        new("Polaznik Macula", "PolaznikMacula", 60, 60, 160, 1050, -80, 0.75f),
+        new("Selk Crater", "SelkCrater", 230, 200, 60, 1250, -450, 0.85f),
+        // centre and west
+        new("Adiri Plains", "AdiriPlains", 190, 170, 140, 80, -150, 0.9f),
+        new("Kraken Basin", "KrakenBasin", 60, 110, 200, -730, -350, 1.35f),
+        // south: dune fields and labyrinth
+        new("Sikun Labyrinthus", "SikunLabyrinthus", 180, 60, 140, -1450, -1250, 1.0f),
+        new("Fensal Dunes", "FensalDunes", 160, 110, 40, -450, -1400, 1.0f),
+        new("Aztlan Erg", "AztlanErg", 210, 180, 90, 450, -700, 0.8f),
+        new("Belet Dune Sea", "BeletDuneSea", 120, 70, 30, 450, -1350, 1.1f),
+        new("Shangri-La", "ShangriLa", 140, 120, 190, 1150, -1100, 0.85f),
+        new("Senkyo Lowlands", "SenkyoLowlands", 200, 110, 160, 1650, -1500, 0.75f),
+    };
+
+    static readonly NamedRegion[] Outlands =
+    {
+        new("Northern Outlands", "NorthOutlands", 80, 80, 80, 0, 1, 1),
+        new("Eastern Outlands", "EastOutlands", 100, 100, 100, 1, 0, 1),
+        new("Southern Outlands", "SouthOutlands", 120, 120, 120, 0, -1, 1),
+        new("Western Outlands", "WestOutlands", 140, 140, 140, -1, 0, 1),
+    };
+
+    /// Deep mining profiles: same ids and colours as the world XML.
+    static readonly (string Id, int R, int G, int B)[] DeepMining =
+    {
+        ("Iron", 255, 129, 0),
+        ("Silicon", 255, 8, 0),
+        ("IronCopperSilicon", 0, 255, 180),
+        ("Coal", 255, 0, 239),
+        ("Nickel", 184, 0, 255),
+        ("Lead", 0, 237, 255),
+        ("Silver", 0, 153, 255),
+        ("Gold", 0, 66, 255),
+        ("Cobalt", 119, 255, 0),
+        ("GoldSilver", 255, 255, 0),
+        ("SilverLeadNickel", 255, 194, 0),
+        // Titan only (TitanVTDeepMinableProfileCoalIron): coal and iron together
+        ("CoalIron", 150, 75, 40),
+    };
+
+    /// Deep mining is laid out the way the game's own worlds do it (compare the Moon's): a patchwork in which every
+    /// ore turns up in several places, with landforms stamping their own shapes over it. Each named region is cut into
+    /// a few patches (its outer border stays the named one) of ores that fit the ground there.
+    static readonly Dictionary<string, string[]> RegionOres = new()
+    {
+        // Fold mountains: metal veins (Mithrim also has the Roof of Titan corner, see OreCorners)
+        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver" },
+        ["AngmarMontes"] = new[] { "Silver", "Gold", "Iron" },
+        // River country: gravels on the banks, placers in the gorges themselves (OreShapes)
+        ["VidFlumina"] = new[] { "Iron", "Silicon" },
+        ["ElivagarFlumina"] = new[] { "Silicon", "Iron" },
+        // Cryovolcanic ground: sulphides
+        ["TuiRegio"] = new[] { "Cobalt", "Nickel", "Iron" },
+        ["HoteiPlateau"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon" },
+        ["GanesaMacula"] = new[] { "Cobalt", "Lead" },
+        ["TortolaFacula"] = new[] { "Cobalt", "Nickel" },
+        ["SotraPatera"] = new[] { "Cobalt" }, // all of it goes to the Doom Mons corner
+        // Seas: organics settled out and pressed into coal, mixed with the iron dust the rivers and meteors
+        // brought in (pure coal only in the deeps, see OreShapes); evaporites along the shores.
+        // Surface coal is already plentiful (4x Europa), so deep coal stays at about Europa's share.
+        ["LigeiaBasin"] = new[] { "CoalIron", "Lead" },
+        ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
+        ["PungaStrand"] = new[] { "Lead", "IronCopperSilicon" },
+        // Old battered crust
+        ["MenrvaRise"] = new[] { "IronCopperSilicon", "Silver", "Nickel" },
+        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver" },
+        // Impact melt and the dark flows spreading toward it
+        ["PolaznikMacula"] = new[] { "Nickel", "Lead" },
+        ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon" },
+        // Plains
+        ["AdiriPlains"] = new[] { "Iron", "IronCopperSilicon", "Silicon" },
+        // Karst: vein minerals left behind as the plateau dissolved
+        ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Lead", "Silver" },
+        // Dunes: Titan's sand is grains of frozen hydrocarbons over an iron-stained floor, with heavy grains
+        // (gold, silver) left behind where the wind winnows the interdunes
+        ["FensalDunes"] = new[] { "Silicon", "GoldSilver" },
+        ["AztlanErg"] = new[] { "Silicon", "Nickel", "Iron" },
+        ["BeletDuneSea"] = new[] { "Silicon", "CoalIron", "Iron" },
+        // Shangri-La is Belet's eastern dune field (Dragonfly's interdunes)
+        ["ShangriLa"] = new[] { "Silicon", "CoalIron" },
+        // A sunken lowland, once a sea: evaporites, with vein metals where it was deepest
+        ["SenkyoLowlands"] = new[] { "Lead", "SilverLeadNickel" },
+    };
+
+    /// Ordinary patches are about this many region-map pixels (8 x 8 m) each: roughly 0.35 km2.
+    const float PatchPixels = 5500;
+
+    /// Regions cut into a set number of patches instead of by area.
+    static readonly Dictionary<string, int> RegionPatches = new()
+    {
+        // Half dune silicates, half the coal and iron of the Belet floor, so the coal band does not run on unbroken
+        ["ShangriLa"] = 2,
+    };
+
+    /// Landmarks where three patches meet, cut out of the landmark's own region: ore by bearing (0 = east, 90 = north).
+    sealed record OreCorner(string Poi, string Region, float Radius, (float Deg, string Ore)[] Patches);
+
+    static readonly OreCorner[] OreCorners =
+    {
+        // Doom Mons: sulphides on the north and north-east flank round the Sotra pit (the widest sector, so most of
+        // the volcano is volcanic ore), nickel down the Mohini flows, iron toward Huygens
+        new("DoomMons", "SotraPatera", 260, new[] { (50f, "Cobalt"), (-95f, "Nickel"), (205f, "Iron") }),
+        // Roof of Titan: silver along the northern crest, gold in the western fold belt, gold and silver down toward Vid
+        new("RoofOfTitan", "MithrimMontes", 280, new[] { (90f, "Silver"), (200f, "Gold"), (-40f, "GoldSilver") }),
+    };
+
+    /// A landform's own deposit, drawn over the patches: a disc of radius R, or with Line a strip R wide each side.
+    sealed record OreShape(string Ore, float X, float Z, float R, (float x, float z)[] Line = null);
+
+    static readonly OreShape[] OreShapes = BuildOreShapes();
+
+    static OreShape[] BuildOreShapes()
+    {
+        var list = new List<OreShape>
+        {
+            // Placers along the river courses (the Vid's upper gorge would bury the Roof of Titan corner)
+            new("GoldSilver", 0, 0, 55, Channels[0].Points[1..]),
+            new("GoldSilver", 0, 0, 50, Channels[1].Points),
+            new("GoldSilver", 0, 0, 50, Channels[2].Points),
+            new("Gold", 0, 0, 85, Channels[3].Points),
+            new("Silver", 0, 0, 60, Channels[4].Points),
+            // Impact melt on the floor of Selk, meteoritic metal in Soi, a rich pocket under young Ksa
+            new("Nickel", Selk.Cx, Selk.Cz, Selk.R * 0.8f),
+            new("Nickel", Soi.Cx, Soi.Cz, Soi.R * 1.4f),
+            new("GoldSilver", Ksa.Cx, Ksa.Cz, Ksa.R * 1.35f),
+            // Islands and pits
+            new("IronCopperSilicon", Mayda.Cx, Mayda.Cz, 170),
+            // The seas' deeps: the thickest organic sediment, pure coal
+            new("Coal", KrakenS.Cx, KrakenS.Cz, 230),
+            new("Coal", Ligeia.Cx - 60, Ligeia.Cz + 40, 190),
+            // Evaporite crusts round the mounds the nitrogen fizzed up
+            new("Lead", MagicIslands.x, MagicIslands.z, 190),
+        };
+        list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));
+        // The larger unnamed craters, each a small pocket
+        string[] crater = { "SilverLeadNickel", "Nickel", "Cobalt", "Silver", "Gold" };
+        list.AddRange(SmallCraters.Where(c => c.R >= 60).Select((c, i) => new OreShape(crater[i % crater.Length], c.Cx, c.Cz, c.R * 1.4f)));
+        return list.ToArray();
+    }
+
+    // ------------------------------------------------------------------ entry
+
+    public static void Run(string worldDir, int seed)
+    {
+        var noise = new Noise(seed);
+        string textures = Path.Combine(worldDir, "Textures");
+        string terrain = Path.Combine(worldDir, "Terrain");
+        string preview = Path.Combine(worldDir, "..", "..", "..", "Tools", "TerrainGen", "preview");
+        Directory.CreateDirectory(preview);
+
+        Log("carving channels");
+        // Rivers run down through the old shorelines and end where their course reaches the flat sea floor.
+        var courses = Courses(noise).Select(c => c with { Pts = c.Pts.TakeWhile(p => BasinAt(noise, p.x, p.z) < 0.97f).ToList() }).ToList();
+        var carve = RasterizeChannels(noise);
+
+        Log("height field");
+        var raw = new float[N, N];
+        var sand = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                raw[x, z] = Height(noise, x - Half, z - Half, carve[x, z], out float s);
+                sand[x, z] = s;
+            }
+        });
+
+        Log("rivers");
+        var rivers = GradeBeds(raw, courses);
+
+        // Nothing steeper than 55 degrees: cliff tops are cut back to talus slopes (floors are never raised).
+        Log("slope limit");
+        LimitSlope(raw, MathF.Tan(55 * MathF.PI / 180f));
+
+        Log("spawn pads");
+        var sites = ResolveSpawnSites(raw);
+        foreach (var s in sites) Pad(raw, s.X, s.Z, s.Pad);
+
+        // The game's importer blurs with radius 1; do the same so the result matches an in-game import.
+        var height = Blur(raw);
+        Stats(height);
+
+        Log("surface types");
+        var types = SurfaceTypes(noise, height, sand);
+
+        Log("terrain chunks");
+        Voxel.Encode(height, types, terrain);
+
+        Log("textures");
+        Png.Write(Path.Combine(textures, "titan_minimap.png"), Minimap(height));
+        Png.Write(Path.Combine(textures, "titan_colormap.png"), Colormap(noise, height, sand));
+        Png.Write(Path.Combine(textures, "titan_normal.png"), NormalMap(height));
+
+        Log("regions");
+        var mission = Png.Read(Path.Combine(textures, "4KMissionArea.png"));
+        var named = NamedRegionMap(noise, mission);
+        Png.Write(Path.Combine(textures, "titan_named_regions.png"), named);
+        var spawns = FindSpawns(height, mission, sites);
+        var pois = FindPois(height, sand, mission, spawns);
+        Png.Write(Path.Combine(textures, "titan_poi_regions.png"), PoiMap(pois));
+        var (deep, ores) = DeepMiningMap(noise, seed, pois, mission, spawns);
+        Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
+        Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
+
+        // Liquid methane (the mod's own sea, see SeaLevel.cs). Each sea stops at its lowest sill; spawn pads always stay dry.
+        Log("methane");
+        var pads = sites.Select(s => (s.X, s.Z)).ToArray();
+        (float x, float z)[] Dry(params (float x, float z)[] extra) => extra.Concat(pads).ToArray();
+        var water = Water.Fill(height, new[]
+        {
+            // Kraken Mare: both basins and the Throat between them, around Mayda Insula, a few metres over the
+            // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
+            new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(), MaxLevel: (int)KrakenSea),
+            // Ligeia Mare, Titan's second sea: the same few metres over the old floor, the Magic Islands standing out of it.
+            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaSea),
+        }
+        // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its lowest rim.
+        // (MaxRadius allows 16 m past the rim crest for the shore.)
+        .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads, MaxRadius: p.r + 16, MinDepth: 2))),
+        // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
+        RiverPoints(rivers), pads, Log);
+        Water.Save(water, height, Path.Combine(worldDir, "titan_methane_sea.bin"));
+        Water.Exposed(height, water, Log);
+
+        Log("surface deposits");
+        var (deposits, depositCls) = SurfaceDepositMap(noise, height, water, courses, mission, spawns);
+        Png.Write(Path.Combine(textures, "titan_surface_deposits.png"), deposits);
+        Png.Write(Path.Combine(preview, "surface_deposits.png"), SurfaceDepositPreview(height, deposits, depositCls, spawns));
+
+        // How much of each river (below its head) actually has liquid over the bed.
+        foreach (var rv in rivers)
+        {
+            var run = rv.Course.Pts.Skip(rv.Head).ToList();
+            int wet = run.Count(p => Water.SurfaceAt(water, p.x, p.z) - BedAt(height, p) > 0.3f);
+            Log($"river of channel {rv.Course.Channel}: liquid over {100f * wet / run.Count:F0}% of it");
+        }
+        Png.Write(Path.Combine(preview, "relief_kraken_methane.png"), WaterRelief(height, water, KrakenS.Cx - 150, KrakenS.Cz + 100, 1400, 1024));
+        Png.Write(Path.Combine(preview, "relief_mayda_methane.png"), WaterRelief(height, water, KrakenN.Cx, KrakenN.Cz + 50, 1100, 1024));
+        Png.Write(Path.Combine(preview, "relief_kraken_throat.png"), WaterRelief(height, water, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2, 512, 1024));
+        Png.Write(Path.Combine(preview, "relief_ligeia_methane.png"), WaterRelief(height, water, Ligeia.Cx, Ligeia.Cz, 1000, 1024));
+        Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
+        Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
+        Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
+        Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1200, 860, 500, 1024));
+        Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 30, WinnipegPits[0].z - 40, 400, 800));
+
+        ExportForGameImporter(raw, types, preview);
+        Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
+        Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
+        // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
+        foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
+            Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
+        Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
+        Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
+        File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
+        Log("wrote " + Path.GetFullPath(preview));
+    }
+
+    static void Log(string s) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {s}");
+
+    // ------------------------------------------------------------------ height
+
+    static float Sq(float v) => v * v;
+
+    static float Height(Noise n, float wx, float wz, float carve, out float sand)
+    {
+        float h = BaseHeight(n, wx, wz, out sand, out float basin);
+
+        // Volcanic landforms drape the base terrain.
+        h = ApplyCone(n, h, wx, wz, DoomMons, DoomR, DoomHeight, 1);
+        h = ApplyCone(n, h, wx, wz, Erebor, EreborR, EreborHeight, 2);
+        h = ApplyDome(n, h, wx, wz, Tortola, 110, 22, 18, 6);
+        h = ApplyDome(n, h, wx, wz, Ganesa, 270, 26, 60, 10);
+        foreach (var f in Flows) h = ApplyFlow(n, f, h, wx, wz);
+        h = ApplySotraPit(n, h, wx, wz);
+
+        h = ApplySelk(n, h, wx, wz);
+        h = ApplyCrater(n, Ksa, h, wx, wz);
+        h = ApplyCrater(n, Soi, h, wx, wz);
+        foreach (var c in SmallCraters) h = ApplyCrater(n, c, h, wx, wz);
+        foreach (var p in WinnipegPits) h = ApplyRimmedPit(n, h, wx, wz, p.x, p.z, p.r);
+
+        // Channels fade out on lakebed floors so they open onto them instead of trenching across.
+        h -= carve * (1 - basin);
+
+        // Fine surface roughness, almost none on lakebeds.
+        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.85f * basin);
+
+        // Keep peaks well under the 500 m storm ceiling.
+        if (h > 270) h = 270 + (h - 270) * 0.4f;
+        return h;
+    }
+
+    /// Everything except the point features; also used to level those features against their base.
+    static float BaseHeight(Noise n, float wx, float wz, out float sand, out float basin)
+    {
+        float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
+        float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
+        sand = 0; basin = 0;
+
+        // Rolling ground: broad swells, hills a few hundred metres across, small bumps.
+        float swell = 92 + 38 * n.Fbm(wpx / 1500f, wpz / 1500f, 4);
+        float h = swell + 26 * n.Fbm(wpx / 550f + 21, wpz / 550f - 13, 5)
+                        + 7 * n.Fbm(wx / 200f, wz / 200f, 4);
+
+        // Cuestas: the ground rises in tiers separated by winding escarpments 10-20 m high.
+        {
+            float s = 2.6f * n.Fbm(wpx / 1100f + 40, wpz / 1100f - 25, 3) + 0.25f * n.Fbm(wx / 180f, wz / 180f + 9, 2);
+            float k = MathF.Floor(s), f = s - k;
+            h += (12 + 6 * n.Fbm(wx / 800f + 3, wz / 800f, 2)) * (k + Smoothstep(0.72f, 0.95f, f));
+        }
+
+        // Hummocky hills over most of the open ground.
+        float hummock = Smoothstep(-0.55f, 0.05f, n.Fbm(wx / 1100f + 70, wz / 1100f, 3));
+        if (hummock > 0) h += hummock * 32 * n.Ridged(wpx / 320f, wpz / 320f, 4);
+
+        // Buttes: scattered steep-sided remnants of a stripped-away upper layer.
+        {
+            float bx = wx + 35 * n.Fbm(wx / 120f + 2, wz / 120f, 3), bz = wz + 35 * n.Fbm(wx / 120f, wz / 120f + 7, 3);
+            var (b1, _, bid) = n.Worley(bx / 260f + 13, bz / 260f - 29);
+            if (bid % 5 == 0)
+            {
+                float rad = 0.12f + 0.04f * (bid % 3);
+                h += (12 + 3 * (bid % 6)) * Smoothstep(rad, rad * 0.55f, b1 * (1 + 0.3f * n.Fbm(wx / 70f, wz / 70f, 2)));
+            }
+        }
+
+        // Dry valley networks: branching shallow valleys cut into the open ground.
+        {
+            float vx = wx + 80 * n.Fbm(wx / 500f + 1, wz / 500f, 3), vz = wz + 80 * n.Fbm(wx / 500f, wz / 500f + 2, 3);
+            h -= 9 * Smoothstep(0.78f, 0.9f, n.Ridged(vx / 650f - 12, vz / 650f + 6, 4))
+                   * Smoothstep(-0.4f, 0.2f, n.Perlin(wx / 1300f + 5, wz / 1300f - 5));
+        }
+
+        // Huygens floodplain: smoothed flat ground crossed by faint braided washes running west.
+        float dhu = Dist(wx, wz, HuygensAt.x, HuygensAt.z);
+        if (dhu < 280)
+        {
+            float k = Smoothstep(280, 160, dhu);
+            h = Lerp(h, swell + 4, k * 0.85f);
+            float qx = wx + 90 * n.Fbm(wx / 250f, wz / 250f + 4, 2), qz = wz + 50 * n.Fbm(wx / 250f + 6, wz / 250f, 2);
+            h -= 1.6f * k * Smoothstep(0.78f, 0.95f, n.Ridged(qx / 320f + 9, qz / 70f + 3, 3));
+        }
+
+        // Sikun Labyrinthus: a raised plateau dissected into a maze of steep-walled canyons, the
+        // canyons widening toward the margins until only isolated remnants are left.
+        float sw = Smoothstep(-700, -1000, wpx) * Smoothstep(-850, -1100, wpz);
+        if (sw > 0)
+        {
+            float lx = wx + 60 * n.Fbm(wx / 300f + 3, wz / 300f, 3), lz = wz + 60 * n.Fbm(wx / 300f, wz / 300f + 8, 3);
+            // Branching canyon network (ridged-noise crest lines), wider toward the margins ...
+            float thr = Lerp(0.4f, 0.6f, sw);
+            float valley = Smoothstep(thr, thr + 0.2f, n.Ridged(lx / 380f + 5, lz / 380f, 3));
+            // ... joined in patches by a polygonal set where the canyons follow fracture lines.
+            var (f1, f2, _) = n.Worley(lx / 210f + 31, lz / 210f - 17);
+            float poly = Smoothstep(0.0f, 0.35f, n.Perlin(lx / 600f + 2, lz / 600f - 6));
+            valley = MathF.Max(valley, poly * Smoothstep(0.17f, 0.06f, f2 - f1));
+            float top = 34 + 5 * n.Fbm(wx / 400f, wz / 400f, 3);
+            // Dissolution sinkholes on the mesa tops
+            var (p1, _, pid) = n.Worley(wx / 75f - 9, wz / 75f + 4);
+            float sink = pid % 6 == 0 ? (5 + pid % 7) * Smoothstep(0.12f + 0.03f * (pid % 5), 0.05f, p1) : 0;
+            h += sw * (top - sink) * (1 - valley);
+        }
+
+        // Xanadu: rugged uplands along the east, broken into stepped cliffs and tors.
+        float mx = Smoothstep(500, 1150, wpx) * Smoothstep(-1500, -900, wpz);
+        if (mx > 0)
+        {
+            float up = 38 + 70 * n.Ridged(wx / 520f, wz / 520f, 5);
+            float k = MathF.Floor(up / 22f), f = up / 22f - k;
+            float stepped = (k + Smoothstep(0.5f, 0.9f, f)) * 22f;
+            h += mx * Lerp(up, stepped, 0.35f * Smoothstep(-0.1f, 0.4f, n.Perlin(wx / 600f + 8, wz / 600f)));
+        }
+
+        // Mithrim / Angmar Montes: a fold belt of parallel ridges along the chain, split by a pass.
+        {
+            float vx = MithrimB.x - MithrimA.x, vz = MithrimB.z - MithrimA.z, len = MathF.Sqrt(vx * vx + vz * vz);
+            float t = Math.Clamp(((wpx - MithrimA.x) * vx + (wpz - MithrimA.z) * vz) / (len * len), 0, 1);
+            float across = ((wpx - MithrimA.x) * -vz + (wpz - MithrimA.z) * vx) / len;
+            float dm = SegmentDist(wpx, wpz, MithrimA, MithrimB);
+            float mm = 1 - Smoothstep(80, 560, dm);
+            if (mm > 0)
+            {
+                float pass = 1 - 0.6f * MathF.Exp(-Sq((t - MithrimPassT) / 0.045f));
+                // Fold crests parallel to the chain, wavy, broken into overlapping segments.
+                float folds = 0.5f + 0.5f * MathF.Cos((across / (140f + 30 * n.Fbm(t * 6, 3.1f, 2)) + 0.7f * n.Fbm(t * 7, across / 500f, 3)) * MathF.Tau);
+                folds *= Smoothstep(-0.25f, 0.35f, n.Perlin(t * 9 + across / 300f, 2.1f)) * (0.5f + 0.7f * n.Ridged(wx / 200f, wz / 200f, 3));
+                float roof = 45 * MathF.Exp(-Sq((t - RoofT) / 0.06f)) * Smoothstep(250, 0, dm);
+                h += pass * (MathF.Pow(mm, 1.3f) * (45 + 95 * n.Ridged(wx / 420f + 3, wz / 420f, 5) + 38 * folds * mm) + roof);
+            }
+        }
+
+        // Hotei: a raised upland with a ragged escarpment and a hilly top.
+        float eh = Hotei.Metric(n, wpx, wpz) + 0.06f * n.Fbm(wx / 160f + 4, wz / 160f, 3);
+        float mp = Smoothstep(1.0f, 0.85f, eh);
+        if (mp > 0)
+        {
+            float top = HoteiTop + 12 * n.Fbm(wx / 450f, wz / 450f, 4) + 14 * n.Ridged(wpx / 300f + 7, wpz / 300f, 4);
+            h = Lerp(h, top + 0.3f * MathF.Max(0, h - top), mp);
+        }
+
+        // Menrva: two worn concentric rings of hills, broken into arcs.
+        float dmv = Dist(wx, wz, Menrva.x, Menrva.z);
+        if (dmv < MenrvaOuter + 300)
+        {
+            float ang = MathF.Atan2(wz - Menrva.z, wx - Menrva.x);
+            float decay = 0.3f + 0.7f * Smoothstep(-0.35f, 0.35f, n.Perlin(ang * 5f + 3, 1.7f));
+            float w1 = (dmv - MenrvaInner) / (75f * (1 + 0.3f * n.Perlin(ang * 9, 4.2f)));
+            float ring1 = 28 * MathF.Exp(-w1 * w1) * (0.7f + 0.6f * n.Ridged(wx / 120f, wz / 120f, 3));
+            float ring2 = 12 * MathF.Exp(-Sq((dmv - MenrvaOuter) / 60f));
+            h += decay * (ring1 + ring2) - 8 * Smoothstep(MenrvaInner, MenrvaInner - 200, dmv);
+        }
+
+        // Polaznik Macula: a field of shallow dry pans.
+        float dp = Dist(wx, wz, Polaznik.x, Polaznik.z);
+        if (dp < 230)
+        {
+            var (f1, _, id) = n.Worley(wx / 95f - 40, wz / 95f + 12);
+            if (id % 3 != 1) h -= 7 * Smoothstep(0.4f, 0.26f, f1) * Smoothstep(230, 150, dp);
+        }
+
+        // Senkyo: a broad shallow lowland.
+        h -= 14 * Smoothstep(420, 200, Dist(wx, wz, Senkyo.x, Senkyo.z));
+
+        // Belet and its neighbours: linear dunes of hydrocarbon grains over a flat plain, crests running
+        // roughly east-west. Short and criss-crossed in Fensal (west), long with wide flat interdunes in
+        // Shangri-La (east), one megadune at Belet Crest.
+        float eb = Belet.Metric(n, wpx, wpz);
+        float md = Smoothstep(1.0f, 0.65f, eb);
+        if (md > 0)
+        {
+            h = Lerp(h, 74 + 3 * n.Fbm(wx / 700f, wz / 700f, 3), md * 0.85f);
+            float east = Smoothstep(750, 1100, wx), west = Smoothstep(-200, -600, wx);
+            float a = -6 * MathF.PI / 180f;
+            float u = wx * MathF.Cos(a) + wz * MathF.Sin(a);
+            float v = -wx * MathF.Sin(a) + wz * MathF.Cos(a) + 40 * n.Fbm(wx / 500f, wz / 500f, 3);
+            // Three dune fields with their own spacing, blended rather than stretched so crests stay parallel.
+            float Crest(float lam, float sharp, float shift)
+            {
+                float ph = (v + shift) / lam;
+                float c = 1 - MathF.Abs(2 * (ph - MathF.Floor(ph)) - 1);
+                return MathF.Pow(Smoothstep(0.1f, 1f, c), sharp) * MathF.Sqrt(lam / 85f);
+            }
+            float crest = Lerp(Crest(85, 1.6f, 0), Crest(55, 1.6f, 17), west);
+            crest = Lerp(crest, Crest(150, 3.2f, 41), east);
+            float amp = 15 * (0.6f + 0.4f * n.Fbm(u / 700f, 3.3f, 2));
+            amp *= 1 + 1.4f * MathF.Exp(-Sq(Dist(wx, wz, MegaDune.x, MegaDune.z) / 300f));
+            float breakup = Smoothstep(-0.65f, -0.1f, n.Perlin(u / 420f, v / 300f + 9));
+            h += md * amp * crest * breakup;
+            if (west > 0)
+            {
+                // A second, oblique set turns Fensal into a reticulate dune net.
+                float b = 55 * MathF.PI / 180f;
+                float v2 = -wx * MathF.Sin(b) + wz * MathF.Cos(b) + 30 * n.Fbm(wx / 400f + 7, wz / 400f, 3);
+                float c2 = 1 - MathF.Abs(2 * (v2 / 70f - MathF.Floor(v2 / 70f)) - 1);
+                h += md * west * 6 * MathF.Pow(Smoothstep(0.2f, 1f, c2), 1.8f);
+            }
+            sand = MathF.Max(sand, md);
+        }
+
+        // Dry seabeds: flat floors ringed by terraced palaeo-shorelines.
+        h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin);
+        h = ApplyBasin(n, Ligeia, LigeiaFloor, h, wx, wz, wpx, wpz, ref sand, ref basin);
+
+        // Magic Islands: an archipelago of steep-sided, flat-topped islets standing out of the Ligeia floor.
+        // Islets are combined with max() so neighbours merge into one landmass instead of meeting in a seam,
+        // and kept on the open floor (basin near 1) away from the shoreline terraces.
+        float dmi = Dist(wx, wz, MagicIslands.x, MagicIslands.z);
+        if (dmi < 240 && basin > 0)
+        {
+            float rough = 1 + 0.22f * n.Fbm(wx / 30f + 8, wz / 30f, 3); // ragged coastline
+            float islets = 0;
+            foreach (var (ox, oz, rad, top) in MagicIslets)
+            {
+                float r = Dist(wx, wz, MagicIslands.x + ox, MagicIslands.z + oz) * rough / rad;
+                if (r > 1.6f) continue;
+                float islet = top * Smoothstep(1.0f, 0.45f, r)                          // flanks up to a flat top
+                            + 2.5f * Smoothstep(1.6f, 1.0f, r)                          // low apron around the foot
+                            + 3 * Smoothstep(0.5f, 0.1f, r) * n.Fbm(wx / 25f, wz / 25f + 3, 3); // rough tableland
+                islets = MathF.Max(islets, islet);
+            }
+            h += islets * Smoothstep(0.75f, 1.0f, basin);
+        }
+
+        // Elivagar delta: a low lobate fan built out of the river mouth over the Kraken floor, standing a few
+        // metres out of the sea at its apex and sloping under it at the rim, cut by methane-filled distributaries.
+        float dd = Dist(wx, wz, Delta.x, Delta.z);
+        if (dd < 380 && basin > 0)
+        {
+            float ang = MathF.Atan2(wz - Delta.z, wx - Delta.x);
+            float da = MathF.IEEERemainder(ang - MathF.Atan2(-0.81f, -0.58f), MathF.Tau);
+            float rim = 290 * (1 + 0.14f * n.Perlin(ang * 4, 2.2f) + 0.06f * n.Perlin(ang * 13, 7.1f)); // lobes
+            float r = dd / rim;
+            // Round at its head, so the fan runs back up against the coast all around the mouth.
+            float fan = Smoothstep(1.2f, 0.85f, r) * MathF.Max(Smoothstep(1.35f, 0.95f, MathF.Abs(da)), Smoothstep(170, 110, dd));
+            fan *= Smoothstep(0.95f, 1.3f, Mayda.Metric(n, wx, wz)); // keep the fan off the island
+            if (fan > 0)
+            {
+                // Shoreline near r = 0.75; the flanks fall away faster so the fan stays a fan, not a shelf.
+                float top = KrakenSea - 1.8f + 5f * MathF.Pow(MathF.Max(0, 1 - r), 0.7f) * Lerp(1, 0.55f, Smoothstep(0.6f, 1.2f, MathF.Abs(da)) * Smoothstep(90, 170, dd))
+                          + 0.35f * n.Fbm(wx / 110f + 2, wz / 110f - 6, 2);
+                h = Lerp(h, MathF.Max(h, top), fan); // builds up only: the shore behind it keeps its height
+
+                // Distributaries: a trunk out of the mouth that splits into threads, more branching further out.
+                // Each thread is a bearing from the apex wobbled by noise along its length, widening downstream.
+                float ch = 0;
+                foreach (var (bearing, from, id) in DeltaThreads)
+                {
+                    float wob = 0.22f * n.Perlin(dd / 90f + id * 3.1f, id * 1.7f) * Smoothstep(0, 120, dd);
+                    float off = da - bearing - wob;
+                    if (MathF.Cos(off) <= 0) continue; // downstream only, not back up the shore
+                    float lat = dd * MathF.Abs(MathF.Sin(off));
+                    float hw = 10f + 0.01f * dd; // the sea mesh has 8 m cells: narrower channels stay dry
+                    ch = MathF.Max(ch, Smoothstep(hw, hw * 0.55f, lat) * Smoothstep(from, from + 40, dd));
+                }
+                // The Vid gorge's last reach, kept open across the fan head down to the trunk.
+                float gorge = SegmentDist(wx, wz, (-960, 260), Delta) * (1 + 0.2f * n.Perlin(wx / 60f + 4, wz / 60f));
+                ch = MathF.Max(ch, MathF.Max(Smoothstep(12, 6, gorge), Smoothstep(24, 12, dd))); // and a pool where it splits
+                float bed = KrakenSea - 2.2f;
+                h = Lerp(h, MathF.Min(h, bed), ch * fan);
+            }
+        }
+        return h;
+    }
+
+    static float ApplyBasin(Noise n, Blob b, float floorH, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin)
+    {
+        float e = b.Metric(n, wpx, wpz);
+        float m = Smoothstep(1.3f, 0.8f, e);
+        if (m <= 0) return h;
+        float floor = floorH + 0.5f * n.Fbm(wx / 600f, wz / 600f, 2);
+        h = Lerp(h, floor, m);
+        h = Terrace(h, floor, Smoothstep(0.0f, 0.3f, m) * Smoothstep(1.0f, 0.7f, m));
+        sand = MathF.Max(sand, m);
+        basin = MathF.Max(basin, m);
+        return h;
+    }
+
+    /// Palaeo-shoreline terraces every 7 m above the floor, weight 0..1.
+    static float Terrace(float h, float floor, float weight)
+    {
+        float t = h - floor;
+        if (t <= 0 || weight <= 0) return h;
+        float k = MathF.Floor(t / 7f), f = t / 7f - k;
+        return Lerp(h, floor + (k + Smoothstep(0.35f, 0.65f, f)) * 7f, 0.7f * weight);
+    }
+
+    static float ApplyKraken(Noise n, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin)
+    {
+        float eN = KrakenN.Metric(n, wpx, wpz), eS = KrakenS.Metric(n, wpx, wpz);
+        float ds = SegmentDist(wx, wz, StraitA, StraitB) / (StraitHalfWidth * (1 + 0.25f * n.Perlin(wx / 90f + 5, wz / 90f)));
+        float m = MathF.Max(MathF.Max(Smoothstep(1.15f, 0.8f, eN), Smoothstep(1.15f, 0.8f, eS)), Smoothstep(1.6f, 0.55f, ds));
+        if (m <= 0) return h;
+        float floor = KrakenFloor + 0.5f * n.Fbm(wx / 600f, wz / 600f, 2);
+        h = Lerp(h, floor, m);
+        float band = Smoothstep(0.0f, 0.3f, m) * Smoothstep(1.0f, 0.7f, m);
+
+        // Mayda Insula: sea cliffs and a stepped summit plateau on the north-west, a wide bench sloping
+        // down in shoreline terraces on the south-east, a coast cut into coves, sea stacks offshore.
+        float em = Mayda.Metric(n, wx, wz) * (1 + 0.13f * n.Fbm(wx / 70f + 3, wz / 70f, 4));
+        float sideSE = ((wx - Mayda.Cx) * 0.643f - (wz - Mayda.Cz) * 0.766f) / Mayda.B;
+        float gentle = Smoothstep(-0.2f, 0.6f, sideSE);
+        float mi = Smoothstep(1.0f, Lerp(0.84f, 0.5f, gentle), em);
+        if (mi > 0)
+        {
+            float summit = Smoothstep(1.0f, 0.72f, MaydaSummit.Metric(n, wx, wz));
+            float top = floor + 22 + 3 * n.Fbm(wx / 90f, wz / 90f, 3) + summit * (24 + 6 * n.Ridged(wx / 70f + 4, wz / 70f, 3));
+            h = Lerp(h, top, mi);
+            band = MathF.Max(band, Smoothstep(0.0f, 0.4f, mi) * Smoothstep(1.0f, 0.6f, mi) * (0.4f + 0.6f * gentle));
+        }
+        else if (em < 1.5f && sideSE < 0.3f)
+        {
+            var (s1, _, sid) = n.Worley(wx / 55f + 21, wz / 55f - 3);
+            if (sid % 2 == 0)
+                h = Lerp(h, floor + 12 + 5 * (sid % 5), Smoothstep(0.3f, 0.18f, s1 * (1 + 0.25f * n.Perlin(wx / 15f, wz / 15f))) * Smoothstep(1.55f, 1.15f, em) * Smoothstep(0.3f, -0.3f, sideSE));
+        }
+        h = Terrace(h, floor, band);
+
+        // Bathymetry: deepest in the south basin, scoured along the strait except at the Throat, where a
+        // shoal stays at floor level: the shallowest crossing between the basins.
+        float sillR = 130 * (1 + 0.3f * n.Fbm(wx / 80f + 9, wz / 80f - 4, 3));
+        float sill = Smoothstep(1.0f, 0.25f, Dist(wx, wz, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2) / sillR);
+        float deep = 16 * Smoothstep(0.85f, 0.15f, eS) + 7 * Smoothstep(0.85f, 0.25f, eN) + 9 * Smoothstep(1.0f, 0.2f, ds) * (1 - sill);
+        h -= deep * m * (1 - mi);
+        sand = MathF.Max(sand, m);
+        basin = MathF.Max(basin, m);
+        return h;
+    }
+
+    /// Volcanic cone with radial gullies and a small summit crater.
+    static float ApplyCone(Noise n, float h, float wx, float wz, (float x, float z) c, float r0, float height, int id)
+    {
+        float d = Dist(wx, wz, c.x, c.z);
+        if (d > r0) return h;
+        float r = d / r0;
+        float ang = MathF.Atan2(wz - c.z, wx - c.x);
+        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + id * 40, MathF.Sin(ang) * 3 + r * 4, 3);
+        float cone = height * MathF.Pow(1 - r, 1.5f) * gullies
+                   + 9 * r * (1 - r) * 4 * n.Ridged(wx / 110f + id * 5, wz / 110f, 4);
+        cone -= 14 * Smoothstep(0.11f, 0.06f, r);
+        return h + cone;
+    }
+
+    /// Steep-sided, flat-topped pancake dome with a summit pit.
+    static float ApplyDome(Noise n, float h, float wx, float wz, (float x, float z) c, float r0, float height, float pitR, float pitDepth)
+    {
+        float d = Dist(wx, wz, c.x, c.z);
+        if (d > r0 * 1.3f) return h;
+        float ang = MathF.Atan2(wz - c.z, wx - c.x);
+        float r = d / (r0 * (1 + 0.08f * n.Perlin(ang * 2 + c.x, 1.1f)));
+        float dome = height * Smoothstep(1.0f, 0.78f, r) * (1 - 0.15f * r * r);
+        dome -= pitDepth * Smoothstep(pitR, pitR * 0.6f, d);
+        return h + dome;
+    }
+
+    static float ApplyFlow(Noise n, Flow f, float h, float wx, float wz)
+    {
+        float dx = wx - f.X, dz = wz - f.Z;
+        float reach = f.Length + f.HalfWidth * 1.6f;
+        if (dx * dx + dz * dz > reach * reach) return h;
+        float a = f.AngleDeg * MathF.PI / 180f, ca = MathF.Cos(a), sa = MathF.Sin(a);
+        float along = dx * ca + dz * sa;
+        float across = -dx * sa + dz * ca + 0.25f * f.HalfWidth * n.Perlin(along / 150f + f.Id * 9, f.Id * 1.7f);
+        if (along < 0) return h;
+        float prog = along / f.Length;
+        float w = f.HalfWidth * (0.35f + 0.65f * Smoothstep(0, 0.6f, prog));
+        float tip = f.Length - w;
+        float m = along > tip ? MathF.Sqrt(Sq((along - tip) / w) + Sq(across / w)) : MathF.Abs(across) / w;
+        // Lobed margins, raggedest at the front where the flow broke out in toes
+        m /= 1 + (0.15f + 0.2f * prog) * n.Fbm(along / 60f + f.Id * 3, across / 60f, 3);
+        float mask = Smoothstep(1.0f, 0.75f, m) * Smoothstep(0, 0.25f, prog);
+        if (mask <= 0) return h;
+        // Thin near the vent, thick at the front; curved pressure ridges, convex downstream
+        float thick = f.Thickness * (0.35f + 0.9f * Smoothstep(0.1f, 0.9f, prog)) * (0.85f + 0.15f * n.Fbm(wx / 80f, wz / 80f, 2));
+        float ridges = 0.5f + 0.5f * MathF.Sin((along - Sq(across) / (w * 1.5f)) / 14f);
+        return h + mask * (thick + 1.2f * ridges * prog);
+    }
+
+    /// Sotra Patera: a deep, irregular collapse pit with slumped, stepped walls.
+    static float ApplySotraPit(Noise n, float h, float wx, float wz)
+    {
+        if (Dist(wx, wz, SotraPit.Cx, SotraPit.Cz) > SotraPit.A * 2.0f) return h;
+        float mask = Smoothstep(1.3f, 0.5f, SotraPit.Metric(n, wx, wz));
+        if (mask <= 0) return h;
+        float k = MathF.Floor(mask * 4), f = mask * 4 - k;
+        float t = Lerp(mask, (k + Smoothstep(0.3f, 1.0f, f)) / 4f, 0.3f);
+        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2);
+        return Lerp(h, floor, t);
+    }
+
+    static float ApplyCrater(Noise n, Crater c, float h, float wx, float wz)
+    {
+        float d = Dist(wx, wz, c.Cx, c.Cz);
+        if (d > c.R * 2.7f) return h;
+        float ang = MathF.Atan2(wz - c.Cz, wx - c.Cx);
+        float r = c.R * (1 + 0.05f * n.Perlin(MathF.Cos(ang) * 2.5f + c.Cx, MathF.Sin(ang) * 2.5f));
+        float dr = d / r;
+        float delta = dr < 1
+            ? -c.Depth + (c.Depth + c.Rim) * MathF.Pow(Smoothstep(0.62f, 1.0f, dr), 1.5f)
+            : c.Rim * MathF.Exp(-(dr - 1) * 4f);
+        delta += c.Peak * MathF.Exp(-(dr / 0.13f) * (dr / 0.13f));
+        if (c.Ejecta > 0 && dr > 1)
+        {
+            // Lobed blanket ending in a low rampart, streaked by rays.
+            float edge = dr * (1 + 0.15f * n.Perlin(ang * 5 + c.Cx, 2.3f));
+            float rays = 0.5f + 0.5f * Smoothstep(-0.2f, 0.4f, n.Perlin(ang * 14 + c.Cz, dr * 1.5f));
+            delta += c.Ejecta * (Smoothstep(2.5f, 2.0f, edge) * rays + 0.5f * MathF.Exp(-Sq((edge - 2.25f) / 0.12f)));
+        }
+        if (dr < 1)
+        {
+            float b0 = BaseHeight(n, c.Cx, c.Cz, out _, out _);
+            h = Lerp(h, b0, Smoothstep(1.0f, 0.6f, dr));
+        }
+        return h + delta;
+    }
+
+    static float _selkBase = float.NaN;
+
+    /// Selk: terraced walls, a flat melt sheet cracked into cooling polygons, a central peak cluster,
+    /// hummocky ejecta and a river gorge breaching the southern rim down to the floor.
+    static float ApplySelk(Noise n, float h, float wx, float wz)
+    {
+        var c = Selk;
+        float d = Dist(wx, wz, c.Cx, c.Cz);
+        if (d > c.R * 2.3f) return h;
+        if (float.IsNaN(_selkBase)) _selkBase = BaseHeight(n, c.Cx, c.Cz, out _, out _);
+        float b0 = _selkBase, floorH = b0 - c.Depth;
+        float ang = MathF.Atan2(wz - c.Cz, wx - c.Cx);
+        float r = c.R * (1 + 0.05f * n.Perlin(MathF.Cos(ang) * 2.5f + c.Cx, MathF.Sin(ang) * 2.5f));
+        float dr = d / r;
+
+        if (dr < 1)
+        {
+            float rel;
+            if (dr < 0.5f)
+            {
+                var (f1, f2, _) = n.Worley(wx / 45f + 70, wz / 45f);
+                rel = -c.Depth + 0.6f * n.Fbm(wx / 200f, wz / 200f, 2) - 1.4f * Smoothstep(0.12f, 0.03f, f2 - f1);
+            }
+            else
+            {
+                float s = (dr - 0.5f) / 0.5f;
+                float k = MathF.Floor(s * 3), f = s * 3 - k;
+                float prof = Lerp(MathF.Pow(s, 1.6f), (k + Smoothstep(0.3f, 0.95f, f)) / 3f, 0.45f);
+                rel = Lerp(-c.Depth, c.Rim, prof) + 2 * n.Fbm(wx / 60f, wz / 60f, 2) * s;
+            }
+            rel += c.Peak * MathF.Exp(-Sq(dr / 0.13f)) * (0.6f + 0.6f * n.Ridged(wx / 70f, wz / 70f, 3));
+            h = Lerp(h, b0, Smoothstep(1.0f, 0.75f, dr)) + rel;
+        }
+        else
+        {
+            float edge = dr * (1 + 0.12f * n.Perlin(ang * 4 + 11, 0.7f));
+            h += c.Rim * MathF.Exp(-(dr - 1) * 4f)
+               + 7 * Smoothstep(2.2f, 1.3f, edge) * Smoothstep(1.0f, 1.15f, dr) * (0.4f + 0.6f * n.Ridged(wx / 90f, wz / 90f, 3));
+        }
+
+        // The breach: a gorge cut through the rim, its bed ramping from the floor out to the plain.
+        float ba = SelkBreachDeg * MathF.PI / 180f;
+        float along = ((wx - c.Cx) * MathF.Cos(ba) + (wz - c.Cz) * MathF.Sin(ba)) / c.R;
+        float across = MathF.Abs(-(wx - c.Cx) * MathF.Sin(ba) + (wz - c.Cz) * MathF.Cos(ba)
+                                 + 35 * n.Perlin(along * 2.2f, 7.1f) + 10 * n.Perlin(along * 7, 1.3f));
+        if (along > 0.4f && along < 2.0f)
+        {
+            float bed = Lerp(floorH + 3, b0 - 4, Smoothstep(0.5f, 1.8f, along));
+            float w = Smoothstep(80, 16, across * (1 + 0.3f * n.Perlin(along * 6, 3.3f)))
+                    * Smoothstep(0.4f, 0.55f, along) * Smoothstep(2.0f, 1.75f, along);
+            h = Lerp(h, MathF.Min(h, bed), w);
+        }
+        return h;
+    }
+
+    /// Raised-rim pit: flat floor, near-vertical walls, a narrow rampart standing above the plain.
+    static float ApplyRimmedPit(Noise n, float h, float wx, float wz, float cx, float cz, float r0)
+    {
+        float d = Dist(wx, wz, cx, cz);
+        if (d > r0 * 1.7f) return h;
+        float ang = MathF.Atan2(wz - cz, wx - cx);
+        float dr = d / (r0 * (1 + 0.07f * n.Perlin(ang * 3 + cx, 0.4f)));
+        float rim = 0.2f * r0, depth = 0.32f * r0;
+        float b0 = BaseHeight(n, cx, cz, out _, out _);
+        // Where the ground falls away below the pit's own level, a rampart holds the pit up to that level, so the
+        // wall never dips below the floor and the pit can hold a lake (Winnipeg Lacus).
+        float datum = Lerp(MathF.Max(h, b0), h, Smoothstep(1.0f, 1.5f, dr));
+        if (dr >= 1) return datum + rim * MathF.Exp(-Sq((dr - 1) / 0.16f));
+        float inner = Lerp(-depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2), rim, MathF.Pow(Smoothstep(0.78f, 1.0f, dr), 1.4f));
+        return Lerp(datum, b0, Smoothstep(1.0f, 0.7f, dr)) + inner;
+    }
+
+    /// The carved courses of all channels, head to mouth: one per gorge, one per braid thread.
+    static List<Course> Courses(Noise n)
+    {
+        var list = new List<Course>();
+        for (int g = 0; g < Channels.Length; g++)
+        {
+            var ch = Channels[g];
+            if (ch.Braids == 0)
+                // One gorge: flat bed, steep walls.
+                list.Add(new Course(Meander(n, ch.Points, ch.Depth * 3.1f, 45), ch.Depth, ch.HalfWidth, 0.45f, ch.Liquid, g, ch.Into, ch.Sea));
+            else
+                // Braided: interlacing threads that split and rejoin (in a broad valley, see RasterizeChannels).
+                for (int b = 0; b < ch.Braids; b++)
+                    list.Add(new Course(Meander(n, ch.Points, 11.3f * (b + 1), 60), ch.Depth, ch.HalfWidth, 0.35f, ch.Liquid));
+        }
+        return list;
+    }
+
+    static float[,] RasterizeChannels(Noise n)
+    {
+        var carve = new float[N, N];
+        var valley = new float[N, N];
+        foreach (var c in Courses(n)) Stamp(carve, c.Pts, c.Depth, c.HalfWidth, c.Wall);
+        foreach (var ch in Channels)
+            if (ch.Braids > 0) Stamp(valley, Meander(n, ch.Points, 77, 20), 4, 110, 0.0f);
+        for (int x = 0; x < N; x++)
+            for (int z = 0; z < N; z++)
+                carve[x, z] += valley[x, z];
+        return carve;
+    }
+
+    static float BasinAt(Noise n, float wx, float wz)
+    {
+        BaseHeight(n, wx, wz, out _, out float basin);
+        return basin;
+    }
+
+    /// Rivers are drowned canyons, like the real Vid Flumina: liquid flat at the level of what they flow into
+    /// (their sea, or the main river at a confluence, which is the same sea), filling the gorge upstream as far
+    /// as its floor can be cut to the river's depth under that level by at most RiverMaxCut. A flat surface has
+    /// no slope for the liquid to run down or spill sideways from. The canyon ends in a headwall below the dry
+    /// gorge, like a fjord (the slope limit that runs next keeps it from being sheer).
+    const float RiverMaxCut = 60;
+
+    static List<River> GradeBeds(float[,] h, List<Course> courses)
+    {
+        var rivers = new List<River>();
+        foreach (var c in courses)
+        {
+            if (c.Liquid <= 0 || c.Pts.Count < 2) continue;
+            int count = c.Pts.Count;
+            var nat = c.Pts.Select(p => BedAt(h, p)).ToArray();
+
+            float level = c.Sea;
+            if (c.Into >= 0)
+            {
+                var main = rivers.FirstOrDefault(r => r.Course.Channel == c.Into);
+                int at = main == null ? -1 : Nearest(main.Course.Pts, c.Pts[^1]);
+                if (main == null || at < main.Head) { Log($"river of channel {c.Channel}: joins a dry stretch, left dry"); continue; }
+                level = main.Level;
+            }
+
+            // The canyon: from the mouth up while the floor can be cut down to the river's bed.
+            var bed = new float[count];
+            Array.Fill(bed, float.NaN);
+            float floor = level - c.Liquid;
+            int head = count;
+            while (head > 0 && nat[head - 1] - floor <= RiverMaxCut) { head--; bed[head] = floor; }
+            if (count - head < 2) { Log($"river of channel {c.Channel}: no room for a canyon, left dry"); continue; }
+            float most = 0;
+            CutRiver(h, c, nat, bed);
+            rivers.Add(new River(c, head, level));
+            for (int i = head; i < count; i++) most = MathF.Max(most, nat[i] - bed[i]);
+            float length = 0;
+            for (int i = head; i + 1 < count; i++) length += Dist(c.Pts[i].x, c.Pts[i].z, c.Pts[i + 1].x, c.Pts[i + 1].z);
+            Log($"river of channel {c.Channel}: flat at {level:F0} m for {length:F0} m, head at ({c.Pts[head].x:F0}, {c.Pts[head].z:F0}), bed cut up to {most:F1} m");
+        }
+        return rivers;
+    }
+
+    static int Nearest(List<(float x, float z)> pts, (float x, float z) p)
+    {
+        int best = 0;
+        for (int i = 1; i < pts.Count; i++)
+            if (Dist(pts[i].x, pts[i].z, p.x, p.z) < Dist(pts[best].x, pts[best].z, p.x, p.z)) best = i;
+        return best;
+    }
+
+    /// Cuts a course's floor down to bedAt (per point; NaN = leave it): each pixel takes the cut of the nearest
+    /// point of the course (interpolated along its segment) with the channel's cross-section, and the flat floor
+    /// is set to the bed exactly. Hollows below it are left. The cut only ever lowers ground, so a tributary
+    /// cuts freely into its main river's gorge where they meet.
+    static void CutRiver(float[,] h, Course c, float[] nat, float[] bedAt)
+    {
+        var near = new float[N, N];
+        var cut = new float[N, N];
+        var bed = new float[N, N];
+        var flat = new float[N, N];
+        for (int x = 0; x < N; x++) for (int z = 0; z < N; z++) near[x, z] = float.MaxValue;
+        for (int i = 0; i + 1 < c.Pts.Count; i++)
+        {
+            if (float.IsNaN(bedAt[i]) || float.IsNaN(bedAt[i + 1])) continue;
+            float b0 = bedAt[i], b1 = bedAt[i + 1];
+            float c0 = MathF.Max(0, nat[i] - b0), c1 = MathF.Max(0, nat[i + 1] - b1);
+            float hw = c.HalfWidth * (0.7f + 0.5f * i / c.Pts.Count);
+            var a = c.Pts[i];
+            var b = c.Pts[i + 1];
+            float vx = b.x - a.x, vz = b.z - a.z, len2 = MathF.Max(1e-6f, vx * vx + vz * vz);
+            int x0 = (int)(MathF.Min(a.x, b.x) - hw) + Half, x1 = (int)(MathF.Max(a.x, b.x) + hw) + Half;
+            int z0 = (int)(MathF.Min(a.z, b.z) - hw) + Half, z1 = (int)(MathF.Max(a.z, b.z) + hw) + Half;
+            for (int x = Math.Max(0, x0); x <= Math.Min(N - 1, x1); x++)
+                for (int z = Math.Max(0, z0); z <= Math.Min(N - 1, z1); z++)
+                {
+                    float d = SegmentDist(x - Half, z - Half, a, b);
+                    if (d >= hw || d >= near[x, z]) continue;
+                    near[x, z] = d;
+                    float t = Math.Clamp(((x - Half - a.x) * vx + (z - Half - a.z) * vz) / len2, 0, 1), r = d / hw;
+                    cut[x, z] = (c0 + (c1 - c0) * t) * Smoothstep(1.0f, c.Wall, r);
+                    bed[x, z] = b0 + (b1 - b0) * t;
+                    flat[x, z] = Smoothstep(c.Wall + 0.15f, c.Wall, r);
+                }
+        }
+        for (int x = 0; x < N; x++)
+            for (int z = 0; z < N; z++)
+            {
+                if (near[x, z] == float.MaxValue) continue;
+                float v = h[x, z] - cut[x, z];
+                h[x, z] = Lerp(v, MathF.Min(v, bed[x, z]), flat[x, z]);
+            }
+    }
+
+    /// The liquid along each river: flat, filling the floor and a little up the walls.
+    static List<Water.RiverPoint> RiverPoints(List<River> rivers)
+    {
+        var list = new List<Water.RiverPoint>();
+        foreach (var rv in rivers)
+        {
+            var c = rv.Course;
+            for (int i = rv.Head; i < c.Pts.Count; i++)
+            {
+                float hw = c.HalfWidth * (0.7f + 0.5f * i / c.Pts.Count) * (c.Wall + 0.3f);
+                list.Add(new Water.RiverPoint(c.Pts[i].x, c.Pts[i].z, rv.Level, hw));
+            }
+        }
+        return list;
+    }
+
+    /// Bed height under a course point: the lowest ground within 3 m.
+    static float BedAt(float[,] h, (float x, float z) p)
+    {
+        float m = float.MaxValue;
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++)
+            {
+                int x = Math.Clamp((int)p.x + dx + Half, 0, N - 1), z = Math.Clamp((int)p.z + dz + Half, 0, N - 1);
+                m = MathF.Min(m, h[x, z]);
+            }
+        return m;
+    }
+
+    /// Resamples a course every 8 m and meanders it sideways; the ends stay put so joins connect.
+    static List<(float x, float z)> Meander(Noise n, (float x, float z)[] points, float key, float amplitude)
+    {
+        var pts = new List<(float x, float z)>();
+        float total = 0;
+        for (int i = 0; i + 1 < points.Length; i++) total += Dist(points[i].x, points[i].z, points[i + 1].x, points[i + 1].z);
+        float s = 0;
+        for (int i = 0; i + 1 < points.Length; i++)
+        {
+            var (ax, az) = points[i];
+            var (bx, bz) = points[i + 1];
+            float len = Dist(ax, az, bx, bz);
+            float nx = -(bz - az) / len, nz = (bx - ax) / len;
+            for (float t = 0; t < len; t += 8, s += 8)
+            {
+                float fade = Smoothstep(0, 150, s) * Smoothstep(0, 150, total - s);
+                float off = fade * (amplitude * n.Perlin(s / 260f, key) + 12 * n.Perlin(s / 70f, key + 0.5f));
+                pts.Add((ax + (bx - ax) * t / len + nx * off, az + (bz - az) * t / len + nz * off));
+            }
+        }
+        pts.Add(points[^1]);
+        return pts;
+    }
+
+    /// Carves a polyline into target (max-combined). wall: 0 = rounded V, larger = flatter bed and steeper walls.
+    static void Stamp(float[,] target, List<(float x, float z)> pts, float depth, float halfWidth, float wall)
+    {
+        for (int i = 0; i + 1 < pts.Count; i++)
+        {
+            float k = (float)i / pts.Count;
+            float hw = halfWidth * (0.7f + 0.5f * k);
+            float head = 0.25f + 0.75f * Smoothstep(0, 0.2f, k); // gorges deepen downstream from their heads
+            var a = pts[i];
+            var b = pts[i + 1];
+            int x0 = (int)(MathF.Min(a.x, b.x) - hw) + Half, x1 = (int)(MathF.Max(a.x, b.x) + hw) + Half;
+            int z0 = (int)(MathF.Min(a.z, b.z) - hw) + Half, z1 = (int)(MathF.Max(a.z, b.z) + hw) + Half;
+            for (int x = Math.Max(0, x0); x <= Math.Min(N - 1, x1); x++)
+                for (int z = Math.Max(0, z0); z <= Math.Min(N - 1, z1); z++)
+                {
+                    float d = SegmentDist(x - Half, z - Half, a, b);
+                    float v = depth * head * Smoothstep(1.0f, wall, d / hw);
+                    if (v > target[x, z]) target[x, z] = v;
+                }
+        }
+    }
+
+    /// Lowers every cell to at most (neighbour + maxSlope * distance): a chamfer distance transform run
+    /// in forward and backward sweeps until nothing changes.
+    static void LimitSlope(float[,] h, float maxSlope)
+    {
+        float d1 = maxSlope, d2 = maxSlope * MathF.Sqrt(2);
+        for (int iter = 0; iter < 20; iter++)
+        {
+            long changed = 0;
+            for (int x = 0; x < N; x++)
+                for (int z = 0; z < N; z++)
+                {
+                    float v = h[x, z], m = v;
+                    if (x > 0) m = MathF.Min(m, h[x - 1, z] + d1);
+                    if (z > 0) m = MathF.Min(m, h[x, z - 1] + d1);
+                    if (x > 0 && z > 0) m = MathF.Min(m, h[x - 1, z - 1] + d2);
+                    if (x > 0 && z < N - 1) m = MathF.Min(m, h[x - 1, z + 1] + d2);
+                    if (m < v) { h[x, z] = m; changed++; }
+                }
+            for (int x = N - 1; x >= 0; x--)
+                for (int z = N - 1; z >= 0; z--)
+                {
+                    float v = h[x, z], m = v;
+                    if (x < N - 1) m = MathF.Min(m, h[x + 1, z] + d1);
+                    if (z < N - 1) m = MathF.Min(m, h[x, z + 1] + d1);
+                    if (x < N - 1 && z < N - 1) m = MathF.Min(m, h[x + 1, z + 1] + d2);
+                    if (x < N - 1 && z > 0) m = MathF.Min(m, h[x + 1, z - 1] + d2);
+                    if (m < v) { h[x, z] = m; changed++; }
+                }
+            Log($"  pass {iter + 1}: {changed} cells lowered");
+            if (changed == 0) break;
+        }
+    }
+
+    static float[,] Blur(float[,] src)
+    {
+        var dst = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                float sum = 0; int cnt = 0;
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        int ix = x + dx, iz = z + dz;
+                        if (ix < 0 || iz < 0 || ix >= N || iz >= N) continue;
+                        sum += src[ix, iz]; cnt++;
+                    }
+                dst[x, z] = sum / cnt;
+            }
+        });
+        return dst;
+    }
+
+    static void Stats(float[,] h)
+    {
+        float min = float.MaxValue, max = float.MinValue;
+        foreach (float v in h) { min = MathF.Min(min, v); max = MathF.Max(max, v); }
+        Log($"height range {min:F1} .. {max:F1} m");
+        if (min < 8) throw new InvalidOperationException("terrain dips below the importer minimum of 8 m");
+    }
+
+    static float Slope(float[,] h, int x, int z)
+    {
+        int x0 = Math.Max(0, x - 1), x1 = Math.Min(N - 1, x + 1), z0 = Math.Max(0, z - 1), z1 = Math.Min(N - 1, z + 1);
+        float dx = (h[x1, z] - h[x0, z]) / (x1 - x0), dz = (h[x, z1] - h[x, z0]) / (z1 - z0);
+        return MathF.Sqrt(dx * dx + dz * dz);
+    }
+
+    // ------------------------------------------------------------------ surface
+
+    /// Surface band node type per column: Crust (rock detail set) on slopes, Dirt (ground detail set)
+    /// on sand and lakebeds, both in between. Macro is always set so the macro textures apply.
+    static byte[,] SurfaceTypes(Noise n, float[,] h, float[,] sand)
+    {
+        var t = new byte[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                float rock = Slope(h, x, z) * 1.6f + 0.35f * n.Fbm((x - Half) / 250f, (z - Half) / 250f, 3) - sand[x, z] * 0.8f;
+                t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
+            }
+        });
+        return t;
+    }
+
+    static Image Minimap(float[,] h)
+    {
+        const int size = 512;
+        int step = N / size;
+        float min = float.MaxValue, max = float.MinValue;
+        foreach (float v in h) { min = MathF.Min(min, v); max = MathF.Max(max, v); }
+        var img = new Image(size, size, 4);
+        var light = Normalize(-1, 1, 1.2f); // from the north-west
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size; px++)
+            {
+                int x = px * step + step / 2, z = (size - 1 - py) * step + step / 2;
+                int xa = Math.Max(0, x - step), xb = Math.Min(N - 1, x + step);
+                int za = Math.Max(0, z - step), zb = Math.Min(N - 1, z + step);
+                float dx = (h[xb, z] - h[xa, z]) / (xb - xa), dz = (h[x, zb] - h[x, za]) / (zb - za);
+                var nrm = Normalize(-dx * 2.5f, -dz * 2.5f, 1);
+                float shade = Math.Clamp(nrm.x * light.x + nrm.y * light.y + nrm.z * light.z, 0, 1);
+                float elev = (h[x, z] - min) / (max - min);
+                float v = Math.Clamp(0.25f + 0.6f * shade + 0.2f * elev, 0, 1);
+                img[px, py, 0] = v;
+                img[px, py, 1] = v * 0.93f;
+                img[px, py, 2] = v * 0.82f;
+                img[px, py, 3] = 1;
+            }
+        return img;
+    }
+
+    /// Macro albedo, 1 m per pixel, in the same dark 0..0.125 range as the tuned Europa-based map:
+    /// brighter on sand and lakebeds, darker on rock. Each terrain class gets a hue around that brightness:
+    /// warm grey rock, tan plains, darker red-brown dune sand, pale yellowish evaporite on lakebeds.
+    /// Dithered, because the whole map only spans 32 of the 256 levels.
+    static Image Colormap(Noise n, float[,] h, float[,] sand)
+    {
+        const int size = 4096;
+        int step = N / size;
+        var img = new Image(size, size, 3);
+        Parallel.For(0, size, py =>
+        {
+            for (int px = 0; px < size; px++)
+            {
+                int x = px * step, z = (size - 1 - py) * step;
+                float wx = x - Half, wz = z - Half;
+                float flat = 1 - Smoothstep(0.15f, 0.8f, Slope(h, x, z));
+                float v = 0.035f + 0.09f * Math.Clamp(0.5f * flat + 0.6f * sand[x, z], 0, 1);
+                v += 0.008f * n.Fbm(wx / 120f, wz / 120f, 3);
+
+                BaseHeight(n, wx, wz, out _, out float basin);
+                float dune = Math.Clamp(sand[x, z] - basin, 0, 1);
+                float rock = 1 - flat;
+                // class weights -> tint (multiplies the grey level, about 1 on average)
+                float wRock = rock * (1 - basin), wDune = dune * flat, wBasin = basin * flat;
+                float wPlain = MathF.Max(0, 1 - wRock - wDune - wBasin);
+                float sum = wRock + wDune + wBasin + wPlain;
+                float tr = (wRock * 1.06f + wPlain * 1.16f + wDune * 1.22f + wBasin * 1.06f) / sum;
+                float tg = (wRock * 0.99f + wPlain * 1.00f + wDune * 0.93f + wBasin * 1.03f) / sum;
+                float tb = (wRock * 0.95f + wPlain * 0.80f + wDune * 0.74f + wBasin * 0.86f) / sum;
+                v *= (wRock + wPlain + wDune * 0.72f + wBasin) / sum;
+                // broad hue drift so large areas do not read as one flat colour
+                float drift = 0.06f * n.Fbm(wx / 700f + 31, wz / 700f - 17, 3);
+                tr *= 1 + drift; tb *= 1 - drift;
+
+                float dither = (DitherHash(px, py) - 0.5f) / 255f;
+                img[px, py, 0] = Math.Clamp(v * tr + dither, 0, 0.14f);
+                img[px, py, 1] = Math.Clamp(v * tg + dither, 0, 0.14f);
+                img[px, py, 2] = Math.Clamp(v * tb + dither, 0, 0.14f);
+            }
+        });
+        return img;
+    }
+
+    static float DitherHash(int x, int y)
+    {
+        uint k = (uint)(x * 73856093 ^ y * 19349663);
+        k = (k ^ (k >> 13)) * 1274126177u;
+        return ((k ^ (k >> 16)) & 0xFFFF) / 65536f;
+    }
+
+    /// Tangent-space macro normals, R = -dh/dx, G = -dh/dz (north up), same convention as Europa's map.
+    static Image NormalMap(float[,] h)
+    {
+        const int size = 2048;
+        int step = N / size;
+        var img = new Image(size, size, 4);
+        Parallel.For(0, size, py =>
+        {
+            for (int px = 0; px < size; px++)
+            {
+                int x = px * step, z = (size - 1 - py) * step;
+                int xa = Math.Max(0, x - step), xb = Math.Min(N - 1, x + step);
+                int za = Math.Max(0, z - step), zb = Math.Min(N - 1, z + step);
+                float dx = (h[xb, z] - h[xa, z]) / (xb - xa), dz = (h[x, zb] - h[x, za]) / (zb - za);
+                var nrm = Normalize(-dx, -dz, 1);
+                img[px, py, 0] = nrm.x * 0.5f + 0.5f;
+                img[px, py, 1] = nrm.y * 0.5f + 0.5f;
+                img[px, py, 2] = nrm.z * 0.5f + 0.5f;
+                img[px, py, 3] = 1;
+            }
+        });
+        return img;
+    }
+
+    // ------------------------------------------------------------------ regions
+
+    /// World position of region texture pixel (px, row).
+    static (float x, float z) RegionPixelToWorld(int px, int row, int size)
+    {
+        float m = (float)N / size;
+        return (px * m - Half, (size - 1 - row) * m - Half);
+    }
+
+    static bool IsPlayable(Image mission, float wx, float wz)
+    {
+        int px = Math.Clamp((int)((wx + Half) / N * mission.Width), 0, mission.Width - 1);
+        int row = mission.Height - 1 - Math.Clamp((int)((wz + Half) / N * mission.Height), 0, mission.Height - 1);
+        return mission[px, row, 1] > 0.5f && mission[px, row, 0] < 0.5f && mission[px, row, 2] < 0.5f;
+    }
+
+    static Image NamedRegionMap(Noise n, Image mission)
+    {
+        var img = new Image(RegionTexSize, RegionTexSize, 3);
+        var counts = new int[NamedRegions.Length];
+        for (int row = 0; row < RegionTexSize; row++)
+            for (int px = 0; px < RegionTexSize; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, RegionTexSize);
+                NamedRegion pick;
+                if (!IsPlayable(mission, wx, wz))
+                {
+                    pick = MathF.Abs(wx) > MathF.Abs(wz)
+                        ? (wx > 0 ? Outlands[1] : Outlands[3])
+                        : (wz > 0 ? Outlands[0] : Outlands[2]);
+                }
+                else
+                {
+                    int bi = NamedIndex(n, wx, wz);
+                    pick = NamedRegions[bi];
+                    counts[bi]++;
+                }
+                img[px, row, 0] = pick.R / 255f; img[px, row, 1] = pick.G / 255f; img[px, row, 2] = pick.B / 255f;
+            }
+        for (int i = 0; i < NamedRegions.Length; i++)
+            if (counts[i] < 200) throw new InvalidOperationException($"named region {NamedRegions[i].Name} is too small ({counts[i]} px)");
+        return img;
+    }
+
+    /// Domain warp of the named regions.
+    static (float x, float z) RegionWarp(Noise n, float wx, float wz) =>
+        (wx + 160 * n.Fbm(wx / 700f + 11, wz / 700f, 4), wz + 160 * n.Fbm(wx / 700f, wz / 700f + 23, 4));
+
+    /// Named region under a world position, ignoring the playable area (outlands continue the region next to them).
+    static int NamedIndex(Noise n, float wx, float wz)
+    {
+        var (qx, qz) = RegionWarp(n, wx, wz);
+        int bi = 0;
+        float best = float.MaxValue;
+        for (int i = 0; i < NamedRegions.Length; i++)
+        {
+            float d = Dist(qx, qz, NamedRegions[i].X, NamedRegions[i].Z) / NamedRegions[i].Scale;
+            if (d < best) { best = d; bi = i; }
+        }
+        return bi;
+    }
+
+    /// Deep mining map: each named region cut into patches (k-means cells, so they come out even), the corner
+    /// regions cut into three around their landmark, then OreShapes drawn on top. Returns the map and the ore per pixel.
+    static (Image img, int[,] ore) DeepMiningMap(Noise n, int seed, List<Poi> pois, Image mission, List<Spawn> spawns)
+    {
+        const int S = RegionTexSize;
+        int Ore(string id) => Array.FindIndex(DeepMining, d => d.Id == id) is var i && i >= 0 ? i
+            : throw new InvalidOperationException($"no deep mining profile {id}");
+        // Patch borders wiggle on a finer warp than the named regions'.
+        (float x, float z) Warp(float wx, float wz) =>
+            (wx + 70 * n.Fbm(wx / 300f + 41, wz / 300f, 3), wz + 70 * n.Fbm(wx / 300f, wz / 300f - 17, 3));
+
+        var region = new int[S, S];
+        var q = new (float x, float z)[S, S];
+        Parallel.For(0, S, row =>
+        {
+            for (int px = 0; px < S; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, S);
+                region[px, row] = NamedIndex(n, wx, wz);
+                q[px, row] = Warp(wx, wz);
+            }
+        });
+
+        var rng = new Random(seed * 31 + 7);
+        var seeds = new List<(int region, float x, float z, int ore)>();
+        for (int r = 0; r < NamedRegions.Length; r++)
+        {
+            string key = NamedRegions[r].Key;
+            if (!RegionOres.TryGetValue(key, out var ores)) throw new InvalidOperationException($"no deep mining ores for {key}");
+            var corner = OreCorners.FirstOrDefault(c => c.Region == key);
+            (float x, float z) cq = default;
+            if (corner != null)
+            {
+                // Three seeds evenly round the landmark (in warped space) put the patches' meeting point right on it.
+                var poi = pois.Single(p => p.Key == corner.Poi);
+                if (NamedIndex(n, poi.X, poi.Z) != r) throw new InvalidOperationException($"corner {corner.Poi} is not in {key}");
+                cq = Warp(poi.X, poi.Z);
+                foreach (var (deg, patchOre) in corner.Patches)
+                {
+                    float a = deg * MathF.PI / 180f;
+                    seeds.Add((r, cq.x + corner.Radius * MathF.Cos(a), cq.z + corner.Radius * MathF.Sin(a), Ore(patchOre)));
+                }
+            }
+            var pts = new List<(float x, float z)>();
+            for (int row = 0; row < S; row++)
+                for (int px = 0; px < S; px++)
+                    if (region[px, row] == r && (corner == null || Dist(q[px, row].x, q[px, row].z, cq.x, cq.z) > corner.Radius * 2.2f))
+                        pts.Add(q[px, row]);
+            int k = RegionPatches.TryGetValue(key, out int fixedCount) ? fixedCount
+                : Math.Clamp((int)MathF.Round(pts.Count / PatchPixels), corner == null ? 1 : 0, ores.Length);
+            if (k == 0 || pts.Count == 0) continue;
+            // Farthest-point start, then a few Lloyd steps.
+            var centres = new List<(float x, float z)> { pts[rng.Next(pts.Count)] };
+            while (centres.Count < k)
+                centres.Add(pts.MaxBy(p => centres.Min(c => Dist(p.x, p.z, c.x, c.z))));
+            for (int it = 0; it < 8; it++)
+            {
+                var sum = new (double x, double z, int c)[k];
+                foreach (var p in pts)
+                {
+                    int bi = 0;
+                    for (int i = 1; i < k; i++)
+                        if (Dist(p.x, p.z, centres[i].x, centres[i].z) < Dist(p.x, p.z, centres[bi].x, centres[bi].z)) bi = i;
+                    sum[bi] = (sum[bi].x + p.x, sum[bi].z + p.z, sum[bi].c + 1);
+                }
+                for (int i = 0; i < k; i++)
+                    if (sum[i].c > 0) centres[i] = ((float)(sum[i].x / sum[i].c), (float)(sum[i].z / sum[i].c));
+            }
+            for (int i = 0; i < k; i++) seeds.Add((r, centres[i].x, centres[i].z, Ore(ores[i])));
+        }
+
+        var ore = new int[S, S];
+        Parallel.For(0, S, row =>
+        {
+            for (int px = 0; px < S; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, S);
+                var (qx, qz) = q[px, row];
+                int r = region[px, row], pick = -1;
+                float best = float.MaxValue;
+                foreach (var s in seeds)
+                {
+                    if (s.region != r) continue;
+                    float d = Dist(qx, qz, s.x, s.z);
+                    if (d < best) { best = d; pick = s.ore; }
+                }
+                // Landform deposits, edges wobbled a little.
+                for (int i = 0; i < OreShapes.Length; i++)
+                {
+                    var sh = OreShapes[i];
+                    bool inside;
+                    if (sh.Line == null)
+                    {
+                        float dx = wx - sh.X, dz = wz - sh.Z, len = MathF.Max(MathF.Sqrt(dx * dx + dz * dz), 1e-3f);
+                        inside = len < sh.R * (1 + 0.15f * n.Perlin(dx / len * 1.5f + i * 7.1f, dz / len * 1.5f - i * 3.3f));
+                    }
+                    else
+                    {
+                        float d = float.MaxValue;
+                        for (int j = 0; j + 1 < sh.Line.Length; j++) d = MathF.Min(d, SegmentDist(wx, wz, sh.Line[j], sh.Line[j + 1]));
+                        inside = d < sh.R * (1 + 0.3f * n.Perlin(wx / 150f + i * 5.7f, wz / 150f));
+                    }
+                    if (inside) pick = Ore(sh.Ore);
+                }
+                ore[px, row] = pick;
+            }
+        });
+
+        var img = new Image(S, S, 3);
+        for (int row = 0; row < S; row++)
+            for (int px = 0; px < S; px++)
+            {
+                var c = DeepMining[ore[px, row]];
+                img[px, row, 0] = c.R / 255f; img[px, row, 1] = c.G / 255f; img[px, row, 2] = c.B / 255f;
+            }
+
+        // Each corner must show all three of its ores right round the landmark (nothing drawn over it).
+        foreach (var c in OreCorners)
+        {
+            var poi = pois.Single(p => p.Key == c.Poi);
+            var round = new SortedSet<string>();
+            for (int a = 0; a < 16; a++)
+            {
+                float wx = poi.X + 48 * MathF.Cos(a * MathF.PI / 8), wz = poi.Z + 48 * MathF.Sin(a * MathF.PI / 8);
+                int px = Math.Clamp((int)((wx + Half) * S / N), 0, S - 1), row = Math.Clamp(S - 1 - (int)((wz + Half) * S / N), 0, S - 1);
+                round.Add(DeepMining[ore[px, row]].Id);
+            }
+            var want = new SortedSet<string>(c.Patches.Select(p => p.Ore));
+            Log($"deep mining round {poi.Name}: {string.Join(", ", round)}");
+            if (!round.SetEquals(want)) throw new InvalidOperationException($"corner {c.Poi} shows {string.Join(", ", round)}, want {string.Join(", ", want)}");
+        }
+
+        var (area, patches) = OreStats(ore, mission);
+        float playable = area.Sum();
+        for (int i = 0; i < DeepMining.Length; i++)
+        {
+            Log($"deep mining {DeepMining[i].Id}: {100f * area[i] / playable:F1}% of the playable area, {patches[i]} patches");
+            if (patches[i] < 2) throw new InvalidOperationException($"deep mining {DeepMining[i].Id} turns up in {patches[i]} places, want at least 2");
+        }
+        foreach (var s in spawns)
+        {
+            var near = new SortedSet<string>();
+            for (int row = 0; row < S; row++)
+                for (int px = 0; px < S; px++)
+                {
+                    var (wx, wz) = RegionPixelToWorld(px, row, S);
+                    if (Dist(wx, wz, s.X, s.Z) < 400) near.Add(DeepMining[ore[px, row]].Id);
+                }
+            Log($"deep mining within 400 m of {s.Name}: {string.Join(", ", near)}");
+        }
+        return (img, ore);
+    }
+
+    /// Playable pixels per ore, and how many separate patches (over 40 pixels) of it there are.
+    static (int[] area, int[] patches) OreStats(int[,] ore, Image mission)
+    {
+        const int S = RegionTexSize;
+        var area = new int[DeepMining.Length];
+        var patches = new int[DeepMining.Length];
+        var seen = new bool[S, S];
+        var stack = new Stack<(int x, int y)>();
+        for (int row = 0; row < S; row++)
+            for (int px = 0; px < S; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, S);
+                if (!IsPlayable(mission, wx, wz)) { seen[px, row] = true; continue; }
+                area[ore[px, row]]++;
+            }
+        for (int row = 0; row < S; row++)
+            for (int px = 0; px < S; px++)
+            {
+                if (seen[px, row]) continue;
+                int o = ore[px, row], size = 0;
+                seen[px, row] = true;
+                stack.Push((px, row));
+                while (stack.Count > 0)
+                {
+                    var (x, y) = stack.Pop();
+                    size++;
+                    foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                        if (nx >= 0 && ny >= 0 && nx < S && ny < S && !seen[nx, ny] && ore[nx, ny] == o)
+                        { seen[nx, ny] = true; stack.Push((nx, ny)); }
+                }
+                if (size > 40) patches[o]++;
+            }
+        return (area, patches);
+    }
+
+    sealed record Poi(string Key, string Name, string Description, float X, float Z, int R, int G, int B);
+
+    const float PoiRadius = 56;
+
+    /// One POI per landform; the text tells what the real one is.
+    static List<Poi> FindPois(float[,] h, float[,] sand, Image mission, List<Spawn> spawns)
+    {
+        (float x, float z) ArgMax(Func<float, float, bool> inside, Func<int, int, float> score)
+        {
+            float best = float.MinValue;
+            (float, float) at = (float.NaN, float.NaN);
+            for (int x = 0; x < N; x += 4)
+                for (int z = 0; z < N; z += 4)
+                {
+                    float wx = x - Half, wz = z - Half;
+                    if (!IsPlayable(mission, wx, wz) || !inside(wx, wz)) continue;
+                    float v = score(x, z);
+                    if (v > best) { best = v; at = (wx, wz); }
+                }
+            if (float.IsNaN(at.Item1)) throw new InvalidOperationException("POI search found no candidate");
+            return at;
+        }
+        float High(int x, int z) => h[x, z];
+        float Low(int x, int z) => -h[x, z];
+
+        var roof = ArgMax((x, z) => SegmentDist(x, z, MithrimA, MithrimB) < 350, High);
+        var crest = ArgMax((x, z) => Dist(x, z, MegaDune.x, MegaDune.z) < 250, High);
+        var tor = ArgMax((x, z) => x > 1000 && MathF.Abs(z) < 1100 && Dist(x, z, Selk.Cx, Selk.Cz) > 500, High);
+        var mayda = (MaydaSummit.Cx - 50 * 0.766f, MaydaSummit.Cz - 50 * 0.643f);
+        var deep = ArgMax((x, z) => Dist(x, z, KrakenS.Cx, KrakenS.Cz) < 220, Low);
+        var pit = ArgMax((x, z) => Dist(x, z, SotraPit.Cx, SotraPit.Cz) < 40, Low);
+        // A mesa top deep inside the labyrinth
+        var mesa = ArgMax((x, z) => Dist(x, z, -1450, -1300) < 220, High);
+        // Flat sandy interdune south of Selk, like Dragonfly's first landing site
+        var field = ArgMax((x, z) => Dist(x, z, 1200, -1150) < 200,
+            (x, z) => sand[x, z] - 0.15f * Roughness(h, x - Half, z - Half));
+        float mohiniA = Flows[0].AngleDeg * MathF.PI / 180f;
+        var mohini = (Flows[0].X + 280 * MathF.Cos(mohiniA), Flows[0].Z + 280 * MathF.Sin(mohiniA));
+        float breachA = SelkBreachDeg * MathF.PI / 180f;
+        var breach = (Selk.Cx + Selk.R * 1.05f * MathF.Cos(breachA), Selk.Cz + Selk.R * 1.05f * MathF.Sin(breachA));
+        var toCentre = Normalize(-Menrva.x, 0, -Menrva.z);
+        var ring = (Menrva.x + MenrvaInner * toCentre.x, Menrva.z + MenrvaInner * toCentre.z);
+        var throat = ((StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2);
+
+        var list = new (string Key, string Name, string Desc, (float x, float z) At)[]
+        {
+            ("RoofOfTitan", "Roof of Titan",
+                "Titan's highest peaks, buckled up as the crust shrank", roof),
+            ("DoomMons", "Doom Mons",
+                "An ice volcano that may have erupted slush", DoomMons),
+            ("SotraPatera", "Sotra Patera",
+                "The deepest known pit on Titan", pit),
+            ("MohiniFluctus", "Mohini Fluctus",
+                "Frozen tongues of slush from Doom Mons", mohini),
+            ("SelkMeltLake", "Selk Melt Lake",
+                "Impact melt: once a lake of liquid water", (Selk.Cx - 110, Selk.Cz + 40)),
+            ("SelkBreach", "Selk Breach",
+                "A river cut through the rim: the easy way in", breach),
+            ("DragonflyField", "Dragonfly Field",
+                "Landing site of NASA's Dragonfly rotorcraft", field),
+            ("KsaCrater", "Ksa Crater",
+                "A young crater the dunes have not yet buried", (Ksa.Cx, Ksa.Cz)),
+            ("SoiCrater", "Soi Crater",
+                "Rare on Titan: the thick air stops most meteors", (Soi.Cx, Soi.Cz)),
+            ("WinnipegPits", "Winnipeg Lacus",
+                "Crater lakes, maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
+            ("KrakenDeep", "Kraken Deep",
+                "Deepest point of Kraken Mare, 20 m under methane", deep),
+            ("ThroatOfKraken", "Throat of Kraken",
+                "Shallow strait joining Kraken's two basins", throat),
+            ("MaydaInsula", "Mayda Insula",
+                "The first island named on another world", mayda),
+            ("MagicIslands", "Magic Islands",
+                "Mounds left by nitrogen fizzing out of the sea", MagicIslands),
+            ("VidGorges", "Vid Gorges",
+                "Gorges carved by rivers of liquid methane", VidConfluence),
+            ("ElivagarDelta", "Elivagar Delta",
+                "Ice pebbles dumped where rivers meet the sea", Delta),
+            ("BeletCrest", "Belet Crest",
+                "Dunes of frozen hydrocarbons, not sand", crest),
+            ("XanaduTor", "Xanadu Tor",
+                "Xanadu: first surface feature seen on Titan", tor),
+            ("SikunLabyrinth", "Sikun Labyrinth",
+                "A plateau dissolved into a maze by methane rain", mesa),
+            ("HuygensRest", "Huygens Rest",
+                "Ice cobbles like those Huygens landed on in 2005", HuygensAt),
+            ("MenrvaRing", "Menrva Ring",
+                "Rim of Menrva, Titan's largest crater", ring),
+        };
+
+        var pois = new List<Poi>();
+        for (int i = 0; i < list.Length; i++)
+        {
+            var p = list[i];
+            if (!IsPlayable(mission, p.At.x, p.At.z))
+                throw new InvalidOperationException($"POI {p.Key} is outside the playable area");
+            // The discovery popup shows the description on one line; longer text runs off the screen.
+            if (p.Desc.Length > 60)
+                throw new InvalidOperationException($"POI {p.Key} description is {p.Desc.Length} characters, keep it to 60");
+            foreach (var s in spawns)
+                if (Dist(p.At.x, p.At.z, s.X, s.Z) < PoiRadius * 2.5f)
+                    throw new InvalidOperationException($"POI {p.Key} is on top of spawn {s.Key}");
+            foreach (var q in pois)
+                if (Dist(p.At.x, p.At.z, q.X, q.Z) < PoiRadius * 2.5f)
+                    throw new InvalidOperationException($"POI {p.Key} overlaps {q.Key}");
+            // Unique colour per POI; black means none.
+            pois.Add(new Poi(p.Key, p.Name, p.Desc, MathF.Round(p.At.x), MathF.Round(p.At.z), (i + 1) * 10, 200, 255 - (i + 1) * 10));
+        }
+        return pois;
+    }
+
+    static Image PoiMap(List<Poi> pois)
+    {
+        var img = new Image(RegionTexSize, RegionTexSize, 3); // black = no POI
+        const float radius = PoiRadius;
+        for (int row = 0; row < RegionTexSize; row++)
+            for (int px = 0; px < RegionTexSize; px++)
+            {
+                var (wx, wz) = RegionPixelToWorld(px, row, RegionTexSize);
+                foreach (var p in pois)
+                    if (Dist(wx, wz, p.X, p.Z) <= radius)
+                    {
+                        img[px, row, 0] = p.R / 255f; img[px, row, 1] = p.G / 255f; img[px, row, 2] = p.B / 255f;
+                    }
+            }
+        return img;
+    }
+
+    sealed record Spawn(string Key, string Name, string Description, float X, float Z, float Roughness, float Height);
+
+    /// Start locations sit in dramatic places; each gets a small levelled pad so a base can go down.
+    /// Low = search the lowest ground within 150 m (a canyon floor) instead of using the point as given.
+    sealed record SpawnSite(string Key, string Name, string Description, float X, float Z, float Pad, bool Low = false);
+
+    static readonly SpawnSite[] SpawnSites =
+    {
+        new("DragonflyFields", "Dragonfly Fields",
+            "Flat sandy interdunes at the eastern edge of the Belet Dune Sea, near where Dragonfly set down. The gentlest start on Titan.",
+            880, -1170, 40),
+        new("SelkCrater", "Selk Crater",
+            "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
+        new("MaydaInsula", "Mayda Insula",
+            "The north-east bench of Mayda Insula, the island standing out of Kraken Mare, looking across to the Elivagar delta.",
+            -975, -75, 32),
+        new("WinnipegPits", "Winnipeg Pits",
+            "Between the raised rims of the Winnipeg Lacus pits, each holding a small deep lake of methane.", -1450, -810, 32),
+        new("HuygensRest", "Huygens Rest",
+            "The cobble-strewn floodplain where the Huygens probe came to rest. Open, flat ground.", 380, -180, 40),
+        new("LigeiaShore", "Ligeia Shore",
+            "A terrace on the eastern shore of Ligeia Mare, between Ksa Crater and the Magic Islands.", 1240, 1030, 36),
+    };
+
+    static List<SpawnSite> ResolveSpawnSites(float[,] raw)
+    {
+        var list = new List<SpawnSite>();
+        foreach (var s in SpawnSites)
+        {
+            if (!s.Low) { list.Add(s); continue; }
+            float best = float.MaxValue, bx = s.X, bz = s.Z;
+            for (float dx = -150; dx <= 150; dx += 4)
+                for (float dz = -150; dz <= 150; dz += 4)
+                {
+                    if (dx * dx + dz * dz > 150 * 150) continue;
+                    int x = (int)(s.X + dx) + Half, z = (int)(s.Z + dz) + Half;
+                    // lowest ground that also has some room around it
+                    float v = raw[x, z] + 0.5f * Roughness(raw, s.X + dx, s.Z + dz);
+                    if (v < best) { best = v; bx = s.X + dx; bz = s.Z + dz; }
+                }
+            list.Add(s with { X = MathF.Round(bx), Z = MathF.Round(bz) });
+        }
+        return list;
+    }
+
+    /// Levels a disc of the given radius to the median height of its centre, blending out at the edge.
+    static void Pad(float[,] h, float wx, float wz, float radius)
+    {
+        int cx = (int)wx + Half, cz = (int)wz + Half, r = (int)radius;
+        var core = new List<float>();
+        for (int dx = -r / 2; dx <= r / 2; dx++)
+            for (int dz = -r / 2; dz <= r / 2; dz++)
+                if (dx * dx + dz * dz <= r * r / 4) core.Add(h[cx + dx, cz + dz]);
+        core.Sort();
+        float target = core[core.Count / 2];
+        for (int dx = -r; dx <= r; dx++)
+            for (int dz = -r; dz <= r; dz++)
+            {
+                float d = MathF.Sqrt(dx * dx + dz * dz);
+                if (d > radius) continue;
+                h[cx + dx, cz + dz] = Lerp(h[cx + dx, cz + dz], target, Smoothstep(radius, Math.Max(radius * 0.6f, 24), d));
+            }
+    }
+
+    static List<Spawn> FindSpawns(float[,] h, Image mission, List<SpawnSite> sites)
+    {
+        var list = new List<Spawn>();
+        foreach (var s in sites)
+        {
+            if (!IsPlayable(mission, s.X, s.Z)) throw new InvalidOperationException($"spawn {s.Key} is outside the playable area");
+            float rough = Roughness(h, s.X, s.Z);
+            if (rough > 1.5f) throw new InvalidOperationException($"spawn {s.Key} is not flat enough ({rough:F1} m)");
+            list.Add(new Spawn(s.Key, s.Name, s.Description, MathF.Round(s.X), MathF.Round(s.Z), rough, h[(int)s.X + Half, (int)s.Z + Half]));
+        }
+        return list;
+    }
+
+    /// Largest height difference to the centre within 16 m: a crude flatness score for a base site.
+    static float Roughness(float[,] h, float wx, float wz)
+    {
+        int cx = (int)wx + Half, cz = (int)wz + Half;
+        float c = h[cx, cz], worst = 0;
+        for (int dx = -16; dx <= 16; dx += 4)
+            for (int dz = -16; dz <= 16; dz += 4)
+            {
+                int x = Math.Clamp(cx + dx, 0, N - 1), z = Math.Clamp(cz + dz, 0, N - 1);
+                worst = MathF.Max(worst, MathF.Abs(h[x, z] - c));
+            }
+        return worst;
+    }
+
+    /// Writes the inputs of the in-game importer (console command "terraineditor") so the chunks can be
+    /// rebuilt with the official tool as a cross-check. The importer blurs itself, so the unblurred field
+    /// is exported. Its height formula is value * (Max - 128) + Min.
+    static void ExportForGameImporter(float[,] raw, byte[,] types, string dir)
+    {
+        const float min = 8;
+        float max = 0;
+        foreach (float v in raw) max = MathF.Max(max, v);
+        float range = MathF.Ceiling(max - min + 1);
+        // RFloat raw, top row = north (LoadRaw flips rows), terrain size 4096.
+        var bytes = new byte[N * N * 4];
+        for (int row = 0; row < N; row++)
+            for (int x = 0; x < N; x++)
+                BitConverter.TryWriteBytes(bytes.AsSpan(((row * N) + x) * 4), (raw[x, N - 1 - row] - min) / range);
+        File.WriteAllBytes(Path.Combine(dir, "heightmap_4096.raw"), bytes);
+
+        // Crust type map: grayscale > 2/3 = Crust, > 1/3 = Crust|Dirt, else Dirt.
+        var crust = new Image(N, N, 1);
+        for (int row = 0; row < N; row++)
+            for (int x = 0; x < N; x++)
+            {
+                byte t = types[x, N - 1 - row];
+                crust[x, row, 0] = t == 5 ? 1f : t == 7 ? 0.5f : 0f;
+            }
+        Png.Write(Path.Combine(dir, "crust_type_4096.png"), crust);
+        File.WriteAllText(Path.Combine(dir, "importer_settings.txt"),
+            $"terraineditor import settings for heightmap_4096.raw\nTerrain size: 4096\nMin height: {min}\nMax height: {range + 128}\nBlur radius: 1\nFill type: Dirt\nCrust type map: crust_type_4096.png\n");
+    }
+
+    // ------------------------------------------------------------------ outputs for review
+
+    /// Hillshade of a square of side extent (m) centred on world (cx, cz), north up.
+    static Image Relief(float[,] h, float cx, float cz, float extent, int size)
+    {
+        var img = new Image(size, size, 3);
+        var light = Normalize(-1, 1, 1.0f);
+        float m = extent / size;
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size; px++)
+            {
+                int x = Math.Clamp((int)(cx - extent / 2 + px * m) + Half, 1, N - 2);
+                int z = Math.Clamp((int)(cz + extent / 2 - py * m) + Half, 1, N - 2);
+                float dx = (h[x + 1, z] - h[x - 1, z]) / 2, dz = (h[x, z + 1] - h[x, z - 1]) / 2;
+                var nrm = Normalize(-dx * 1.5f, -dz * 1.5f, 1);
+                float shade = Math.Clamp(nrm.x * light.x + nrm.y * light.y + nrm.z * light.z, 0, 1);
+                float elev = Math.Clamp((h[x, z] - 30) / 260f, 0, 1);
+                float v = 0.15f + 0.7f * shade;
+                img[px, py, 0] = v * (0.75f + 0.25f * elev); img[px, py, 1] = v * (0.8f + 0.1f * elev); img[px, py, 2] = v * (1.0f - 0.2f * elev);
+            }
+        return img;
+    }
+
+    /// Relief with the liquid the game will draw: dark where its surface is above the ground, deeper = darker.
+    static Image WaterRelief(float[,] h, float[,] water, float cx, float cz, float extent, int size)
+    {
+        var img = Relief(h, cx, cz, extent, size);
+        float m = extent / size;
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size; px++)
+            {
+                float wx = cx - extent / 2 + px * m, wz = cz + extent / 2 - py * m;
+                int x = Math.Clamp((int)wx + Half, 0, N - 1), z = Math.Clamp((int)wz + Half, 0, N - 1);
+                float depth = Water.SurfaceAt(water, wx, wz) - h[x, z];
+                if (depth <= 0) continue;
+                float a = 0.55f + 0.4f * Math.Clamp(depth / 15f, 0, 1);
+                float[] liquid = { 0.16f, 0.11f, 0.05f };
+                for (int c = 0; c < 3; c++) img[px, py, c] = img[px, py, c] * (1 - a) + liquid[c] * a;
+            }
+        return img;
+    }
+
+    /// Minimap tinted by named region; liquid methane in solid blue (darker = deeper) with a white shoreline;
+    /// POIs yellow and numbered, spawns red as S1.., with a legend naming each on the right.
+    static Image Overview(float[,] h, float[,] water, Image named, List<Poi> pois, List<Spawn> spawns)
+    {
+        var mini = Minimap(h);
+        var img = new Image(512, 512, 3);
+        var depth = new float[512, 512];
+        for (int y = 0; y < 512; y++)
+            for (int x = 0; x < 512; x++)
+            {
+                float wx = x * 8 + 4 - Half, wz = (511 - y) * 8 + 4 - Half;
+                depth[x, y] = Water.SurfaceAt(water, wx, wz) - h[(int)wx + Half, (int)wz + Half];
+            }
+        for (int y = 0; y < 512; y++)
+            for (int x = 0; x < 512; x++)
+            {
+                float d = depth[x, y];
+                if (d > 0)
+                {
+                    bool shore = false;
+                    foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                        if (nx >= 0 && ny >= 0 && nx < 512 && ny < 512 && depth[nx, ny] <= 0) shore = true;
+                    float t = Math.Clamp(d / 20f, 0, 1);
+                    float[] col = shore ? new[] { 0.92f, 0.97f, 1f } : new[] { Lerp(0.25f, 0.04f, t), Lerp(0.55f, 0.16f, t), Lerp(0.95f, 0.5f, t) };
+                    for (int c = 0; c < 3; c++) img[x, y, c] = col[c];
+                    continue;
+                }
+                for (int c = 0; c < 3; c++)
+                    img[x, y, c] = mini[x, y, c] * 0.7f + named[x, y, c] * 0.3f;
+            }
+        // Doubled map with numbered markers (spawns S1.., POIs 1..) and a legend panel on the right.
+        const int scale = 2, mapPx = 512 * scale, panelW = 470, line = 19;
+        var outImg = new Image(mapPx + panelW, mapPx, 3);
+        for (int y = 0; y < mapPx; y++)
+            for (int x = 0; x < mapPx + panelW; x++)
+                for (int c = 0; c < 3; c++)
+                    outImg[x, y, c] = x < mapPx ? img[x / scale, y / scale, c] : 0.12f;
+
+        var spawnCol = (1f, 0.25f, 0.2f);
+        var poiCol = (1f, 0.9f, 0.1f);
+        var white = (0.95f, 0.95f, 0.95f);
+        void Marker(int px, int py, (float r, float g, float b) col, int size)
+        {
+            for (int dy = -size - 1; dy <= size + 1; dy++)
+                for (int dx = -size - 1; dx <= size + 1; dx++)
+                {
+                    int x = px + dx, y = py + dy;
+                    if (x < 0 || y < 0 || x >= outImg.Width || y >= mapPx) continue;
+                    bool rim = Math.Abs(dx) > size || Math.Abs(dy) > size;
+                    outImg[x, y, 0] = rim ? 0.05f : col.r; outImg[x, y, 1] = rim ? 0.05f : col.g; outImg[x, y, 2] = rim ? 0.05f : col.b;
+                }
+        }
+        (int x, int y) ToPx(float wx, float wz) => ((int)((wx + Half) / 8 * scale), mapPx - 1 - (int)((wz + Half) / 8 * scale));
+        void OnMap(float wx, float wz, string label, (float r, float g, float b) col, int size)
+        {
+            var (px, py) = ToPx(wx, wz);
+            Marker(px, py, col, size);
+            // label to the right, or to the left near the east edge
+            int w = PixelFont.Measure(label, 2);
+            int lx = px + size + 4 + w < mapPx ? px + size + 4 : px - size - 4 - w;
+            PixelFont.Draw(outImg, lx, py - PixelFont.GlyphH, label, 2, col, outline: true);
+        }
+        for (int i = 0; i < pois.Count; i++) OnMap(pois[i].X, pois[i].Z, $"{i + 1}", poiCol, 4);
+        for (int i = 0; i < spawns.Count; i++) OnMap(spawns[i].X, spawns[i].Z, $"S{i + 1}", spawnCol, 6);
+
+        int maxChars = (panelW - 70) / ((PixelFont.GlyphW + 1) * 2);
+        string Fit(string t) => t.Length <= maxChars ? t : t[..(maxChars - 2)] + "..";
+        int ly = 14, lx0 = mapPx + 16;
+        void Heading(string t) { PixelFont.Draw(outImg, lx0, ly, t, 2, white); ly += line + 6; }
+        void Entry(string id, string name, (float r, float g, float b) col)
+        {
+            PixelFont.Draw(outImg, lx0, ly, id, 2, col);
+            PixelFont.Draw(outImg, lx0 + 48, ly, Fit(name), 2, white);
+            ly += line;
+        }
+        Heading("SPAWNS");
+        for (int i = 0; i < spawns.Count; i++) Entry($"S{i + 1}", spawns[i].Name, spawnCol);
+        ly += 12;
+        Heading("POINTS OF INTEREST");
+        for (int i = 0; i < pois.Count; i++) Entry($"{i + 1}", pois[i].Name, poiCol);
+        ly += 12;
+        PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
+        return outImg;
+    }
+
+    /// Minimap tinted by deep mining profile, profile borders in black, named-region borders faint,
+    /// POIs and spawns marked by number, and a legend of the profiles.
+    static Image DeepMiningPreview(float[,] h, Image deep, int[,] ores, Image named, Image mission, List<Poi> pois, List<Spawn> spawns)
+    {
+        var mini = Minimap(h);
+        const int scale = 2, mapPx = RegionTexSize * scale, panelW = 470, line = 19;
+        var img = new Image(mapPx + panelW, mapPx, 3);
+        bool Differs(Image src, int x0, int y0, int x1, int y1)
+        {
+            if (x1 < 0 || y1 < 0 || x1 >= RegionTexSize || y1 >= RegionTexSize) return false;
+            for (int c = 0; c < 3; c++) if (MathF.Abs(src[x0, y0, c] - src[x1, y1, c]) > 0.01f) return true;
+            return false;
+        }
+        for (int y = 0; y < mapPx; y++)
+            for (int x = 0; x < mapPx + panelW; x++)
+            {
+                if (x >= mapPx) { for (int c = 0; c < 3; c++) img[x, y, c] = 0.12f; continue; }
+                int sx = x / scale, sy = y / scale;
+                // borders on the right and bottom edge of each source pixel
+                int nx = (x % scale == scale - 1) ? sx + 1 : sx, ny = (y % scale == scale - 1) ? sy + 1 : sy;
+                bool edge = (nx != sx || ny != sy) && (Differs(deep, sx, sy, nx, sy) || Differs(deep, sx, sy, sx, ny));
+                bool namedEdge = (nx != sx || ny != sy) && (Differs(named, sx, sy, nx, sy) || Differs(named, sx, sy, sx, ny));
+                for (int c = 0; c < 3; c++)
+                    img[x, y, c] = edge ? 0.02f : namedEdge ? 0.85f : mini[sx, sy, c] * 0.45f + deep[sx, sy, c] * 0.55f;
+            }
+
+        var spawnCol = (1f, 0.25f, 0.2f);
+        var poiCol = (1f, 1f, 1f);
+        var white = (0.95f, 0.95f, 0.95f);
+        void Marker(int px, int py, (float r, float g, float b) col, int size)
+        {
+            for (int dy = -size - 1; dy <= size + 1; dy++)
+                for (int dx = -size - 1; dx <= size + 1; dx++)
+                {
+                    int x = px + dx, y = py + dy;
+                    if (x < 0 || y < 0 || x >= mapPx || y >= mapPx) continue;
+                    bool rim = Math.Abs(dx) > size || Math.Abs(dy) > size;
+                    img[x, y, 0] = rim ? 0.05f : col.r; img[x, y, 1] = rim ? 0.05f : col.g; img[x, y, 2] = rim ? 0.05f : col.b;
+                }
+        }
+        void OnMap(float wx, float wz, string label, (float r, float g, float b) col, int size)
+        {
+            int px = (int)((wx + Half) / 8 * scale), py = mapPx - 1 - (int)((wz + Half) / 8 * scale);
+            Marker(px, py, col, size);
+            int w = PixelFont.Measure(label, 2);
+            int lx = px + size + 4 + w < mapPx ? px + size + 4 : px - size - 4 - w;
+            PixelFont.Draw(img, lx, py - PixelFont.GlyphH, label, 2, col, outline: true);
+        }
+        for (int i = 0; i < pois.Count; i++) OnMap(pois[i].X, pois[i].Z, $"{i + 1}", poiCol, 3);
+        for (int i = 0; i < spawns.Count; i++) OnMap(spawns[i].X, spawns[i].Z, $"S{i + 1}", spawnCol, 5);
+
+        int ly = 14, lx0 = mapPx + 16;
+        PixelFont.Draw(img, lx0, ly, "DEEP MINING", 2, white); ly += line + 6;
+        var (area, patches) = OreStats(ores, mission);
+        float total = area.Sum();
+        for (int k = 0; k < DeepMining.Length; k++)
+        {
+            var d = DeepMining[k];
+            for (int y = ly; y < ly + 14; y++)
+                for (int x = lx0; x < lx0 + 30; x++)
+                { img[x, y, 0] = d.R / 255f; img[x, y, 1] = d.G / 255f; img[x, y, 2] = d.B / 255f; }
+            PixelFont.Draw(img, lx0 + 42, ly, $"{d.Id.ToUpperInvariant()} {100f * area[k] / total:F0} PCT X{patches[k]}", 2, white);
+            ly += line;
+        }
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "CORNERS", 2, white); ly += line + 6;
+        foreach (var c in OreCorners)
+        {
+            int i = pois.FindIndex(p => p.Key == c.Poi);
+            PixelFont.Draw(img, lx0, ly, $"{i + 1} {pois[i].Name.ToUpperInvariant()}", 2, white);
+            ly += line;
+        }
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "BLACK: PROFILE BORDER", 2, white); ly += line;
+        PixelFont.Draw(img, lx0, ly, "WHITE: NAMED REGION BORDER", 2, white);
+        return img;
+    }
+
+    static string Snippets(List<Poi> pois, List<Spawn> spawns)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("<!-- start locations -->");
+        foreach (var s in spawns)
+        {
+            sb.AppendLine($"<!-- roughness {s.Roughness:F1} m, ground {s.Height:F0} m -->");
+            sb.AppendLine($"<StartLocation Id=\"TitanVTSpawn{s.Key}\">");
+            sb.AppendLine($"  <Name Key=\"TitanVTSpawn{s.Key}Name\"/>");
+            sb.AppendLine($"  <Description Key=\"TitanVTSpawn{s.Key}Description\"/>");
+            sb.AppendLine($"  <Position x=\"{s.X}\" y=\"{s.Z}\"/>");
+            sb.AppendLine("</StartLocation>");
+        }
+        sb.AppendLine("<!-- named regions -->");
+        foreach (var r in NamedRegions.Concat(Outlands))
+            sb.AppendLine($"<Region Id=\"TitanVTNamedRegion{r.Key}\" R=\"{r.R}\" G=\"{r.G}\" B=\"{r.B}\"><Name Key=\"TitanVTNamedRegion{r.Key}Name\"/></Region>");
+        sb.AppendLine("<!-- poi regions -->");
+        foreach (var p in pois)
+            sb.AppendLine($"<Region Id=\"TitanVTPoiRegion{p.Key}\" R=\"{p.R}\" G=\"{p.G}\" B=\"{p.B}\"/>");
+        foreach (var p in pois)
+        {
+            sb.AppendLine($"<!-- {p.Name}: teleport {p.X} {p.Z} -->");
+            sb.AppendLine($"<PointOfInterest Id=\"TitanVTPoi{p.Key}\">");
+            sb.AppendLine($"  <Region Id=\"TitanVTPoiRegion{p.Key}\"/>");
+            sb.AppendLine($"  <Name Key=\"TitanVTPoi{p.Key}Name\"/>");
+            sb.AppendLine($"  <Description Key=\"TitanVTPoi{p.Key}Description\"/>");
+            sb.AppendLine("</PointOfInterest>");
+        }
+        sb.AppendLine("<!-- language -->");
+        void Rec(string k, string v) => sb.AppendLine($"<Record><Key>{k}</Key><Value>{v}</Value></Record>");
+        foreach (var s in spawns) { Rec($"TitanVTSpawn{s.Key}Name", s.Name); Rec($"TitanVTSpawn{s.Key}Description", s.Description); }
+        foreach (var r in NamedRegions.Concat(Outlands)) Rec($"TitanVTNamedRegion{r.Key}Name", r.Name);
+        foreach (var p in pois) { Rec($"TitanVTPoi{p.Key}Name", p.Name); Rec($"TitanVTPoi{p.Key}Description", p.Description); }
+        return sb.ToString();
+    }
+
+    // ------------------------------------------------------------------ math
+
+    static float Dist(float ax, float az, float bx, float bz) => MathF.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
+
+    static float SegmentDist(float px, float pz, (float x, float z) a, (float x, float z) b)
+    {
+        float vx = b.x - a.x, vz = b.z - a.z;
+        float t = Math.Clamp(((px - a.x) * vx + (pz - a.z) * vz) / (vx * vx + vz * vz), 0, 1);
+        return Dist(px, pz, a.x + vx * t, a.z + vz * t);
+    }
+
+    static (float x, float y, float z) Normalize(float x, float y, float z)
+    {
+        float l = MathF.Sqrt(x * x + y * y + z * z);
+        return (x / l, y / l, z / l);
+    }
+}

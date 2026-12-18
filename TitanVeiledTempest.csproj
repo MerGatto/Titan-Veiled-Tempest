@@ -29,6 +29,11 @@
     <Import Project="$(SolutionDir)TitanVeiledTempest.VS.props" />
     <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
     <ItemGroup>
+        <!-- Offline terrain generator, a separate console project -->
+        <Compile Remove="Tools\**" />
+        <None Remove="Tools\**" />
+    </ItemGroup>
+    <ItemGroup>
         <_CopyItemsGameData Include="$(ProjectDir)\GameData\**\*.*" />
         <_CopyItemsAbout Include="$(ProjectDir)\About\**\*.*" />
     </ItemGroup>

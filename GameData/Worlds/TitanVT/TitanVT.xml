@@ -28,44 +28,77 @@
       <MaxSunIntensity>0.7</MaxSunIntensity>
       <Gravity>-1.35</Gravity>
       <StartingCondition>Default</StartingCondition>
-      <Minables Id="TitanVTMinablesSurface">
+      <!-- The game takes only the veins from mineables.xml: OreDensity must be set here (see mineables.xml). -->
+      <Minables Id="TitanVTMinablesSurface" OreDensity="1.33">
         <Surface Value="true"/>
+        <Conditions Operator="None">
+          <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
+          <Region Id="TitanVTSurfaceDepositRiverBed"/>
+          <Region Id="TitanVTSurfaceDepositDelta"/>
+          <Region Id="TitanVTSurfaceDepositSeaFloor"/>
+          <Region Id="TitanVTSurfaceDepositShore"/>
+        </Conditions>
       </Minables>
-      <Minables Id="TitanVTMinables">
+      <Minables Id="TitanVTMinablesNitrogenVents" OreDensity="1.51">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesRiverBed" OreDensity="1.55">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositRiverBed"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesDelta" OreDensity="1.89">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositDelta"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesSeaFloor" OreDensity="1.67">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositSeaFloor"/>
+      </Minables>
+      <Minables Id="TitanVTMinablesShore" OreDensity="1.80">
+        <Surface Value="true"/>
+        <Region Id="TitanVTSurfaceDepositShore"/>
+      </Minables>
+      <Minables Id="TitanVTMinables" OreDensity="2.06">
         <Surface Value="false"/>
       </Minables>
 
       <PlayableArea Id="TitanWarningArea" Rule="Warning">
-        <Region Id="TitanLeavingArea"/>
+        <Region Id="TitanVTLeavingArea"/>
       </PlayableArea>
       <PlayableArea Id="TitanInvalidArea" Rule="Invalid">
-        <Region Id="TitanOutOfBounds"/>
+        <Region Id="TitanVTOutOfBounds"/>
       </PlayableArea>
 
-      <StartLocation Id="TitanVTSpawnIcyBasin">
-        <Name Key="EuropaSpawnIcyBasinName"/>
-        <Description Key="EuropaSpawnIcyBasinDescription"/>
-        <Position x="145" y="-503"/>
+      <StartLocation Id="TitanVTSpawnDragonflyFields">
+        <Name Key="TitanVTSpawnDragonflyFieldsName"/>
+        <Description Key="TitanVTSpawnDragonflyFieldsDescription"/>
+        <Position x="880" y="-1170"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnGlacialChannel">
-        <Name Key="EuropaSpawnGlacialChannelName"/>
-        <Description Key="EuropaSpawnGlacialChannelDescription"/>
-        <Position x="1358" y="-601"/>
+      <StartLocation Id="TitanVTSpawnSelkCrater">
+        <Name Key="TitanVTSpawnSelkCraterName"/>
+        <Description Key="TitanVTSpawnSelkCraterDescription"/>
+        <Position x="1360" y="-470"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnBalgatanPass">
-        <Name Key="EuropaSpawnBalgatanPassName"/>
-        <Description Key="EuropaSpawnBalgatanPassDescription"/>
-        <Position x="-1076" y="445"/>
+      <StartLocation Id="TitanVTSpawnMaydaInsula">
+        <Name Key="TitanVTSpawnMaydaInsulaName"/>
+        <Description Key="TitanVTSpawnMaydaInsulaDescription"/>
+        <Position x="-975" y="-75"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnFrigidHighlands">
-        <Name Key="EuropaSpawnFrigidHighlandsName"/>
-        <Description Key="EuropaSpawnFrigidHighlandsDescription"/>
-        <Position x="-1424" y="-602"/>
+      <StartLocation Id="TitanVTSpawnWinnipegPits">
+        <Name Key="TitanVTSpawnWinnipegPitsName"/>
+        <Description Key="TitanVTSpawnWinnipegPitsDescription"/>
+        <Position x="-1450" y="-810"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnTyreValley">
-        <Name Key="EuropaSpawnTyreValleyName"/>
-        <Description Key="EuropaSpawnTyreValleyDescription"/>
-        <Position x="1197" y="999"/>
+      <StartLocation Id="TitanVTSpawnHuygensRest">
+        <Name Key="TitanVTSpawnHuygensRestName"/>
+        <Description Key="TitanVTSpawnHuygensRestDescription"/>
+        <Position x="380" y="-180"/>
+      </StartLocation>
+      <StartLocation Id="TitanVTSpawnLigeiaShore">
+        <Name Key="TitanVTSpawnLigeiaShoreName"/>
+        <Description Key="TitanVTSpawnLigeiaShoreDescription"/>
+        <Position x="1240" y="1030"/>
       </StartLocation>
 
       <RegionSet Id="TitanVTPlayableBounds">
@@ -76,151 +109,117 @@
       </RegionSet>
 
       <RegionSet Id="TitanVTNamedRegions">
-        <Texture Path="GameData/Worlds/TitanVT/Textures/europa_named_regions.png" Format="RGB24" LoadType="OnRequest"/>
-        <Region Id="TitanVTNamedRegionTyreSlope" R="214" G="162" B="219">
-          <Name Key="EuropaNamedRegionTyreSlopeName"/>
+        <Texture Path="GameData/Worlds/TitanVT/Textures/titan_named_regions.png" Format="RGB24" LoadType="OnRequest"/>
+        <Region Id="TitanVTNamedRegionMithrimMontes" R="150" G="80" B="60">
+          <Name Key="TitanVTNamedRegionMithrimMontesName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionIceDesert" R="217" G="114" B="106">
-          <Name Key="EuropaNamedRegionIceDesertName"/>
+        <Region Id="TitanVTNamedRegionAngmarMontes" R="170" G="90" B="110">
+          <Name Key="TitanVTNamedRegionAngmarMontesName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionNorthEastRange" R="210" G="128" B="219">
-          <Name Key="EuropaNamedRegionNorthEastRangeName"/>
+        <Region Id="TitanVTNamedRegionVidFlumina" R="70" G="180" B="160">
+          <Name Key="TitanVTNamedRegionVidFluminaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionNorthernTrough" R="255" G="83" B="68">
-          <Name Key="EuropaNamedRegionNorthernTroughName"/>
+        <Region Id="TitanVTNamedRegionElivagarFlumina" R="90" G="130" B="110">
+          <Name Key="TitanVTNamedRegionElivagarFluminaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionNorthRange" R="198" G="68" B="212">
-          <Name Key="EuropaNamedRegionNorthRangeName"/>
+        <Region Id="TitanVTNamedRegionTuiRegio" R="110" G="110" B="150">
+          <Name Key="TitanVTNamedRegionTuiRegioName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionNorthWestRange" R="237" G="71" B="255">
-          <Name Key="EuropaNamedRegionNorthWestRangeName"/>
+        <Region Id="TitanVTNamedRegionHoteiPlateau" R="200" G="140" B="60">
+          <Name Key="TitanVTNamedRegionHoteiPlateauName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionTheDitch" R="65" G="117" B="177">
-          <Name Key="EuropaNamedRegionTheDitchName"/>
+        <Region Id="TitanVTNamedRegionGanesaMacula" R="90" G="60" B="140">
+          <Name Key="TitanVTNamedRegionGanesaMaculaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionBasinView" R="0" G="106" B="167">
-          <Name Key="EuropaNamedRegionBasinViewName"/>
+        <Region Id="TitanVTNamedRegionTortolaFacula" R="230" G="150" B="200">
+          <Name Key="TitanVTNamedRegionTortolaFaculaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionSouthernRanges" R="97" G="65" B="158">
-          <Name Key="EuropaNamedRegionSouthernRangesName"/>
+        <Region Id="TitanVTNamedRegionSotraPatera" R="220" G="60" B="60">
+          <Name Key="TitanVTNamedRegionSotraPateraName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionRupertsRest" R="135" G="105" B="188">
-          <Name Key="EuropaNamedRegionRupertsRestName"/>
+        <Region Id="TitanVTNamedRegionLigeiaBasin" R="40" G="170" B="220">
+          <Name Key="TitanVTNamedRegionLigeiaBasinName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionPerpetuity" R="152" G="95" B="172">
-          <Name Key="EuropaNamedRegionPerpetuityName"/>
+        <Region Id="TitanVTNamedRegionMenrvaRise" R="100" G="150" B="60">
+          <Name Key="TitanVTNamedRegionMenrvaRiseName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionRupertsRange" R="198" G="87" B="238">
-          <Name Key="EuropaNamedRegionRupertsRangeName"/>
+        <Region Id="TitanVTNamedRegionPungaStrand" R="30" G="140" B="200">
+          <Name Key="TitanVTNamedRegionPungaStrandName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionRupertsValley" R="123" G="62" B="145">
-          <Name Key="EuropaNamedRegionRupertsValleyName"/>
+        <Region Id="TitanVTNamedRegionXanaduHighlands" R="170" G="200" B="90">
+          <Name Key="TitanVTNamedRegionXanaduHighlandsName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGlacialFingerWest" R="0" G="117" B="70">
-          <Name Key="EuropaNamedRegionGlacialFingerWestName"/>
+        <Region Id="TitanVTNamedRegionPolaznikMacula" R="60" G="60" B="160">
+          <Name Key="TitanVTNamedRegionPolaznikMaculaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGlacialFingerEast" R="0" G="139" B="13">
-          <Name Key="EuropaNamedRegionGlacialFingerEastName"/>
+        <Region Id="TitanVTNamedRegionSelkCrater" R="230" G="200" B="60">
+          <Name Key="TitanVTNamedRegionSelkCraterName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGlacialFingerSouth" R="0" G="89" B="31">
-          <Name Key="EuropaNamedRegionGlacialFingerSouthName"/>
+        <Region Id="TitanVTNamedRegionAdiriPlains" R="190" G="170" B="140">
+          <Name Key="TitanVTNamedRegionAdiriPlainsName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGlacialFingerNorth" R="17" G="255" B="0">
-          <Name Key="EuropaNamedRegionGlacialFingerNorthName"/>
+        <Region Id="TitanVTNamedRegionKrakenBasin" R="60" G="110" B="200">
+          <Name Key="TitanVTNamedRegionKrakenBasinName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGrandBasinWest" R="255" G="0" B="0">
-          <Name Key="EuropaNamedRegionGrandBasinWestName"/>
+        <Region Id="TitanVTNamedRegionSikunLabyrinthus" R="180" G="60" B="140">
+          <Name Key="TitanVTNamedRegionSikunLabyrinthusName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGrandBasinSouth" R="200" G="45" B="45">
-          <Name Key="EuropaNamedRegionGrandBasinSouthName"/>
+        <Region Id="TitanVTNamedRegionFensalDunes" R="160" G="110" B="40">
+          <Name Key="TitanVTNamedRegionFensalDunesName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGrandBasinEast" R="182" G="0" B="0">
-          <Name Key="EuropaNamedRegionGrandBasinEastName"/>
+        <Region Id="TitanVTNamedRegionAztlanErg" R="210" G="180" B="90">
+          <Name Key="TitanVTNamedRegionAztlanErgName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionGrandBasinNorth" R="229" G="54" B="92">
-          <Name Key="EuropaNamedRegionGrandBasinNorthName"/>
+        <Region Id="TitanVTNamedRegionBeletDuneSea" R="120" G="70" B="30">
+          <Name Key="TitanVTNamedRegionBeletDuneSeaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionEastBalgatanRange" R="57" G="121" B="209">
-          <Name Key="EuropaNamedRegionEastBalgatanRangeName"/>
+        <Region Id="TitanVTNamedRegionShangriLa" R="140" G="120" B="190">
+          <Name Key="TitanVTNamedRegionShangriLaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionWestBalgatanRange" R="101" G="145" B="255">
-          <Name Key="EuropaNamedRegionWestBalgatanRangeName"/>
+        <Region Id="TitanVTNamedRegionSenkyoLowlands" R="200" G="110" B="160">
+          <Name Key="TitanVTNamedRegionSenkyoLowlandsName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionTyreValley" R="255" G="121" B="68">
-          <Name Key="EuropaNamedRegionTyreValleyName"/>
+        <Region Id="TitanVTNamedRegionNorthOutlands" R="80" G="80" B="80">
+          <Name Key="TitanVTNamedRegionNorthOutlandsName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionMorensCrossing" R="53" G="132" B="249">
-          <Name Key="EuropaNamedRegionMorensCrossingName"/>
+        <Region Id="TitanVTNamedRegionEastOutlands" R="100" G="100" B="100">
+          <Name Key="TitanVTNamedRegionEastOutlandsName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionWesternIceFlats" R="0" G="72" B="255">
-          <Name Key="EuropaNamedRegionWesternIceFlatsName"/>
+        <Region Id="TitanVTNamedRegionSouthOutlands" R="120" G="120" B="120">
+          <Name Key="TitanVTNamedRegionSouthOutlandsName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionEasternIceFlats" R="35" G="171" B="255">
-          <Name Key="EuropaNamedRegionEasternIceFlatsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionTheWall" R="255" G="0" B="217">
-          <Name Key="EuropaNamedRegionTheWallName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionCrescentValley" R="212" G="233" B="94">
-          <Name Key="EuropaNamedRegionCrescentValleyName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSouthEastHighlands" R="255" G="234" B="0">
-          <Name Key="EuropaNamedRegionSouthEastHighlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionNorthEastHighlands" R="213" G="255" B="1">
-          <Name Key="EuropaNamedRegionNorthEastHighlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSouthWestHighlands" R="128" G="154" B="0">
-          <Name Key="EuropaNamedRegionSouthWestHighlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionNorthWestHighlands" R="154" G="141" B="0">
-          <Name Key="EuropaNamedRegionNorthWestHighlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionHeavensVault" R="150" G="156" B="28">
-          <Name Key="EuropaNamedRegionHeavensVaultName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionBalgatanPass" R="72" G="0" B="255">
-          <Name Key="EuropaNamedRegionBalgatanPassName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionPilgrimsPath" R="203" G="130" B="211">
-          <Name Key="EuropaNamedRegionPilgrimsPathName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionNorthWestOutlands" R="175" G="74" B="212">
-          <Name Key="EuropaNamedRegionNorthWestOutlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSouthWestOutlands" R="191" G="0" B="255">
-          <Name Key="EuropaNamedRegionSouthWestOutlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSouthEastOutlands" R="107" G="31" B="135">
-          <Name Key="EuropaNamedRegionSouthEastOutlandsName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionSouthOutlands" R="144" G="33" B="184">
-          <Name Key="EuropaNamedRegionSouthOutlandsName"/>
+        <Region Id="TitanVTNamedRegionWestOutlands" R="140" G="140" B="140">
+          <Name Key="TitanVTNamedRegionWestOutlandsName"/>
         </Region>
       </RegionSet>
 
       <RegionSet Id="TitanVTPoiRegions">
-        <Texture Path="GameData/Worlds/TitanVT/Textures/europa_poi_regions.png" Format="RGB24" LoadType="OnRequest"/>
-        <Region Id="TitanVTPoiRegionCallanishPeak" R="0" G="250" B="0"/>
-        <Region Id="TitanVTPoiRegionFalgasDescent" R="125" G="0" B="125"/>
-        <Region Id="TitanVTPoiRegionBalgatanRidge" R="0" G="125" B="250"/>
-        <Region Id="TitanVTPoiRegionSouthCallanishPass" R="125" G="125" B="0"/>
-        <Region Id="TitanVTPoiRegionSidonGully" R="125" G="125" B="250"/>
-        <Region Id="TitanVTPoiRegionMorensFell" R="0" G="0" B="125"/>
-        <Region Id="TitanVTPoiRegionBluePeak" R="0" G="0" B="250"/>
-        <Region Id="TitanVTPoiRegionAncientLake" R="0" G="125" B="0"/>
-        <Region Id="TitanVTPoiRegionSnowDuneValley" R="0" G="125" B="125"/>
-        <Region Id="TitanVTPoiRegionHighMountain" R="0" G="250" B="125"/>
-        <Region Id="TitanVTPoiRegionErodedChasm" R="0" G="250" B="250"/>
-        <Region Id="TitanVTPoiRegionNeedlePeak" R="125" G="0" B="0"/>
-        <Region Id="TitanVTPoiRegionGlacialTrack" R="125" G="0" B="250"/>
-        <Region Id="TitanVTPoiRegionPlainsSentinel" R="125" G="125" B="125"/>
-        <Region Id="TitanVTPoiRegionSharpOverlook" R="125" G="250" B="0"/>
-        <Region Id="TitanVTPoiRegionDuneField" R="125" G="250" B="125"/>
+        <Texture Path="GameData/Worlds/TitanVT/Textures/titan_poi_regions.png" Format="RGB24" LoadType="OnRequest"/>
+        <Region Id="TitanVTPoiRegionRoofOfTitan" R="10" G="200" B="245"/>
+        <Region Id="TitanVTPoiRegionDoomMons" R="20" G="200" B="235"/>
+        <Region Id="TitanVTPoiRegionSotraPatera" R="30" G="200" B="225"/>
+        <Region Id="TitanVTPoiRegionMohiniFluctus" R="40" G="200" B="215"/>
+        <Region Id="TitanVTPoiRegionSelkMeltLake" R="50" G="200" B="205"/>
+        <Region Id="TitanVTPoiRegionSelkBreach" R="60" G="200" B="195"/>
+        <Region Id="TitanVTPoiRegionDragonflyField" R="70" G="200" B="185"/>
+        <Region Id="TitanVTPoiRegionKsaCrater" R="80" G="200" B="175"/>
+        <Region Id="TitanVTPoiRegionSoiCrater" R="90" G="200" B="165"/>
+        <Region Id="TitanVTPoiRegionWinnipegPits" R="100" G="200" B="155"/>
+        <Region Id="TitanVTPoiRegionKrakenDeep" R="110" G="200" B="145"/>
+        <Region Id="TitanVTPoiRegionThroatOfKraken" R="120" G="200" B="135"/>
+        <Region Id="TitanVTPoiRegionMaydaInsula" R="130" G="200" B="125"/>
+        <Region Id="TitanVTPoiRegionMagicIslands" R="140" G="200" B="115"/>
+        <Region Id="TitanVTPoiRegionVidGorges" R="150" G="200" B="105"/>
+        <Region Id="TitanVTPoiRegionElivagarDelta" R="160" G="200" B="95"/>
+        <Region Id="TitanVTPoiRegionBeletCrest" R="170" G="200" B="85"/>
+        <Region Id="TitanVTPoiRegionXanaduTor" R="180" G="200" B="75"/>
+        <Region Id="TitanVTPoiRegionSikunLabyrinth" R="190" G="200" B="65"/>
+        <Region Id="TitanVTPoiRegionHuygensRest" R="200" G="200" B="55"/>
+        <Region Id="TitanVTPoiRegionMenrvaRing" R="210" G="200" B="45"/>
       </RegionSet>
 
       <RegionSet Id="TitanVTDeepMiningRegions">
-        <Texture Path="GameData/Worlds/TitanVT/Textures/europa_deep_mining_regions.png" Format="RGB24" LoadType="OnRequest"/>
+        <Texture Path="GameData/Worlds/TitanVT/Textures/titan_deep_mining_regions.png" Format="RGB24" LoadType="OnRequest"/>
         <Region Id="TitanVTDeepMiningRegionCoal" R="255" G="0" B="239"/>
         <Region Id="TitanVTDeepMiningRegionNickel" R="184" G="0" B="255"/>
         <Region Id="TitanVTDeepMiningRegionGold" R="0" G="66" B="255"/>
@@ -232,6 +231,17 @@
         <Region Id="TitanVTDeepMiningRegionSilverLeadNickel" R="255" G="194" B="0"/>
         <Region Id="TitanVTDeepMiningRegionIron" R="255" G="129" B="0"/>
         <Region Id="TitanVTDeepMiningRegionSilicon" R="255" G="8" B="0"/>
+        <Region Id="TitanVTDeepMiningRegionCoalIron" R="150" G="75" B="40"/>
+      </RegionSet>
+
+      <!-- Surface deposits round the liquid (Tools/TerrainGen SurfaceDeposits.cs); black = the planet-wide set. -->
+      <RegionSet Id="TitanVTSurfaceDepositRegions">
+        <Texture Path="GameData/Worlds/TitanVT/Textures/titan_surface_deposits.png" Format="RGB24" LoadType="OnRequest"/>
+        <Region Id="TitanVTSurfaceDepositNitrogenVents" R="220" G="80" B="220"/>
+        <Region Id="TitanVTSurfaceDepositRiverBed" R="60" G="200" B="230"/>
+        <Region Id="TitanVTSurfaceDepositDelta" R="200" G="120" B="60"/>
+        <Region Id="TitanVTSurfaceDepositSeaFloor" R="40" G="70" B="170"/>
+        <Region Id="TitanVTSurfaceDepositShore" R="230" G="200" B="90"/>
       </RegionSet>
 
       <DeepMinables Id="DeepMinableProfileIron">
@@ -267,105 +277,123 @@
       <DeepMinables Id="DeepMinableProfileGold">
         <Region Id="TitanVTDeepMiningRegionGold"/>
       </DeepMinables>
+      <!-- Titan only: organic sediment with iron (meteoritic dust settled with it), everything for steel in one
+           drill. A complete entry needs no vanilla profile behind it; quantity and time as the vanilla profiles. -->
+      <DeepMinables Id="TitanVTDeepMinableProfileCoalIron">
+        <Region Id="TitanVTDeepMiningRegionCoalIron"/>
+        <Quantity Min="10" Max="12"/>
+        <Time Min="100" Max="120"/>
+        <ReagentMix Iron="0.5" Uranium="0.0" Copper="0.0" Gold="0.0" Hydrocarbon="0.25" Silicon="0.0" Cobalt="0.0" Silver="0.0" Nickel="0.0" Lead="0.0"/>
+      </DeepMinables>
 
       <DeepMinablesRegionData>
         <RegionSet Id="TitanVTDeepMiningRegions"/>
       </DeepMinablesRegionData>
 
-      <PointOfInterest Id="TitanVTPoiCallanishPeak">
-        <Region Id="TitanVTPoiRegionCallanishPeak"/>
-        <Name Key="EuropaPoiCallanishPeakName"/>
-        <Description Key="EuropaPoiCallanishPeakDescription"/>
+      <PointOfInterest Id="TitanVTPoiRoofOfTitan">
+        <Region Id="TitanVTPoiRegionRoofOfTitan"/>
+        <Name Key="TitanVTPoiRoofOfTitanName"/>
+        <Description Key="TitanVTPoiRoofOfTitanDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiFalgasDescent">
-        <Region Id="TitanVTPoiRegionFalgasDescent"/>
-        <Name Key="EuropaPoiFalgasDescentName"/>
-        <Description Key="EuropaPoiFalgasDescentDescription"/>
+      <PointOfInterest Id="TitanVTPoiDoomMons">
+        <Region Id="TitanVTPoiRegionDoomMons"/>
+        <Name Key="TitanVTPoiDoomMonsName"/>
+        <Description Key="TitanVTPoiDoomMonsDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiBalgatanRidge">
-        <Region Id="TitanVTPoiRegionBalgatanRidge"/>
-        <Name Key="EuropaPoiBalgatanRidgeName"/>
-        <Description Key="EuropaPoiBalgatanRidgeDescription"/>
+      <PointOfInterest Id="TitanVTPoiSotraPatera">
+        <Region Id="TitanVTPoiRegionSotraPatera"/>
+        <Name Key="TitanVTPoiSotraPateraName"/>
+        <Description Key="TitanVTPoiSotraPateraDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiSouthCallanishPass">
-        <Region Id="TitanVTPoiRegionSouthCallanishPass"/>
-        <Name Key="EuropaPoiSouthCallanishPassName"/>
-        <Description Key="EuropaPoiSouthCallanishPassDescription"/>
+      <PointOfInterest Id="TitanVTPoiMohiniFluctus">
+        <Region Id="TitanVTPoiRegionMohiniFluctus"/>
+        <Name Key="TitanVTPoiMohiniFluctusName"/>
+        <Description Key="TitanVTPoiMohiniFluctusDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiSidonGully">
-        <Region Id="TitanVTPoiRegionSidonGully"/>
-        <Name Key="EuropaPoiSidonGullyName"/>
-        <Description Key="EuropaPoiSidonGullyDescription"/>
+      <PointOfInterest Id="TitanVTPoiSelkMeltLake">
+        <Region Id="TitanVTPoiRegionSelkMeltLake"/>
+        <Name Key="TitanVTPoiSelkMeltLakeName"/>
+        <Description Key="TitanVTPoiSelkMeltLakeDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiMorensFell">
-        <Region Id="TitanVTPoiRegionMorensFell"/>
-        <Name Key="EuropaPoiMorensFellName"/>
-        <Description Key="EuropaPoiMorensFellDescription"/>
+      <PointOfInterest Id="TitanVTPoiSelkBreach">
+        <Region Id="TitanVTPoiRegionSelkBreach"/>
+        <Name Key="TitanVTPoiSelkBreachName"/>
+        <Description Key="TitanVTPoiSelkBreachDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionBluePeak">
-        <Region Id="TitanVTPoiRegionBluePeak"/>
-        <Name Key="EuropaPoiRegionBluePeakName"/>
-        <Description Key="EuropaPoiRegionBluePeakDescription"/>
+      <PointOfInterest Id="TitanVTPoiDragonflyField">
+        <Region Id="TitanVTPoiRegionDragonflyField"/>
+        <Name Key="TitanVTPoiDragonflyFieldName"/>
+        <Description Key="TitanVTPoiDragonflyFieldDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionAncientLake">
-        <Region Id="TitanVTPoiRegionAncientLake"/>
-        <Name Key="EuropaPoiRegionAncientLakeName"/>
-        <Description Key="EuropaPoiRegionAncientLakeDescription"/>
+      <PointOfInterest Id="TitanVTPoiKsaCrater">
+        <Region Id="TitanVTPoiRegionKsaCrater"/>
+        <Name Key="TitanVTPoiKsaCraterName"/>
+        <Description Key="TitanVTPoiKsaCraterDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionSnowDuneValley">
-        <Region Id="TitanVTPoiRegionSnowDuneValley"/>
-        <Name Key="EuropaPoiRegionSnowDuneValleyName"/>
-        <Description Key="EuropaPoiRegionSnowDuneValleyDescription"/>
+      <PointOfInterest Id="TitanVTPoiSoiCrater">
+        <Region Id="TitanVTPoiRegionSoiCrater"/>
+        <Name Key="TitanVTPoiSoiCraterName"/>
+        <Description Key="TitanVTPoiSoiCraterDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionHighMountain">
-        <Region Id="TitanVTPoiRegionHighMountain"/>
-        <Name Key="EuropaPoiRegionHighMountainName"/>
-        <Description Key="EuropaPoiRegionHighMountainDescription"/>
+      <PointOfInterest Id="TitanVTPoiWinnipegPits">
+        <Region Id="TitanVTPoiRegionWinnipegPits"/>
+        <Name Key="TitanVTPoiWinnipegPitsName"/>
+        <Description Key="TitanVTPoiWinnipegPitsDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionErodedChasm">
-        <Region Id="TitanVTPoiRegionErodedChasm"/>
-        <Name Key="EuropaPoiRegionErodedChasmName"/>
-        <Description Key="EuropaPoiRegionErodedChasmDescription"/>
+      <PointOfInterest Id="TitanVTPoiKrakenDeep">
+        <Region Id="TitanVTPoiRegionKrakenDeep"/>
+        <Name Key="TitanVTPoiKrakenDeepName"/>
+        <Description Key="TitanVTPoiKrakenDeepDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionNeedlePeak">
-        <Region Id="TitanVTPoiRegionNeedlePeak"/>
-        <Name Key="EuropaPoiRegionNeedlePeakName"/>
-        <Description Key="EuropaPoiRegionNeedlePeakDescription"/>
+      <PointOfInterest Id="TitanVTPoiThroatOfKraken">
+        <Region Id="TitanVTPoiRegionThroatOfKraken"/>
+        <Name Key="TitanVTPoiThroatOfKrakenName"/>
+        <Description Key="TitanVTPoiThroatOfKrakenDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionGlacialTrack">
-        <Region Id="TitanVTPoiRegionGlacialTrack"/>
-        <Name Key="EuropaPoiRegionGlacialTrackName"/>
-        <Description Key="EuropaPoiRegionGlacialTrackDescription"/>
+      <PointOfInterest Id="TitanVTPoiMaydaInsula">
+        <Region Id="TitanVTPoiRegionMaydaInsula"/>
+        <Name Key="TitanVTPoiMaydaInsulaName"/>
+        <Description Key="TitanVTPoiMaydaInsulaDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionPlainsSentinel">
-        <Region Id="TitanVTPoiRegionPlainsSentinel"/>
-        <Name Key="EuropaPoiRegionPlainsSentinelName"/>
-        <Description Key="EuropaPoiRegionPlainsSentinelDescription"/>
+      <PointOfInterest Id="TitanVTPoiMagicIslands">
+        <Region Id="TitanVTPoiRegionMagicIslands"/>
+        <Name Key="TitanVTPoiMagicIslandsName"/>
+        <Description Key="TitanVTPoiMagicIslandsDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionSharpOverlook">
-        <Region Id="TitanVTPoiRegionSharpOverlook"/>
-        <Name Key="EuropaPoiRegionSharpOverlookName"/>
-        <Description Key="EuropaPoiRegionSharpOverlookDescription"/>
+      <PointOfInterest Id="TitanVTPoiVidGorges">
+        <Region Id="TitanVTPoiRegionVidGorges"/>
+        <Name Key="TitanVTPoiVidGorgesName"/>
+        <Description Key="TitanVTPoiVidGorgesDescription"/>
       </PointOfInterest>
-
-      <PointOfInterest Id="TitanVTPoiRegionDuneField">
-        <Region Id="TitanVTPoiRegionDuneField"/>
-        <Name Key="EuropaPoiRegionDuneFieldName"/>
-        <Description Key="EuropaPoiRegionDuneFieldDescription"/>
+      <PointOfInterest Id="TitanVTPoiElivagarDelta">
+        <Region Id="TitanVTPoiRegionElivagarDelta"/>
+        <Name Key="TitanVTPoiElivagarDeltaName"/>
+        <Description Key="TitanVTPoiElivagarDeltaDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiBeletCrest">
+        <Region Id="TitanVTPoiRegionBeletCrest"/>
+        <Name Key="TitanVTPoiBeletCrestName"/>
+        <Description Key="TitanVTPoiBeletCrestDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiXanaduTor">
+        <Region Id="TitanVTPoiRegionXanaduTor"/>
+        <Name Key="TitanVTPoiXanaduTorName"/>
+        <Description Key="TitanVTPoiXanaduTorDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiSikunLabyrinth">
+        <Region Id="TitanVTPoiRegionSikunLabyrinth"/>
+        <Name Key="TitanVTPoiSikunLabyrinthName"/>
+        <Description Key="TitanVTPoiSikunLabyrinthDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiHuygensRest">
+        <Region Id="TitanVTPoiRegionHuygensRest"/>
+        <Name Key="TitanVTPoiHuygensRestName"/>
+        <Description Key="TitanVTPoiHuygensRestDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiMenrvaRing">
+        <Region Id="TitanVTPoiRegionMenrvaRing"/>
+        <Name Key="TitanVTPoiMenrvaRingName"/>
+        <Description Key="TitanVTPoiMenrvaRingDescription"/>
       </PointOfInterest>
 
 
@@ -473,7 +501,8 @@
 
         <Gas>
           <Gas Type="Nitrogen" Quantity="1050" />
-          <Gas Type="Volatiles" Quantity="65" />
+          <Gas Type="Volatiles" Quantity="60" />
+          <Gas Type="Hydrogen" Quantity="5" />
         </Gas>
       </GlobalAtmosphere>
 
@@ -629,12 +658,12 @@
 
       <TerrainSettings Path="GameData/Worlds/TitanVT/Terrain" WorldSize="4096">
         <Curvature Value="0.25"/>
-        <MiniMap Path="GameData/Worlds/TitanVT/Textures/europa_minimap.png" Format="DXT1" LoadType="OnRequest"/>
+        <MiniMap Path="GameData/Worlds/TitanVT/Textures/titan_minimap.png" Format="DXT1" LoadType="OnRequest"/>
         <MaterialSettings>
           <Macro>
             <MacroTextureBlend Value="1"/>
-            <Albedo Path="GameData/Worlds/TitanVT/Textures/Europa_Colormap.png" Format="BC7" LoadType="OnRequest"/>
-            <Normal Path="GameData/Worlds/TitanVT/Textures/Europa_Normal Map.png" LoadType="OnRequest" Value="1"/>
+            <Albedo Path="GameData/Worlds/TitanVT/Textures/titan_colormap.png" Format="BC7" LoadType="OnRequest"/>
+            <Normal Path="GameData/Worlds/TitanVT/Textures/titan_normal.png" LoadType="OnRequest" Value="1"/>
           </Macro>
           <Detail
                   UVScale="1"
@@ -651,10 +680,11 @@
               <Displacement Path="GameData/Worlds/TitanVT/Textures/ChunkyRock_height.png" Format="BC4" LoadType="OnRequest" Value="0.2"/>
             </GroupOne>
             <GroupTwo>
-              <Albedo Path="GameData/Worlds/TitanVT/Textures/ground_color.png" Format="DXT1" LoadType="OnRequest"/>
-              <Normal Path="GameData/Worlds/TitanVT/Textures/ground_normal.png" LoadType="OnRequest" Value="0.2"/>
-              <Roughness Path="GameData/Worlds/TitanVT/Textures/ground_roughness.png" Format="BC4" LoadType="OnRequest" Value="0.1"/>
-              <Displacement Path="GameData/Worlds/TitanVT/Textures/ground_height.png" Format="BC4" LoadType="OnRequest" Value="0.25"/>
+              <!-- Generated by Tools/TerrainGen (sand command): rippled sand with scattered ice cobbles. -->
+              <Albedo Path="GameData/Worlds/TitanVT/Textures/sand_color.png" Format="DXT1" LoadType="OnRequest"/>
+              <Normal Path="GameData/Worlds/TitanVT/Textures/sand_normal.png" LoadType="OnRequest" Value="0.35"/>
+              <Roughness Path="GameData/Worlds/TitanVT/Textures/sand_roughness.png" Format="BC4" LoadType="OnRequest" Value="0.1"/>
+              <Displacement Path="GameData/Worlds/TitanVT/Textures/sand_height.png" Format="BC4" LoadType="OnRequest" Value="0.25"/>
             </GroupTwo>
           </Detail>
         </MaterialSettings>

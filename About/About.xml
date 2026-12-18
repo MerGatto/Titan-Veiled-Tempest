@@ -30,15 +30,22 @@ For an added challenge, consider using  [url=https://steamcommunity.com/sharedfi
 [*][b]Prepare early![/b] Weather events will start quickly, so prioritize creating a [b]safe storage space[/b].
 [*][b]Beware of airlocks![/b] Acid Rain leaves [b]liquid volatile puddles[/b], which do [b]not[/b] count towards room pressure. Use a [b]custom airlock script[/b] or a [b]manual airlock with a liquid drain[/b].
 [*][b]Solar power is ineffective[/b] due to frequent storms, but [b]wind power is reliable[/b].
-[*][b]Coal is rare on the surface[/b] but can be found using [b]deep miners[/b].
+[*][b]Coal is plentiful[/b], but [b]gold, silver and lead are scarce[/b] on the surface: find them with [b]deep miners[/b]. The sea beds hold [b]coal and iron together[/b], everything for steel in one drill.
 [*][b]Oxite ice is scarce[/b], but [b]Nitric ice can substitute[/b] for furnace usage.
 [*][b]Leverage the cold atmosphere[/b]—[b]Gas Fuel Generators[/b] are easier to set up.
 [/list]
 
-[h2]Disclaimer[/h2]
-The Terrain Data for this world is currently just a copy of Europa.
-Map layout, Spawn Points, Named Regions and Deep Mining Regions are therefore exactly the same as on Europa.
-In later updates I might include my own terrain data.
+[h2]The Map[/h2]
+Titan has its own terrain, modelled on features of the real moon:
+[list]
+[*][b]Kraken[/b] and [b]Ligeia Basins[/b] - dry methane lakebeds with flat floors and terraced old shorelines.
+[*][b]Belet Dune Sea[/b] - long east-west dunes over a flat sand plain.
+[*][b]Mithrim Montes[/b] - a ridged mountain chain, drained by the [b]Vid Flumina[/b] channels.
+[*][b]Hotei Plateau[/b] - a raised upland with a ragged escarpment.
+[*][b]Sotra Patera[/b] - an old cryovolcano with a summit caldera.
+[*][b]Selk[/b] and [b]Ksa Craters[/b], the rugged [b]Xanadu Highlands[/b] and the mesa-dotted [b]Shangri-La Flats[/b].
+[/list]
+Six start locations, plus new named regions, points of interest and deep mining regions.
 
 [h2]Credits[/h2]
 [list]
