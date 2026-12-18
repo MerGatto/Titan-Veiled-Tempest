@@ -463,7 +463,8 @@
 
         <Gas>
           <Gas Type="Nitrogen" Quantity="1050" />
-          <Gas Type="Volatiles" Quantity="65" />
+          <Gas Type="Volatiles" Quantity="60" />
+          <Gas Type="Hydrogen" Quantity="5" />
         </Gas>
       </GlobalAtmosphere>
 
