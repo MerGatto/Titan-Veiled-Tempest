@@ -1,26 +1,110 @@
+using System;
+using System.IO;
 using Assets.Scripts;
+using ThingImport;
 using UnityEngine;
 
 namespace TitanVT
 {
-    /// Where the liquid methane is: the one place the rest of the mod asks. The backend is the game's lava height
-    /// field for now (world XML Lava block, texture from Tools/TerrainGen, surface in MethaneSea); it can be swapped
-    /// for our own height data and mesh without touching the atmosphere or gameplay code.
+    /// Where the liquid methane is: the one place the rest of the mod asks. The data is a height field written by
+    /// Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where dry, bilinear between vertices. The
+    /// surface is drawn by SeaSurface from the same data.
     public static class SeaLevel
     {
-        /// Below this a height-field level is dry ground (TerrainGen writes 0 m there).
-        const float DryLevel = 1f;
+        /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled mods).
+        const string WorldDirectory = "GameData/Worlds/TitanVT", FileName = "titan_methane_sea.bin";
+        /// Between vertices a dry one counts as this level, so the shore slopes down under the bank; below
+        /// DryLevel the point is dry.
+        const float DryVertex = 0f, DryLevel = 1f;
 
-        /// True on Titan when the sea data is present.
-        public static bool Active =>
-            WorldSetting.Current != null && WorldManager.CurrentWorldId == Const.TitanVTId && WorldManager.HasLava;
+        static WorldSetting _world;   // the world the data was loaded for
+        static float[] _levels;       // z rows of x, NaN = dry
+        static int _grid;
+        static float _originX, _originZ, _cell;
+
+        /// Bumped on every load, so the surface knows to rebuild.
+        public static int Version { get; private set; }
+
+        /// True when sea data is loaded for the world that is loaded now.
+        public static bool Active => _levels != null && WorldSetting.Current != null && ReferenceEquals(WorldSetting.Current, _world);
+
+        public static int Grid => _grid;
+        public static float OriginX => _originX;
+        public static float OriginZ => _originZ;
+        public static float Cell => _cell;
+
+        /// Level at vertex (x, z), NaN = dry.
+        public static float Vertex(int x, int z) => _levels[z * _grid + x];
+
+        /// Loads the sea for the current world, or clears it if the world has none.
+        public static void Load()
+        {
+            var world = WorldSetting.Current;
+            if (ReferenceEquals(world, _world) && _levels != null) return;
+            _world = null;
+            _levels = null;
+            Version++;
+            if (world == null || WorldManager.CurrentWorldId != Const.TitanVTId) return;
+
+            if (!StreamingAssetLoader.GetExistingDirectory(WorldDirectory, out var dir) || !File.Exists(Path.Combine(dir, FileName)))
+            {
+                Debug.LogWarning($"[TitanVT] no sea data ({WorldDirectory}/{FileName}), Titan has no methane seas");
+                return;
+            }
+            var path = Path.Combine(dir, FileName);
+            try
+            {
+                float[] levels;
+                int grid;
+                float ox, oz, cell;
+                using (var r = new BinaryReader(File.OpenRead(path)))
+                {
+                    if (new string(r.ReadChars(5)) != "TVSEA" || r.ReadByte() != 1) throw new InvalidDataException("not a version 1 sea data file");
+                    grid = r.ReadInt32();
+                    if (grid < 2 || grid > 4096) throw new InvalidDataException("grid size " + grid);
+                    ox = r.ReadSingle();
+                    oz = r.ReadSingle();
+                    cell = r.ReadSingle();
+                    if (!(cell > 0)) throw new InvalidDataException("vertex spacing " + cell);
+                    levels = new float[grid * grid];
+                    for (int i = 0; i < levels.Length; i++) levels[i] = r.ReadSingle();
+                }
+
+                _grid = grid;
+                _originX = ox;
+                _originZ = oz;
+                _cell = cell;
+                _levels = levels;
+                _world = world;
+                Version++;
+                Debug.Log($"[TitanVT] sea data: {grid}x{grid} vertices, {cell} m apart, from {path}");
+                // Spot checks: southern Kraken should read its sea level, dry ground NaN.
+                foreach (var p in new[] { new Vector3(-430, 0, -600), new Vector3(-1020, 0, -120), new Vector3(0, 0, 0) })
+                    Debug.Log($"[TitanVT] methane level at ({p.x}, {p.z}): {At(p)} m (NaN = dry)");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[TitanVT] could not read sea data {path}: {e.Message}");
+            }
+        }
 
         /// Liquid surface height (m) over a point, or NaN where there is no sea. Safe from worker threads.
         public static float At(Vector3 position)
         {
-            float level = WorldSetting.Current?.GetLavaHeight(position) ?? 0f;
+            var levels = _levels;
+            if (levels == null || !Active) return float.NaN;
+            int grid = _grid;
+            float u = (position.x - _originX) / _cell, v = (position.z - _originZ) / _cell;
+            if (u < 0 || v < 0 || u > grid - 1 || v > grid - 1) return float.NaN;
+            int x0 = Mathf.Min((int)u, grid - 2), z0 = Mathf.Min((int)v, grid - 2);
+            float t = u - x0, s = v - z0;
+            float a = L(levels[z0 * grid + x0]), b = L(levels[z0 * grid + x0 + 1]);
+            float c = L(levels[(z0 + 1) * grid + x0]), d = L(levels[(z0 + 1) * grid + x0 + 1]);
+            float level = Mathf.Lerp(Mathf.Lerp(a, b, t), Mathf.Lerp(c, d, t), s);
             return level < DryLevel ? float.NaN : level;
         }
+
+        static float L(float level) => float.IsNaN(level) ? DryVertex : level;
 
         /// How far a point lies below the surface (m); 0 when above it or where there is no sea.
         public static float Depth(Vector3 position)

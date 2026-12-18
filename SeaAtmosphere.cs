@@ -10,7 +10,7 @@ using UnityEngine;
 namespace TitanVT
 {
     /// Prototype: the methane seas as real atmosphere, not just a surface. Outdoor cells below the sea level
-    /// (the lava height field, see MethaneSea) read a sea atmosphere instead of the planet's air: liquid methane
+    /// (SeaLevel) read a sea atmosphere instead of the planet's air: liquid methane
     /// with nitrogen gas (MaxFill) at the sea pressure, at sea temperature. Pumping a cell out lets it refill from
     /// the sea, an endless reservoir. The game's own global-liquid checks (swimming, buoyancy, IsSubmerged,
     /// shorting cables, drains and vents) are pointed at the same level.
@@ -36,7 +36,7 @@ namespace TitanVT
         static bool _built;
         static WorldSetting _world;   // the world the sea was built for
 
-        /// Built for the world that is loaded now: never carried over to another world (Vulcan has real lava).
+        /// Built for the world that is loaded now: never carried over to another world.
         static bool Live => _built && ReferenceEquals(WorldSetting.Current, _world);
         static Atmosphere[] _readOnly;   // what an untouched sea cell reads, per fill step (Mode Global)
         static GasMixture[] _worldMix;   // what a local (Mode World) sea cell is filled with, per fill step
@@ -255,7 +255,13 @@ namespace TitanVT
     [UsedImplicitly]
     public static class PlanetaryAtmosphereSimulation_CreateGlobalAtmosphere_Patch
     {
-        public static void Postfix() => SeaAtmosphere.Build();
+        /// The sea data is read here too: at world load, before anything asks for the sea.
+        public static void Postfix()
+        {
+            SeaLevel.Load();
+            SeaAtmosphere.Build();
+            SeaSurface.Ensure();
+        }
     }
 
     /// Outdoor cells with no atmosphere of their own: under the sea they read the sea.

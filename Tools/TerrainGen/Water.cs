@@ -1,15 +1,13 @@
 namespace TerrainGen;
 
-/// Liquid methane, drawn by the game's lava system: one height field over the whole map, 256 x 256 vertices
-/// 16 m apart, hidden wherever it lies below the terrain. The texture holds the liquid level per vertex;
-/// dry vertices get the minimum (0 m), far below any ground.
+/// Liquid methane: one height field over the whole map, 256 x 256 vertices 16 m apart, read by the mod's
+/// SeaLevel (sea data file) and drawn by its SeaSurface wherever a vertex is wet. Dry vertices count as the
+/// minimum (0 m), far below any ground, so the shore slopes down under the bank.
 public static class Water
 {
-    /// Must match the Lava MinHeight / MaxHeight in the world XML: 1 m per 8-bit step, so levels stay exact
-    /// even if the game reads the texture at 8 bits.
+    /// Highest level a body may reach, and the level a dry vertex counts as between vertices.
     public const int MinHeight = 0, MaxHeight = 255;
     const int Grid = 256, Cell = Voxel.WorldSize / Grid, Half = Voxel.WorldSize / 2;
-    public const int TexSize = 1024;
 
     /// MaxLevel: the intended level; lower only if the liquid would otherwise spill past a MustStayDry point.
     public sealed record Body(string Name, float SeedX, float SeedZ, (float x, float z)[] MustStayDry, int MaxLevel = MaxHeight - 1);
@@ -101,25 +99,24 @@ public static class Water
     static (int j, int i) ToVertex(float wx, float wz) =>
         (Math.Clamp((int)MathF.Round((wx + Half) / Cell), 0, Grid - 1), Math.Clamp((int)MathF.Round((wz + Half) / Cell), 0, Grid - 1));
 
-    /// Height texture for the XML Lava block, north (+z) at the top. The game samples it bilinearly at
-    /// (vertex / 256) * (size - 1) texels, so each texel gets its nearest vertex's level; the half-metre
-    /// bias survives the game's truncation to whole metres.
-    public static Image Texture(float[,] level)
+    /// The sea data file the mod reads (SeaLevel.Load), little-endian: "TVSEA" + version byte 1, int32 grid size,
+    /// float32 x and z of vertex (0, 0) and the vertex spacing (m), then grid x grid float32 levels, z rows of
+    /// x, NaN = dry.
+    public static void Save(float[,] level, string path)
     {
-        var img = new Image(TexSize, TexSize, 1);
-        float step = (float)Voxel.WorldSize / TexSize;
-        for (int py = 0; py < TexSize; py++)
-            for (int px = 0; px < TexSize; px++)
-            {
-                float wx = (px + 0.5f) * step - Half, wz = (TexSize - 1 - py + 0.5f) * step - Half;
-                var (j, i) = ToVertex(wx, wz);
-                float l = level[j, i];
-                img[px, py, 0] = float.IsNaN(l) ? 0 : (l + 0.5f - MinHeight) / (MaxHeight - MinHeight);
-            }
-        return img;
+        using var w = new BinaryWriter(File.Create(path));
+        w.Write("TVSEA"u8);
+        w.Write((byte)1);
+        w.Write(Grid);
+        w.Write((float)-Half);
+        w.Write((float)-Half);
+        w.Write((float)Cell);
+        for (int i = 0; i < Grid; i++)
+            for (int j = 0; j < Grid; j++)
+                w.Write(level[j, i]);
     }
 
-    /// The surface the game will draw, at full resolution: bilinear between vertices, dry = MinHeight.
+    /// The surface the mod will draw, at full resolution: bilinear between vertices, dry = MinHeight.
     public static float SurfaceAt(float[,] level, float wx, float wz)
     {
         float u = (wx + Half) / Cell, v = (wz + Half) / Cell;

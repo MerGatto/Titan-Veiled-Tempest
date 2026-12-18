@@ -270,7 +270,7 @@ public static class Generator
         var pois = FindPois(height, sand, mission, spawns);
         Png.Write(Path.Combine(textures, "titan_poi_regions.png"), PoiMap(pois));
 
-        // Liquid methane (the game's lava system). Each sea stops at its lowest sill; spawn pads always stay dry.
+        // Liquid methane (the mod's own sea, see SeaLevel.cs). Each sea stops at its lowest sill; spawn pads always stay dry.
         Log("methane");
         var pads = sites.Select(s => (s.X, s.Z)).ToArray();
         (float x, float z)[] Dry(params (float x, float z)[] extra) => extra.Concat(pads).ToArray();
@@ -280,7 +280,7 @@ public static class Generator
             // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
             new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(VidConfluence), MaxLevel: (int)KrakenFloor + 4),
         }, Log);
-        Png.Write(Path.Combine(textures, "titan_methane_heights.png"), Water.Texture(water), sixteenBit: true);
+        Water.Save(water, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Png.Write(Path.Combine(preview, "relief_kraken_methane.png"), WaterRelief(height, water, KrakenS.Cx - 150, KrakenS.Cz + 100, 1400, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda_methane.png"), WaterRelief(height, water, KrakenN.Cx, KrakenN.Cz + 50, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_kraken_throat.png"), WaterRelief(height, water, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2, 512, 1024));

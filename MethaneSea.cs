@@ -1,69 +1,154 @@
 using Assets.Scripts;
-using Assets.Scripts.Objects;
-using Assets.Scripts.Objects.Entities;
-using HarmonyLib;
-using JetBrains.Annotations;
-using TerrainSystem;
+using Assets.Scripts.GridSystem;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace TitanVT
 {
-    /// Liquid methane seas, drawn by the game's lava system (the world XML's Lava block, height texture
-    /// from Tools/TerrainGen). These patches strip the lava behaviour: no burning, no glow, no lava sound,
-    /// no fire view when submerged, and a dark glossy surface in place of the lava material.
-    public static class MethaneSea
+    /// The methane sea's surface: one mesh over SeaLevel's height field, built by the mod itself. Quads with at
+    /// least one wet vertex are drawn; dry vertices sit at the dry level, so the shore slopes down under the
+    /// bank and the terrain hides the edge. Dark and glossy on top, with a flipped copy for the underside.
+    public class SeaSurface : MonoBehaviour
     {
-        /// The lava system is SeaLevel's backend for now: strip its lava behaviour wherever the sea is active.
-        public static bool Active => SeaLevel.Active;
-
-        static Material _material;
-
-        public static Material GetMaterial(Material lava)
-        {
-            if (_material != null) return _material;
-            var standard = Shader.Find("Standard");
-            if (standard != null)
-            {
-                _material = new Material(standard) { name = "TitanVT_Methane" };
-                _material.SetColor("_Color", new Color(0.075f, 0.055f, 0.03f, 1f));
-                _material.SetFloat("_Glossiness", 0.93f);
-                _material.SetFloat("_Metallic", 0f);
-                Debug.Log("[TitanVT] methane surface uses the Standard shader");
-            }
-            else
-            {
-                // No Standard shader in the build: keep the lava shader, but dark and without glow.
-                _material = new Material(lava) { name = "TitanVT_Methane" };
-                _material.SetColor(Thing.EMISSION_COLOR, Color.black);
-                _material.DisableKeyword("_EMISSION");
-                if (_material.HasProperty("_Color")) _material.SetColor("_Color", new Color(0.075f, 0.055f, 0.03f, 1f));
-                Debug.Log("[TitanVT] Standard shader not found, methane surface uses a dimmed copy of " + lava.shader.name);
-            }
-            return _material;
-        }
-
+        static readonly Color Methane = new Color(0.075f, 0.055f, 0.03f, 1f);
         const string UndersideName = "TitanVT_MethaneUnderside";
 
-        /// The Standard shader culls back faces, so from below the surface would vanish. A child renderer
-        /// draws a copy with reversed winding and downward normals: the underside, seen from the seabed.
-        public static void UpdateUnderside(MeshRenderer top, Mesh mesh)
+        static SeaSurface _instance;
+        MeshFilter _filter, _underFilter;
+        MeshRenderer _renderer, _underRenderer;
+        int _builtVersion = -1;
+
+        /// True while the sea is drawn: sea data for the loaded world and a game in progress.
+        public static bool Shown => _instance != null && _instance._renderer.enabled;
+
+        /// Creates the surface and the underwater tint once there is a sea to draw (not on a dedicated server).
+        public static void Ensure()
         {
-            var parent = top.transform;
-            var child = parent.Find(UndersideName);
-            if (mesh == null)
+            if (GameManager.IsBatchMode || !SeaLevel.Active) return;
+            if (_instance == null)
             {
-                if (child != null) Object.Destroy(child.gameObject);
-                return;
+                var go = new GameObject("TitanVT_MethaneSea", typeof(MeshFilter), typeof(MeshRenderer));
+                DontDestroyOnLoad(go);
+                _instance = go.AddComponent<SeaSurface>();
             }
-            if (child == null)
+            MethaneTint.Ensure();
+        }
+
+        void Awake()
+        {
+            var material = CreateMaterial();
+            _filter = GetComponent<MeshFilter>();
+            _renderer = GetComponent<MeshRenderer>();
+            Setup(_renderer, material, receiveShadows: true);
+
+            var under = new GameObject(UndersideName, typeof(MeshFilter), typeof(MeshRenderer)).transform;
+            under.SetParent(transform, false);
+            _underFilter = under.GetComponent<MeshFilter>();
+            _underRenderer = under.GetComponent<MeshRenderer>();
+            Setup(_underRenderer, material, receiveShadows: false);
+        }
+
+        static void Setup(MeshRenderer renderer, Material material, bool receiveShadows)
+        {
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = receiveShadows;
+            renderer.enabled = false;
+        }
+
+        static Material CreateMaterial()
+        {
+            var shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Legacy Shaders/Specular");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            if (shader == null)
             {
-                child = new GameObject(UndersideName, typeof(MeshFilter), typeof(MeshRenderer)).transform;
-                child.SetParent(parent, false);
-                child.gameObject.layer = parent.gameObject.layer;
+                Debug.LogWarning("[TitanVT] no shader found for the methane surface, the sea is invisible");
+                return null;
+            }
+            var material = new Material(shader) { name = "TitanVT_Methane" };
+            material.color = Methane;
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.93f);
+            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+            Debug.Log("[TitanVT] methane surface uses " + shader.name);
+            return material;
+        }
+
+        void LateUpdate()
+        {
+            var state = GameManager.GameState;
+            bool show = SeaLevel.Active && (state == GameState.Running || state == GameState.Paused);
+            if (show && _builtVersion != SeaLevel.Version) Build();
+            show &= _filter.sharedMesh != null && _renderer.sharedMaterial != null;
+            _renderer.enabled = show;
+            _underRenderer.enabled = show;
+        }
+
+        void Build()
+        {
+            _builtVersion = SeaLevel.Version;
+            var top = CreateMesh();
+            Replace(_filter, top);
+            Replace(_underFilter, top != null ? Flip(top) : null);
+            if (top == null) return;
+            // Generous bounds, so the sea is never culled while any part of it is in view.
+            var bounds = top.bounds;
+            bounds.Expand(new Vector3(bounds.size.x, 0f, bounds.size.z));
+            _renderer.localBounds = bounds;
+            _underRenderer.localBounds = bounds;
+            gameObject.layer = 0;
+            _underFilter.gameObject.layer = 0;
+        }
+
+        static void Replace(MeshFilter filter, Mesh mesh)
+        {
+            if (filter.sharedMesh != null) Destroy(filter.sharedMesh);
+            filter.sharedMesh = mesh;
+        }
+
+        static Mesh CreateMesh()
+        {
+            int grid = SeaLevel.Grid;
+            float cell = SeaLevel.Cell, ox = SeaLevel.OriginX, oz = SeaLevel.OriginZ;
+            var vertices = new Vector3[grid * grid];
+            for (int z = 0; z < grid; z++)
+                for (int x = 0; x < grid; x++)
+                {
+                    float level = SeaLevel.Vertex(x, z);
+                    vertices[z * grid + x] = new Vector3(ox + x * cell, float.IsNaN(level) ? 0f : level, oz + z * cell);
+                }
+
+            var triangles = new System.Collections.Generic.List<int>();
+            for (int z = 0; z < grid - 1; z++)
+                for (int x = 0; x < grid - 1; x++)
+                {
+                    int i = z * grid + x;
+                    if (float.IsNaN(SeaLevel.Vertex(x, z)) && float.IsNaN(SeaLevel.Vertex(x + 1, z))
+                        && float.IsNaN(SeaLevel.Vertex(x, z + 1)) && float.IsNaN(SeaLevel.Vertex(x + 1, z + 1))) continue;
+                    // Clockwise seen from above: the front faces up.
+                    triangles.Add(i); triangles.Add(i + grid); triangles.Add(i + grid + 1);
+                    triangles.Add(i); triangles.Add(i + grid + 1); triangles.Add(i + 1);
+                }
+            if (triangles.Count == 0)
+            {
+                Debug.Log("[TitanVT] sea data has no wet vertices, nothing to draw");
+                return null;
             }
 
-            var flipped = Object.Instantiate(mesh);
+            var mesh = new Mesh { name = "TitanVT_Methane", indexFormat = IndexFormat.UInt32 };
+            mesh.vertices = vertices;
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            Debug.Log($"[TitanVT] methane surface: {triangles.Count / 6} quads");
+            return mesh;
+        }
+
+        /// The Standard shader culls back faces, so from below the surface would vanish: the underside is a copy
+        /// with reversed winding and downward normals, seen from the seabed.
+        static Mesh Flip(Mesh mesh)
+        {
+            var flipped = Instantiate(mesh);
             flipped.name = UndersideName;
             var tris = flipped.triangles;
             for (int i = 0; i < tris.Length; i += 3)
@@ -72,61 +157,12 @@ namespace TitanVT
             var normals = flipped.normals;
             for (int i = 0; i < normals.Length; i++) normals[i] = -normals[i];
             flipped.normals = normals;
-
-            var filter = child.GetComponent<MeshFilter>();
-            if (filter.sharedMesh != null) Object.Destroy(filter.sharedMesh);
-            filter.sharedMesh = flipped;
-            var renderer = child.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = top.sharedMaterial;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.localBounds = top.localBounds;
-        }
-
-        public static void LogShader(Material m)
-        {
-            var s = m.shader;
-            var names = new System.Text.StringBuilder();
-            for (int i = 0; i < s.GetPropertyCount(); i++)
-                names.Append(s.GetPropertyName(i)).Append(' ');
-            Debug.Log($"[TitanVT] lava material '{m.name}', shader '{s.name}', properties: {names}");
-        }
-    }
-
-    [HarmonyPatch(typeof(VoxelTerrain), nameof(VoxelTerrain.CreateLavaMesh))]
-    [UsedImplicitly]
-    public static class VoxelTerrain_CreateLavaMesh_Patch
-    {
-        public static void Postfix(LavaData lavaData)
-        {
-            if (lavaData == null || WorldManager.CurrentWorldId != Const.TitanVTId) return;
-            var renderer = Traverse.Create(VoxelTerrain.Instance.LavaMesh).Field("_meshRenderer").GetValue<MeshRenderer>();
-            if (renderer == null)
-            {
-                Debug.LogWarning("[TitanVT] lava mesh renderer not found, methane keeps the lava look");
-                return;
-            }
-            if (renderer.sharedMaterial != null && renderer.sharedMaterial.name != "TitanVT_Methane")
-            {
-                MethaneSea.LogShader(renderer.sharedMaterial);
-                renderer.sharedMaterial = MethaneSea.GetMaterial(renderer.sharedMaterial);
-            }
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = true;
-            var filter = Traverse.Create(VoxelTerrain.Instance.LavaMesh).Field("_meshFilter").GetValue<MeshFilter>();
-            MethaneSea.UpdateUnderside(renderer, filter?.sharedMesh);
-
-            MethaneTint.Ensure();
-
-            // Spot checks: southern Kraken should read its sea level (50 m), dry ground the minimum.
-            foreach (var p in new[] { new Vector3(-430, 0, -600), new Vector3(-1020, 0, -120), new Vector3(0, 0, 0) })
-                Debug.Log($"[TitanVT] methane level at ({p.x}, {p.z}): {SeaLevel.At(p)} m (NaN = dry)");
+            return flipped;
         }
     }
 
     /// Murky brown view while the camera is below the methane surface: an unlit, alpha-blended quad just
-    /// beyond the main camera's near plane, thicker the deeper the camera is. The lava world's own
-    /// submerged view (a night-vision filter) is not used; the game ties other behaviour to it.
+    /// beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
         static readonly Color Murk = new Color(0.17f, 0.11f, 0.045f, 1f);
@@ -171,7 +207,7 @@ namespace TitanVT
         {
             var cam = Camera.main;
             float depth = 0;
-            if (cam != null && MethaneSea.Active)
+            if (cam != null && SeaSurface.Shown)
             {
                 depth = SeaLevel.Depth(cam.transform.position);
             }
@@ -196,25 +232,4 @@ namespace TitanVT
         }
     }
 
-    /// Every frame on a lava world: lava sound, glow light, particles and the fire view underneath. None on Titan.
-    [HarmonyPatch(typeof(CursorManager), nameof(CursorManager.HandleLavaBehaviour))]
-    [UsedImplicitly]
-    public static class CursorManager_HandleLavaBehaviour_Patch
-    {
-        public static bool Prefix() => !MethaneSea.Active;
-    }
-
-    [HarmonyPatch(typeof(DynamicThing), nameof(DynamicThing.ApplyLavaDamage))]
-    [UsedImplicitly]
-    public static class DynamicThing_ApplyLavaDamage_Patch
-    {
-        public static bool Prefix() => !MethaneSea.Active;
-    }
-
-    [HarmonyPatch(typeof(Human), nameof(Human.ApplyLavaDamage))]
-    [UsedImplicitly]
-    public static class Human_ApplyLavaDamage_Patch
-    {
-        public static bool Prefix() => !MethaneSea.Active;
-    }
 }
