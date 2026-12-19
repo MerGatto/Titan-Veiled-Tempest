@@ -42,7 +42,7 @@
       </Record>
       <Record>
         <Key>TitanVTSpawnLigeiaShoreDescription</Key>
-        <Value>A terrace on the eastern shore of Ligeia Mare, the methane sea at your feet and Ksa Crater close behind.</Value>
+        <Value>A terrace on the north shore of Ligeia Mare, the Magic Islands offshore and Ksa Crater on the heights behind.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnWinnipegPitsName</Key>
@@ -81,16 +81,8 @@
         <Value>Mithrim Montes</Value>
       </Record>
       <Record>
-        <Key>TitanVTNamedRegionAngmarMontesName</Key>
-        <Value>Angmar Montes</Value>
-      </Record>
-      <Record>
         <Key>TitanVTNamedRegionVidFluminaName</Key>
         <Value>Vid Flumina</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTNamedRegionElivagarFluminaName</Key>
-        <Value>Elivagar Flumina</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionTuiRegioName</Key>
@@ -105,10 +97,6 @@
         <Value>Ganesa Macula</Value>
       </Record>
       <Record>
-        <Key>TitanVTNamedRegionTortolaFaculaName</Key>
-        <Value>Tortola Facula</Value>
-      </Record>
-      <Record>
         <Key>TitanVTNamedRegionSotraPateraName</Key>
         <Value>Sotra Patera</Value>
       </Record>
@@ -121,16 +109,8 @@
         <Value>Menrva Rise</Value>
       </Record>
       <Record>
-        <Key>TitanVTNamedRegionPungaStrandName</Key>
-        <Value>Punga Strand</Value>
-      </Record>
-      <Record>
         <Key>TitanVTNamedRegionXanaduHighlandsName</Key>
         <Value>Xanadu Highlands</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTNamedRegionPolaznikMaculaName</Key>
-        <Value>Polaznik Macula</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionSelkCraterName</Key>
@@ -149,24 +129,8 @@
         <Value>Sikun Labyrinthus</Value>
       </Record>
       <Record>
-        <Key>TitanVTNamedRegionFensalDunesName</Key>
-        <Value>Fensal Dunes</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTNamedRegionAztlanErgName</Key>
-        <Value>Aztlan Erg</Value>
-      </Record>
-      <Record>
         <Key>TitanVTNamedRegionBeletDuneSeaName</Key>
         <Value>Belet Dune Sea</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTNamedRegionShangriLaName</Key>
-        <Value>Shangri-La</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTNamedRegionSenkyoLowlandsName</Key>
-        <Value>Senkyo Lowlands</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionNorthOutlandsName</Key>
@@ -351,6 +315,62 @@
       <Record>
         <Key>TitanVTPoiMenrvaRingDescription</Key>
         <Value>Rim of Menrva, Titan's largest crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMithrimPassName</Key>
+        <Value>Mithrim Pass</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMithrimPassDescription</Key>
+        <Value>The one low gap through the Mithrim fold belt</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiHoteiArcusName</Key>
+        <Value>Hotei Arcus</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiHoteiArcusDescription</Key>
+        <Value>Lobes of frozen slush spilling off the plateau</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiGanesaMaculaName</Key>
+        <Value>Ganesa Macula</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiGanesaMaculaDescription</Key>
+        <Value>Once taken for an ice volcano: a flat dome</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMaydaCliffsName</Key>
+        <Value>Mayda Cliffs</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMaydaCliffsDescription</Key>
+        <Value>Where Mayda's upland breaks off into Kraken</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMaydaRiasName</Key>
+        <Value>Mayda Rias</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMaydaRiasDescription</Key>
+        <Value>River valleys drowned by the rising sea</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiLigeiaDeepName</Key>
+        <Value>Ligeia Deep</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiLigeiaDeepDescription</Key>
+        <Value>Radar saw 160 m down through this clear methane</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiSikunRemnantsName</Key>
+        <Value>Sikun Remnants</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiSikunRemnantsDescription</Key>
+        <Value>Lone mesas where the maze has worn away</Value>
       </Record>
     </Interface>
 </Language>

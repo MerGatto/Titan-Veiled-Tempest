@@ -59,16 +59,16 @@ public static partial class Generator
 
     // Kraken Mare: two basins joined by a narrow strait (Seldon Fretum, the "Throat of Kraken"),
     // with Mayda Insula in the northern one and the deepest floor in the southern one.
-    static readonly Blob KrakenN = new(-1020, -120, 420, 330, 40, 0.16f, 1);
-    static readonly Blob KrakenS = new(-430, -600, 480, 310, 20, 0.16f, 5);
+    static readonly Blob KrakenN = new(-1090, -165, 480, 390, 40, 0.16f, 1);
+    static readonly Blob KrakenS = new(-400, -600, 540, 310, 20, 0.16f, 5);
     static readonly (float x, float z) StraitA = (-860, -250), StraitB = (-590, -470);
     const float StraitHalfWidth = 55;
     // Mayda Insula, after Cassini's radar view of it: a broad block of dissected upland, long east-west, filling
     // most of the north basin so that only narrow channels part it from the mainland on the west, north and east,
     // with the open sea to the south. Summit plateau to the north-west behind sea cliffs, a terraced bench to the
     // south whose valleys are drowned into inlets. Its outline is a rounded block, not an ellipse (MaydaMetric).
-    static readonly Blob Mayda = new(-1030, -110, 255, 165, 10, 0.12f, 6);
-    static readonly Blob MaydaSummit = new(-1150, -90, 110, 60, 10, 0.3f, 8);
+    static readonly Blob Mayda = new(-1095, -155, 300, 195, 10, 0.12f, 6);
+    static readonly Blob MaydaSummit = new(-1230, -125, 130, 72, 10, 0.3f, 8);
     static readonly (float x, float z) Delta = (-820, 160);
     const float KrakenFloor = 46;
     // Elivagar delta: a bird's-foot delta grown from the apex west-south-west along the channel between Mayda and
@@ -77,55 +77,61 @@ public static partial class Generator
     static readonly List<((float x, float z) a, (float x, float z) b, float hw, float t)> DeltaBranches = GrowDelta();
 
     // Ligeia Mare, with the "Magic Islands" fizz mounds on its eastern floor
-    static readonly Blob Ligeia = new(900, 980, 420, 300, -30, 0.18f, 2);
-    static readonly (float x, float z) MagicIslands = (1060, 920);
+    static readonly Blob Ligeia = new(1080, 1100, 540, 380, -20, 0.18f, 2);
+    static readonly (float x, float z) MagicIslands = (1230, 1010);
     // Islets as (offset x, offset z, radius, height) from the field centre, all in metres.
     static readonly (float x, float z, float r, float h)[] MagicIslets =
     {
-        (0, 0, 60, 20), (70, -55, 42, 14), (-85, 30, 48, 17), (-20, 95, 38, 12),
-        (95, 50, 32, 10), (-60, -80, 35, 13), (20, -120, 26, 9), (140, -10, 22, 8),
+        (0, 0, 75, 22), (105, -80, 52, 15), (-130, 45, 60, 18), (-30, 145, 48, 13),
+        (145, 75, 40, 11), (-90, -120, 44, 14), (40, -160, 32, 10), (210, -15, 28, 9),
+        (-230, -40, 36, 12), (-200, 140, 30, 9), (90, 190, 34, 11), (185, -125, 26, 8),
+        (-260, -150, 28, 9), (200, 150, 22, 7),
     };
+    /// Where the Ligeia methane is filled from, and its deepest floor: west of the islands, open water.
+    static readonly (float x, float z) LigeiaDeepAt = (880, 1180);
+    const float MagicFieldR = 380;
     const float LigeiaFloor = 64;
 
     // Upland plateau and dune sea
-    static readonly Blob Hotei = new(-80, 1120, 560, 430, 15, 0.12f, 3);
-    static readonly Blob Belet = new(320, -1230, 1450, 520, -6, 0.10f, 4);
+    static readonly Blob Hotei = new(-120, 1110, 600, 450, 15, 0.12f, 3);
+    static readonly Blob Belet = new(420, -1260, 1450, 540, -6, 0.10f, 4);
     static readonly (float x, float z) MegaDune = (650, -1290);
     const float HoteiTop = 150;
 
-    // Mountain chain axis; a pass splits Mithrim from Angmar at MithrimPassT
+    // Mountain chain axis; a pass crosses it at MithrimPassT
     static readonly (float x, float z) MithrimA = (-1750, 500), MithrimB = (-300, 1600);
     const float MithrimPassT = 0.72f, RoofT = 0.38f;
 
     // Sotra complex: Doom Mons cone, the Sotra Patera collapse pit on its flank, Erebor Mons beside it
     static readonly (float x, float z) DoomMons = (560, 420), Erebor = (360, 720);
-    const float DoomR = 380, DoomHeight = 165, EreborR = 230, EreborHeight = 80;
+    const float DoomR = 440, DoomHeight = 180, EreborR = 230, EreborHeight = 80;
     static readonly Blob SotraPit = new(735, 575, 125, 70, 35, 0.3f, 7);
     const float SotraPitFloor = 65;
 
-    // Pancake domes
-    static readonly (float x, float z) Tortola = (440, 990), Ganesa = (350, 1560);
+    // Pancake dome
+    static readonly (float x, float z) Ganesa = (350, 1560);
 
     static readonly Flow[] Flows =
     {
         // Mohini Fluctus, off the south-east flank of Doom Mons
-        new(650, 300, -25, 560, 75, 9, 1),
-        new(650, 300, -50, 400, 60, 8, 2),
-        new(650, 300, -5, 400, 65, 7, 3),
+        new(650, 300, -25, 720, 85, 9, 1),
+        new(650, 300, -50, 520, 70, 8, 2),
+        new(650, 300, -5, 520, 75, 7, 3),
         // Erebor Mons
         new(360, 720, 150, 300, 55, 7, 4),
         // Hotei Arcus: lobes spilling off the south edge of the plateau
         new(-150, 760, -100, 280, 70, 8, 5),
         new(120, 800, -75, 240, 70, 8, 6),
         // Tui Regio flow field
-        new(-1800, -100, -40, 350, 70, 8, 7),
-        new(-1750, -20, -20, 300, 55, 6, 8),
+        new(-1800, -100, -70, 330, 70, 8, 7),
+        new(-1800, 60, -60, 300, 55, 6, 8),
     };
 
     // Selk: complex crater with terraced walls, a melt-sheet floor, central peaks and a river breach in the rim
     static readonly Crater Selk = new("Selk", 1250, -450, 310, 36, 34, 46);
     const float SelkBreachDeg = -100;
-    static readonly Crater Ksa = new("Ksa", 1480, 1280, 115, 16, 22, 10, 7);
+    // Ksa: young, punched into the worn inner ring of Menrva
+    static readonly Crater Ksa = new("Ksa", 1500, 1620, 115, 16, 22, 10, 7);
     static readonly Crater Soi = new("Soi", 720, -560, 60, 7, 11, 0, 3);
 
     // Small unnamed craters scattered over the plains
@@ -157,7 +163,7 @@ public static partial class Generator
     static readonly (float x, float z) Menrva = (2150, 1850);
     const float MenrvaInner = 650, MenrvaOuter = 1000;
 
-    static readonly (float x, float z) Polaznik = (1080, -120), Senkyo = (1650, -1500), HuygensAt = (380, -20);
+    static readonly (float x, float z) HuygensAt = (380, -20);
 
     // River channels draining the mountains and plateau into the basins
     static readonly Channel[] Channels =
@@ -170,7 +176,7 @@ public static partial class Generator
         // Elivagar Flumina: a braided river off the Hotei Plateau, feeding the same delta (dry, like the real one)
         new(3.5f, 9, new[] { (-330f, 880f), (-480f, 600f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
         // Down from Xanadu into Ligeia
-        new(12, 18, new[] { (1700f, 650f), (1420f, 760f), (1180f, 880f), (1010f, 940f) }, Liquid: 2, Sea: LigeiaSea),
+        new(12, 18, new[] { (1780f, 560f), (1600f, 690f), (1460f, 800f), (1340f, 900f) }, Liquid: 2, Sea: LigeiaSea),
     };
     static readonly (float x, float z) VidConfluence = (-1090, 470);
 
@@ -180,34 +186,27 @@ public static partial class Generator
     /// Names are real Titan features (IAU), placed where the map has something like them, not to scale.
     static readonly NamedRegion[] NamedRegions =
     {
+        // Fewer, bigger regions: each one a landform that fills it (Angmar, Elivagar, Tortola, Punga, Polaznik,
+        // Fensal, Aztlan, Shangri-La and Senkyo were cut and their ground given to the landforms beside them).
         // north-west: mountains and rivers
-        new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1350, 750, 1.1f),
-        new("Angmar Montes", "AngmarMontes", 170, 90, 110, -650, 1500, 0.85f),
-        new("Vid Flumina", "VidFlumina", 70, 180, 160, -1150, 420, 0.8f),
-        new("Elivagar Flumina", "ElivagarFlumina", 90, 130, 110, -450, 450, 0.8f),
-        new("Tui Regio", "TuiRegio", 110, 110, 150, -1600, -350, 0.85f),
-        // north: plateau, volcano, lakebed
-        new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -80, 1120, 1.0f),
-        new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 350, 1550, 0.8f),
-        new("Tortola Facula", "TortolaFacula", 230, 150, 200, 500, 950, 0.75f),
-        new("Sotra Patera", "SotraPatera", 220, 60, 60, 620, 450, 1.0f),
-        new("Ligeia Basin", "LigeiaBasin", 40, 170, 220, 900, 980, 0.95f),
-        new("Menrva Rise", "MenrvaRise", 100, 150, 60, 1500, 1400, 0.85f),
+        new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1150, 1100, 1.2f),
+        new("Vid Flumina", "VidFlumina", 70, 180, 160, -1250, 500, 0.95f),
+        new("Tui Regio", "TuiRegio", 110, 110, 150, -1700, -350, 1.0f),
+        // north: plateau, volcano, sea
+        new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -200, 900, 1.15f),
+        new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 380, 1600, 0.85f),
+        new("Sotra Patera", "SotraPatera", 220, 60, 60, 640, 380, 1.1f),
+        new("Ligeia Basin", "LigeiaBasin", 40, 170, 220, 1050, 1080, 1.3f),
+        new("Menrva Rise", "MenrvaRise", 100, 150, 60, 1700, 1600, 1.1f),
         // east: highlands and craters
-        new("Punga Strand", "PungaStrand", 30, 140, 200, 1450, 750, 0.8f),
-        new("Xanadu Highlands", "XanaduHighlands", 170, 200, 90, 1600, 250, 0.95f),
-        new("Polaznik Macula", "PolaznikMacula", 60, 60, 160, 1050, -80, 0.75f),
-        new("Selk Crater", "SelkCrater", 230, 200, 60, 1250, -450, 0.85f),
+        new("Xanadu Highlands", "XanaduHighlands", 170, 200, 90, 1650, 300, 1.15f),
+        new("Selk Crater", "SelkCrater", 230, 200, 60, 1200, -500, 0.95f),
         // centre and west
-        new("Adiri Plains", "AdiriPlains", 190, 170, 140, 80, -150, 0.9f),
-        new("Kraken Basin", "KrakenBasin", 60, 110, 200, -730, -350, 1.35f),
-        // south: dune fields and labyrinth
-        new("Sikun Labyrinthus", "SikunLabyrinthus", 180, 60, 140, -1450, -1250, 1.0f),
-        new("Fensal Dunes", "FensalDunes", 160, 110, 40, -450, -1400, 1.0f),
-        new("Aztlan Erg", "AztlanErg", 210, 180, 90, 450, -700, 0.8f),
-        new("Belet Dune Sea", "BeletDuneSea", 120, 70, 30, 450, -1350, 1.1f),
-        new("Shangri-La", "ShangriLa", 140, 120, 190, 1150, -1100, 0.85f),
-        new("Senkyo Lowlands", "SenkyoLowlands", 200, 110, 160, 1650, -1500, 0.75f),
+        new("Adiri Plains", "AdiriPlains", 190, 170, 140, 250, -350, 1.15f),
+        new("Kraken Basin", "KrakenBasin", 60, 110, 200, -780, -330, 1.4f),
+        // south: labyrinth and dune sea
+        new("Sikun Labyrinthus", "SikunLabyrinthus", 180, 60, 140, -1250, -1300, 1.15f),
+        new("Belet Dune Sea", "BeletDuneSea", 120, 70, 30, 750, -1450, 1.4f),
     };
 
     static readonly NamedRegion[] Outlands =
@@ -241,54 +240,42 @@ public static partial class Generator
     /// a few patches (its outer border stays the named one) of ores that fit the ground there.
     static readonly Dictionary<string, string[]> RegionOres = new()
     {
+        // A region gets about one patch per PatchPixels, taking ores from its list in order, so the big regions list
+        // more (an ore may come twice, in different patches).
         // Fold mountains: metal veins (Mithrim also has the Roof of Titan corner, see OreCorners)
-        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver" },
-        ["AngmarMontes"] = new[] { "Silver", "Gold", "Iron" },
+        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver", "Gold", "Iron", "Silver" },
         // River country: gravels on the banks, placers in the gorges themselves (OreShapes)
         ["VidFlumina"] = new[] { "Iron", "Silicon" },
-        ["ElivagarFlumina"] = new[] { "Silicon", "Iron" },
         // Cryovolcanic ground: sulphides
         ["TuiRegio"] = new[] { "Cobalt", "Nickel", "Iron" },
-        ["HoteiPlateau"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon" },
+        ["HoteiPlateau"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon", "Nickel", "Iron", "Cobalt" },
         ["GanesaMacula"] = new[] { "Cobalt", "Lead" },
-        ["TortolaFacula"] = new[] { "Cobalt", "Nickel" },
-        ["SotraPatera"] = new[] { "Cobalt" }, // all of it goes to the Doom Mons corner
+        // Round the Doom Mons corner: sulphides on the north, the dark flows' nickel and evaporite pans to the south-east
+        ["SotraPatera"] = new[] { "Nickel", "Lead", "Cobalt", "Iron" },
         // Seas: organics settled out and pressed into coal, mixed with the iron dust the rivers and meteors
         // brought in (pure coal only in the deeps, see OreShapes); evaporites along the shores.
         // Surface coal is already plentiful (4x Europa), so deep coal stays at about Europa's share.
-        ["LigeiaBasin"] = new[] { "CoalIron", "Lead" },
-        ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
-        ["PungaStrand"] = new[] { "Lead", "IronCopperSilicon" },
+        ["LigeiaBasin"] = new[] { "CoalIron", "Lead", "IronCopperSilicon", "Lead" },
+        ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon", "Iron", "CoalIron", "Silicon", "Lead" },
         // Old battered crust
         ["MenrvaRise"] = new[] { "IronCopperSilicon", "Silver", "Nickel" },
-        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver" },
-        // Impact melt and the dark flows spreading toward it
-        ["PolaznikMacula"] = new[] { "Nickel", "Lead" },
-        ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon" },
+        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver", "Lead" },
+        // Impact melt, and the sunken lowland south of it, once a sea: evaporites with vein metals
+        ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon", "SilverLeadNickel", "Lead" },
         // Plains
-        ["AdiriPlains"] = new[] { "Iron", "IronCopperSilicon", "Silicon" },
+        ["AdiriPlains"] = new[] { "Iron", "IronCopperSilicon", "Silicon", "Nickel", "Iron" },
         // Karst: vein minerals left behind as the plateau dissolved
-        ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Lead", "Silver" },
+        ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Lead", "Silver", "GoldSilver", "SilverLeadNickel" },
         // Dunes: Titan's sand is grains of frozen hydrocarbons over an iron-stained floor, with heavy grains
         // (gold, silver) left behind where the wind winnows the interdunes
-        ["FensalDunes"] = new[] { "Silicon", "GoldSilver" },
-        ["AztlanErg"] = new[] { "Silicon", "Nickel", "Iron" },
-        ["BeletDuneSea"] = new[] { "Silicon", "CoalIron", "Iron" },
-        // Shangri-La is Belet's eastern dune field (Dragonfly's interdunes)
-        ["ShangriLa"] = new[] { "Silicon", "CoalIron" },
-        // A sunken lowland, once a sea: evaporites, with vein metals where it was deepest
-        ["SenkyoLowlands"] = new[] { "Lead", "SilverLeadNickel" },
+        ["BeletDuneSea"] = new[] { "Silicon", "CoalIron", "Iron", "GoldSilver", "Silicon", "Nickel", "CoalIron", "Lead", "Silicon" },
     };
 
     /// Ordinary patches are about this many region-map pixels (8 x 8 m) each: roughly 0.35 km2.
     const float PatchPixels = 5500;
 
     /// Regions cut into a set number of patches instead of by area.
-    static readonly Dictionary<string, int> RegionPatches = new()
-    {
-        // Half dune silicates, half the coal and iron of the Belet floor, so the coal band does not run on unbroken
-        ["ShangriLa"] = 2,
-    };
+    static readonly Dictionary<string, int> RegionPatches = new();
 
     /// Landmarks where three patches meet, cut out of the landmark's own region: ore by bearing (0 = east, 90 = north).
     sealed record OreCorner(string Poi, string Region, float Radius, (float Deg, string Ore)[] Patches);
@@ -322,12 +309,12 @@ public static partial class Generator
             new("Nickel", Soi.Cx, Soi.Cz, Soi.R * 1.4f),
             new("GoldSilver", Ksa.Cx, Ksa.Cz, Ksa.R * 1.35f),
             // Islands and pits
-            new("IronCopperSilicon", Mayda.Cx, Mayda.Cz, 170),
+            new("IronCopperSilicon", Mayda.Cx, Mayda.Cz, 200),
             // The seas' deeps: the thickest organic sediment, pure coal
             new("Coal", KrakenS.Cx, KrakenS.Cz, 230),
-            new("Coal", Ligeia.Cx - 60, Ligeia.Cz + 40, 190),
+            new("Coal", LigeiaDeepAt.x, LigeiaDeepAt.z, 220),
             // Evaporite crusts round the mounds the nitrogen fizzed up
-            new("Lead", MagicIslands.x, MagicIslands.z, 190),
+            new("Lead", MagicIslands.x, MagicIslands.z, 280),
         };
         list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));
         // The larger unnamed craters, each a small pocket
@@ -388,7 +375,7 @@ public static partial class Generator
             // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
             new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(), MaxLevel: (int)KrakenSea),
             // Ligeia Mare, Titan's second sea: the same few metres over the old floor, the Magic Islands standing out of it.
-            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaSea),
+            new Water.Body("Ligeia Mare", LigeiaDeepAt.x, LigeiaDeepAt.z, Dry(MagicIslands), MaxLevel: (int)LigeiaSea),
         }
         // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its lowest rim.
         // (MaxRadius allows 16 m past the rim crest for the shore.)
@@ -440,7 +427,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
-        Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1200, 860, 500, 1024));
+        Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 30, WinnipegPits[0].z - 40, 400, 800));
 
         ExportForGameImporter(raw, types, preview);
@@ -470,8 +457,7 @@ public static partial class Generator
         // Volcanic landforms drape the base terrain.
         h = ApplyCone(n, h, wx, wz, DoomMons, DoomR, DoomHeight, 1);
         h = ApplyCone(n, h, wx, wz, Erebor, EreborR, EreborHeight, 2);
-        h = ApplyDome(n, h, wx, wz, Tortola, 110, 22, 18, 6);
-        h = ApplyDome(n, h, wx, wz, Ganesa, 270, 26, 60, 10);
+        h = ApplyDome(n, h, wx, wz, Ganesa, 270, 30, 60, 10);
         foreach (var f in Flows) h = ApplyFlow(n, f, h, wx, wz);
         h = ApplySotraPit(n, h, wx, wz);
 
@@ -550,7 +536,7 @@ public static partial class Generator
 
         // Sikun Labyrinthus: a raised plateau dissected into a maze of steep-walled canyons, the
         // canyons widening toward the margins until only isolated remnants are left.
-        float sw = Smoothstep(-700, -1000, wpx) * Smoothstep(-850, -1100, wpz);
+        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
         if (sw > 0)
         {
             float lx = wx + 60 * n.Fbm(wx / 300f + 3, wz / 300f, 3), lz = wz + 60 * n.Fbm(wx / 300f, wz / 300f + 8, 3);
@@ -569,7 +555,7 @@ public static partial class Generator
         }
 
         // Xanadu: rugged uplands along the east, broken into stepped cliffs and tors.
-        float mx = Smoothstep(500, 1150, wpx) * Smoothstep(-1500, -900, wpz);
+        float mx = Smoothstep(420, 1050, wpx) * Smoothstep(-1500, -900, wpz);
         if (mx > 0)
         {
             float up = 38 + 70 * n.Ridged(wx / 520f, wz / 520f, 5);
@@ -578,7 +564,7 @@ public static partial class Generator
             h += mx * Lerp(up, stepped, 0.35f * Smoothstep(-0.1f, 0.4f, n.Perlin(wx / 600f + 8, wz / 600f)));
         }
 
-        // Mithrim / Angmar Montes: a fold belt of parallel ridges along the chain, split by a pass.
+        // Mithrim Montes: a fold belt of parallel ridges along the chain, crossed by a pass.
         {
             float vx = MithrimB.x - MithrimA.x, vz = MithrimB.z - MithrimA.z, len = MathF.Sqrt(vx * vx + vz * vz);
             float t = Math.Clamp(((wpx - MithrimA.x) * vx + (wpz - MithrimA.z) * vz) / (len * len), 0, 1);
@@ -620,22 +606,11 @@ public static partial class Generator
             h += decay * (ring1 + ring2) - 8 * Smoothstep(MenrvaInner, MenrvaInner - 200, dmv);
         }
 
-        // Polaznik Macula: a field of shallow dry pans.
-        float dp = Dist(wx, wz, Polaznik.x, Polaznik.z);
-        if (dp < 230)
-        {
-            var (f1, _, id) = n.Worley(wx / 95f - 40, wz / 95f + 12);
-            if (id % 3 != 1) h -= 7 * Smoothstep(0.4f, 0.26f, f1) * Smoothstep(230, 150, dp);
-        }
-
-        // Senkyo: a broad shallow lowland.
-        h -= 14 * Smoothstep(420, 200, Dist(wx, wz, Senkyo.x, Senkyo.z));
-
-        // Belet and its neighbours: linear dunes of hydrocarbon grains over a flat plain, crests running
-        // roughly east-west. Short and criss-crossed in Fensal (west), long with wide flat interdunes in
-        // Shangri-La (east), one megadune at Belet Crest.
+        // Belet: linear dunes of hydrocarbon grains over a flat plain, crests running roughly east-west. Short
+        // and criss-crossed in the west, long with wide flat interdunes in the east (Dragonfly's fields), one
+        // megadune at Belet Crest. The Sikun maze stands clear of it.
         float eb = Belet.Metric(n, wpx, wpz);
-        float md = Smoothstep(1.0f, 0.65f, eb);
+        float md = Smoothstep(1.0f, 0.65f, eb) * (1 - sw);
         if (md > 0)
         {
             h = Lerp(h, 74 + 3 * n.Fbm(wx / 700f, wz / 700f, 3), md * 0.85f);
@@ -658,7 +633,7 @@ public static partial class Generator
             h += md * amp * crest * breakup;
             if (west > 0)
             {
-                // A second, oblique set turns Fensal into a reticulate dune net.
+                // A second, oblique set turns the western field into a reticulate dune net.
                 float b = 55 * MathF.PI / 180f;
                 float v2 = -wx * MathF.Sin(b) + wz * MathF.Cos(b) + 30 * n.Fbm(wx / 400f + 7, wz / 400f, 3);
                 float c2 = 1 - MathF.Abs(2 * (v2 / 70f - MathF.Floor(v2 / 70f)) - 1);
@@ -675,7 +650,7 @@ public static partial class Generator
         // Islets are combined with max() so neighbours merge into one landmass instead of meeting in a seam,
         // and kept on the open floor (basin near 1) away from the shoreline terraces.
         float dmi = Dist(wx, wz, MagicIslands.x, MagicIslands.z);
-        if (dmi < 240 && basin > 0)
+        if (dmi < MagicFieldR && basin > 0)
         {
             float rough = 1 + 0.22f * n.Fbm(wx / 30f + 8, wz / 30f, 3); // ragged coastline
             float islets = 0;
@@ -1804,6 +1779,18 @@ public static partial class Generator
         var toCentre = Normalize(-Menrva.x, 0, -Menrva.z);
         var ring = (Menrva.x + MenrvaInner * toCentre.x, Menrva.z + MenrvaInner * toCentre.z);
         var throat = ((StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2);
+        var pass = (MithrimA.x + MithrimPassT * (MithrimB.x - MithrimA.x), MithrimA.z + MithrimPassT * (MithrimB.z - MithrimA.z));
+        float arcusA = Flows[4].AngleDeg * MathF.PI / 180f;
+        var arcus = (Flows[4].X + 220 * MathF.Cos(arcusA), Flows[4].Z + 220 * MathF.Sin(arcusA));
+        // Points on Mayda in its own frame (u along, v across; 1 on the coast)
+        (float x, float z) OnMayda(float u, float v)
+        {
+            float r = Mayda.RotDeg * MathF.PI / 180f, c = MathF.Cos(r), s = MathF.Sin(r);
+            return (Mayda.Cx + u * Mayda.A * c - v * Mayda.B * s, Mayda.Cz + u * Mayda.A * s + v * Mayda.B * c);
+        }
+        var ligeiaDeep = ArgMax((x, z) => Dist(x, z, LigeiaDeepAt.x, LigeiaDeepAt.z) < 200, Low);
+        // A lone mesa out on the worn eastern margin of the labyrinth
+        var remnant = ArgMax((x, z) => Dist(x, z, -700, -1300) < 160, High);
 
         var list = new (string Key, string Name, string Desc, (float x, float z) At)[]
         {
@@ -1849,6 +1836,20 @@ public static partial class Generator
                 "Ice cobbles like those Huygens landed on in 2005", HuygensAt),
             ("MenrvaRing", "Menrva Ring",
                 "Rim of Menrva, Titan's largest crater", ring),
+            ("MithrimPass", "Mithrim Pass",
+                "The one low gap through the Mithrim fold belt", pass),
+            ("HoteiArcus", "Hotei Arcus",
+                "Lobes of frozen slush spilling off the plateau", arcus),
+            ("GanesaMacula", "Ganesa Macula",
+                "Once taken for an ice volcano: a flat dome", Ganesa),
+            ("MaydaCliffs", "Mayda Cliffs",
+                "Where Mayda's upland breaks off into Kraken", OnMayda(-0.05f, 0.92f)),
+            ("MaydaRias", "Mayda Rias",
+                "River valleys drowned by the rising sea", OnMayda(0.3f, -0.95f)),
+            ("LigeiaDeep", "Ligeia Deep",
+                "Radar saw 160 m down through this clear methane", ligeiaDeep),
+            ("SikunRemnants", "Sikun Remnants",
+                "Lone mesas where the maze has worn away", remnant),
         };
 
         var pois = new List<Poi>();
@@ -1867,7 +1868,8 @@ public static partial class Generator
                 if (Dist(p.At.x, p.At.z, q.X, q.Z) < PoiRadius * 2.5f)
                     throw new InvalidOperationException($"POI {p.Key} overlaps {q.Key}");
             // Unique colour per POI; black means none.
-            pois.Add(new Poi(p.Key, p.Name, p.Desc, MathF.Round(p.At.x), MathF.Round(p.At.z), (i + 1) * 10, 200, 255 - (i + 1) * 10));
+            if ((i + 1) * 8 > 255) throw new InvalidOperationException("too many POIs for their colours");
+            pois.Add(new Poi(p.Key, p.Name, p.Desc, MathF.Round(p.At.x), MathF.Round(p.At.z), (i + 1) * 8, 200, 255 - (i + 1) * 8));
         }
         return pois;
     }
@@ -1901,7 +1903,7 @@ public static partial class Generator
             "The recommended start. Mayda Insula in Kraken Mare, the first island named on another world: a rugged upland bench with the methane sea on every side and the Elivagar delta across the water.",
             -975, -75, 32),
         new("LigeiaShore", "Ligeia Shore",
-            "A terrace on the eastern shore of Ligeia Mare, the methane sea at your feet and Ksa Crater close behind.", 1240, 1030, 36),
+            "A terrace on the north shore of Ligeia Mare, the Magic Islands offshore and Ksa Crater on the heights behind.", 1300, 1400, 36),
         new("WinnipegPits", "Winnipeg Pits",
             "Among the Winnipeg Lacus pits, each a small deep lake of methane inside a raised rim.", -1450, -810, 32),
         new("SelkCrater", "Selk Crater",
