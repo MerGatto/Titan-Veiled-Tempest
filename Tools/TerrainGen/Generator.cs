@@ -63,17 +63,18 @@ public static partial class Generator
     static readonly Blob KrakenS = new(-430, -600, 480, 310, 20, 0.16f, 5);
     static readonly (float x, float z) StraitA = (-860, -250), StraitB = (-590, -470);
     const float StraitHalfWidth = 55;
-    // Mayda Insula: a broad island, summit plateau to the north-west behind sea cliffs, terraced bench to the south-east
-    static readonly Blob Mayda = new(-1080, -170, 200, 120, 40, 0.22f, 6);
-    static readonly Blob MaydaSummit = new(-1106, -139, 120, 60, 40, 0.3f, 8);
+    // Mayda Insula, after Cassini's radar view of it: a broad block of dissected upland, long east-west, filling
+    // most of the north basin so that only narrow channels part it from the mainland on the west, north and east,
+    // with the open sea to the south. Summit plateau to the north-west behind sea cliffs, a terraced bench to the
+    // south whose valleys are drowned into inlets. Its outline is a rounded block, not an ellipse (MaydaMetric).
+    static readonly Blob Mayda = new(-1030, -110, 255, 165, 10, 0.12f, 6);
+    static readonly Blob MaydaSummit = new(-1150, -90, 110, 60, 10, 0.3f, 8);
     static readonly (float x, float z) Delta = (-820, 160);
     const float KrakenFloor = 46;
-    // Elivagar delta distributaries: (bearing off the fan axis in radians, distance from the apex where it branches off, noise id)
-    static readonly (float bearing, float from, int id)[] DeltaThreads =
-    {
-        (-0.05f, 0, 1), (-0.55f, 20, 2), (0.5f, 30, 3),
-        (-0.85f, 110, 4), (0.22f, 95, 5), (0.85f, 130, 6), (-0.3f, 150, 7),
-    };
+    // Elivagar delta: a bird's-foot delta grown from the apex west-south-west along the channel between Mayda and
+    // the mainland, which it fills with a low plain cut by distributaries (GrowDelta), as in the radar images.
+    static readonly float DeltaAxis = MathF.Atan2(-0.3f, -1f);
+    static readonly List<((float x, float z) a, (float x, float z) b, float hw, float t)> DeltaBranches = GrowDelta();
 
     // Ligeia Mare, with the "Magic Islands" fizz mounds on its eastern floor
     static readonly Blob Ligeia = new(900, 980, 420, 300, -30, 0.18f, 2);
@@ -692,69 +693,106 @@ public static partial class Generator
             land = MathF.Max(land, isle);
         }
 
-        // Elivagar delta: a low lobate fan built out of the river mouth over the Kraken floor, standing a few
-        // metres out of the sea at its apex and sloping under it at the rim, cut by methane-filled distributaries.
+        // Elivagar delta: a bird's-foot delta like the river mouths on the radar images of Titan's seas: a low
+        // head of land round the mouth, then fingers of land along each distributary reaching out into the sea,
+        // with open water in the bays between them. The channels fork as they go (DeltaBranches) and hold liquid.
         float dd = Dist(wx, wz, Delta.x, Delta.z);
         if (dd < 380 && basin > 0)
         {
+            // Measured from a slightly warped point, so banks and finger ends are ragged.
+            float qx = wx + 5 * n.Perlin(wx / 22f + 3, wz / 22f), qz = wz + 5 * n.Perlin(wx / 22f - 6, wz / 22f + 4);
+            float dc = float.MaxValue, t = 1; // distance to the nearest channel, in its half widths, and how far out it is
+            foreach (var (a, b, bhw, bt) in DeltaBranches)
+            {
+                float d = SegmentDist(qx, qz, a, b) / bhw;
+                if (d < dc) { dc = d; t = bt; }
+            }
             float ang = MathF.Atan2(wz - Delta.z, wx - Delta.x);
-            float da = MathF.IEEERemainder(ang - MathF.Atan2(-0.81f, -0.58f), MathF.Tau);
-            float rim = 290 * (1 + 0.14f * n.Perlin(ang * 4, 2.2f) + 0.06f * n.Perlin(ang * 13, 7.1f)); // lobes
-            float r = dd / rim;
-            // Round at its head, so the fan runs back up against the coast all around the mouth.
-            float fan = Smoothstep(1.2f, 0.85f, r) * MathF.Max(Smoothstep(1.35f, 0.95f, MathF.Abs(da)), Smoothstep(170, 110, dd));
-            fan *= Smoothstep(0.95f, 1.3f, Mayda.Metric(n, wx, wz)); // keep the fan off the island
+            float head = Smoothstep(1.0f, 0.65f, dd / (80 * (1 + 0.25f * n.Perlin(MathF.Cos(ang) * 1.5f + 7, MathF.Sin(ang) * 1.5f + 1))));
+            // Fingers only out on the old sea floor, so no channel trenches into the mainland shore.
+            float finger = Smoothstep(4f, 1.8f, dc) * Smoothstep(0.4f, 0.8f, basin);
+            // Kept off the island, with a strip of open liquid along its coast.
+            float fan = MathF.Max(head, finger) * Smoothstep(1.0f, 1.2f, MaydaMetric(n, wx, wz));
             if (fan > 0)
             {
-                // Shoreline near r = 0.75; the flanks fall away faster so the fan stays a fan, not a shelf.
-                // Bars and swales: low mounds of sediment over the fan, fading out under the sea.
-                float bars = 0.9f * n.Fbm(wx / 70f + 2, wz / 70f - 6, 4) + 0.5f * n.Ridged(wx / 32f - 4, wz / 32f + 9, 2);
-                float top = KrakenSea - 1.8f + 5f * MathF.Pow(MathF.Max(0, 1 - r), 0.7f) * Lerp(1, 0.55f, Smoothstep(0.6f, 1.2f, MathF.Abs(da)) * Smoothstep(90, 170, dd))
-                          + bars;
-
-                // Distributaries: a trunk out of the mouth that splits into threads, more branching further out.
-                // Each thread is a bearing from the apex that meanders (two scales of wobble), curls off to one
-                // side further out and varies in width, so they wander and differ instead of fanning out like a comb.
-                // Some end short of the rim at a mouth bar. Raised levees line their banks.
-                float ch = 0, levee = 0;
-                foreach (var (bearing, from, id) in DeltaThreads)
-                {
-                    float curl = 0.35f * n.Perlin(id * 2.3f + 0.5f, 4.4f);
-                    float wob = (0.22f * n.Perlin(dd / 90f + id * 3.1f, id * 1.7f) + 0.08f * n.Perlin(dd / 26f + id * 5.3f, id * 2.9f))
-                                * Smoothstep(0, 120, dd) + curl * Sq(dd / 300f);
-                    float off = da - bearing - wob;
-                    if (MathF.Cos(off) <= 0) continue; // downstream only, not back up the shore
-                    float lat = dd * MathF.Abs(MathF.Sin(off));
-                    // The sea mesh has 8 m cells: narrower channels would stay dry.
-                    float hw = (10f + 0.012f * dd) * (1 + 0.3f * MathF.Max(0, n.Perlin(dd / 70f + id * 4.7f, id * 0.9f + 3)));
-                    float end = id % 3 == 0 ? 1 : Smoothstep(250 + 15 * id, 200 + 15 * id, dd);
-                    float along = Smoothstep(from, from + 40, dd) * end;
-                    ch = MathF.Max(ch, Smoothstep(hw, hw * 0.55f, lat) * along);
-                    levee = MathF.Max(levee, MathF.Exp(-Sq((lat - hw * 1.25f) / (hw * 0.45f))) * along);
-                }
-                // Abandoned threads: shallow dry swales on the emergent fan, too narrow to hold liquid.
-                float swale = 0;
-                for (int s = 0; s < 5; s++)
-                {
-                    float sb = -0.75f + 0.37f * s + 0.12f * n.Perlin(s * 3.7f, 1.3f);
-                    float off = da - sb - 0.2f * n.Perlin(dd / 60f + s * 2.9f, s * 1.1f + 8) * Smoothstep(0, 80, dd);
-                    if (MathF.Cos(off) <= 0) continue;
-                    float lat = dd * MathF.Abs(MathF.Sin(off));
-                    swale = MathF.Max(swale, Smoothstep(6f, 2f, lat) * Smoothstep(40, 80, dd));
-                }
-                top += 0.8f * levee - 1.1f * swale * Smoothstep(0.62f, 0.45f, r);
+                // The head stands a few metres out of the sea, the fingers a metre or two, lower toward their tips;
+                // levees crest each finger right beside its channel; low bars of sediment over it all.
+                float bars = 0.6f * n.Fbm(wx / 50f + 2, wz / 50f - 6, 3) + 0.4f * n.Ridged(wx / 25f - 4, wz / 25f + 9, 2);
+                float top = KrakenSea - 2f + MathF.Max(head * 4.5f, finger * (4.3f - 1.5f * t)) + bars
+                          + 0.7f * MathF.Exp(-Sq((dc - 1.35f) / 0.5f));
                 h = Lerp(h, MathF.Max(h, top), fan); // builds up only: the shore behind it keeps its height
 
-                // The Vid gorge's last reach, kept open across the fan head down to the trunk, and a ragged pool
-                // where it splits.
+                // The Vid gorge's last reach, kept open across the head down to the trunk, and a ragged pool where
+                // it splits.
                 float gorge = SegmentDist(wx, wz, (-960, 260), Delta) * (1 + 0.2f * n.Perlin(wx / 60f + 4, wz / 60f));
                 float pool = dd * (1 + 0.35f * n.Perlin(MathF.Cos(ang) * 1.5f + 3, MathF.Sin(ang) * 1.5f - 2));
-                ch = MathF.Max(ch, MathF.Max(Smoothstep(12, 6, gorge), Smoothstep(26, 13, pool)));
+                float ch = MathF.Max(Smoothstep(1f, 0.55f, dc), MathF.Max(Smoothstep(12, 6, gorge), Smoothstep(26, 13, pool)));
                 float bed = KrakenSea - 2.2f;
                 h = Lerp(h, MathF.Min(h, bed), ch * fan);
             }
         }
         return h;
+    }
+
+    /// The Elivagar delta's distributaries as a branching tree: a trunk out of the apex that forks four times,
+    /// each fork turning its two branches apart (and both a little to one side), narrower and shorter each time,
+    /// some ending early. Each branch meanders through two jittered midpoints. (a, b): a stretch of channel,
+    /// hw: its half width (the sea mesh has 8 m cells: narrower channels would stay dry), t: 0 at the apex to
+    /// 1 at the farthest tips.
+    static List<((float x, float z) a, (float x, float z) b, float hw, float t)> GrowDelta()
+    {
+        var rng = new Random(2207);
+        var list = new List<((float x, float z) a, (float x, float z) b, float hw, float t)>();
+        const float Reach = 290;
+        void Grow((float x, float z) from, float ang, float hw, float len, int level, float dist)
+        {
+            float cx = MathF.Cos(ang), cz = MathF.Sin(ang);
+            var prev = from;
+            for (int k = 1; k <= 3; k++)
+            {
+                float f = k / 3f, j = k < 3 ? ((float)rng.NextDouble() - 0.5f) * 0.35f * len : 0;
+                var p = (from.x + cx * len * f - cz * j, from.z + cz * len * f + cx * j);
+                list.Add((prev, p, hw * (1 - 0.06f * k), MathF.Min(1, (dist + len * f) / Reach)));
+                prev = p;
+            }
+            if (level == 4 || (level >= 2 && rng.NextDouble() < 0.3)) return;
+            float spread = (0.25f + 0.15f * (float)rng.NextDouble()) * (1 - 0.12f * level);
+            float skew = ((float)rng.NextDouble() - 0.5f) * 0.3f;
+            Grow(prev, ang - spread + skew, hw * 0.88f, len * 0.9f, level + 1, dist + len);
+            Grow(prev, ang + spread + skew, hw * 0.88f, len * 0.9f, level + 1, dist + len);
+        }
+        Grow(Delta, DeltaAxis, 18, 70, 0, 0);
+        return list;
+    }
+
+    /// Distance from the nearest Elivagar delta channel's centre line.
+    static float DeltaDist(float wx, float wz)
+    {
+        float best = float.MaxValue;
+        foreach (var (a, b, _, _) in DeltaBranches) best = MathF.Min(best, SegmentDist(wx, wz, a, b));
+        return best;
+    }
+
+    /// A point in Mayda's own frame: u along its long axis, v across, both 1 at the (unwobbled) coast.
+    static (float u, float v) MaydaUV(float wx, float wz)
+    {
+        var b = Mayda;
+        float dx = wx - b.Cx, dz = wz - b.Cz;
+        float r = b.RotDeg * MathF.PI / 180f, c = MathF.Cos(r), s = MathF.Sin(r);
+        return ((dx * c + dz * s) / b.A, (-dx * s + dz * c) / b.B);
+    }
+
+    /// Mayda Insula's island metric: 0 at the centre, 1 on the (noisy) coast. A superellipse, so the island is a
+    /// rounded block like the real one rather than an ellipse.
+    static float MaydaMetric(Noise n, float wx, float wz)
+    {
+        var b = Mayda;
+        var (u, v) = MaydaUV(wx, wz);
+        float e = MathF.Sqrt(u * u + v * v);
+        if (e < 1e-4f) return 0;
+        float len = MathF.Pow(MathF.Pow(MathF.Abs(u), 4) + MathF.Pow(MathF.Abs(v), 4), 1 / 4f);
+        float boundary = 1 + b.Wobble * n.Perlin(u / e * 1.7f + b.Id * 13.1f, v / e * 1.7f - b.Id * 7.3f);
+        return len / boundary;
     }
 
     static float ApplyBasin(Noise n, Blob b, float floorH, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin)
@@ -800,27 +838,27 @@ public static partial class Generator
         h = Lerp(h, floor, m);
         float band = Smoothstep(0.0f, 0.3f, m) * Smoothstep(1.0f, 0.7f, m);
 
-        // Mayda Insula: sea cliffs and a stepped summit plateau on the north-west, a wide bench sloping
-        // down in shoreline terraces on the south-east, a coast cut into coves, sea stacks offshore.
-        float em = Mayda.Metric(n, wx, wz) * (1 + 0.13f * n.Fbm(wx / 70f + 3, wz / 70f, 4));
-        float sideSE = ((wx - Mayda.Cx) * 0.643f - (wz - Mayda.Cz) * 0.766f) / Mayda.B;
-        float gentle = Smoothstep(-0.2f, 0.6f, sideSE);
+        // Mayda Insula: sea cliffs and a stepped summit plateau on the north-west, a wide bench sloping down in
+        // shoreline terraces on the south, the whole cut by branching valleys whose mouths are drowned.
+        float em = MaydaMetric(n, wx, wz) * (1 + 0.13f * n.Fbm(wx / 70f + 3, wz / 70f, 4));
+        float rot = Mayda.RotDeg * MathF.PI / 180f;
+        float sideS = ((wx - Mayda.Cx) * MathF.Sin(rot) - (wz - Mayda.Cz) * MathF.Cos(rot)) / Mayda.B;
+        float gentle = Smoothstep(-0.2f, 0.6f, sideS);
         float mi = Smoothstep(1.0f, Lerp(0.84f, 0.5f, gentle), em);
+        float valley = 0;
         if (mi > 0)
         {
             float summit = Smoothstep(1.0f, 0.72f, MaydaSummit.Metric(n, wx, wz));
             float top = floor + 22 + 3 * n.Fbm(wx / 90f, wz / 90f, 3) + summit * (24 + 6 * n.Ridged(wx / 70f + 4, wz / 70f, 3))
-                      + MaydaRelief(n, wx, wz, em, summit);
+                      + MaydaRelief(n, wx, wz, em, summit, out valley);
             h = Lerp(h, top, mi);
             band = MathF.Max(band, Smoothstep(0.0f, 0.4f, mi) * Smoothstep(1.0f, 0.6f, mi) * (0.4f + 0.6f * gentle));
         }
-        else if (em < 1.5f && sideSE < 0.3f)
-        {
-            var (s1, _, sid) = n.Worley(wx / 55f + 21, wz / 55f - 3);
-            if (sid % 2 == 0)
-                h = Lerp(h, floor + 12 + 5 * (sid % 5), Smoothstep(0.3f, 0.18f, s1 * (1 + 0.25f * n.Perlin(wx / 15f, wz / 15f))) * Smoothstep(1.55f, 1.15f, em) * Smoothstep(0.3f, -0.3f, sideSE));
-        }
         h = Terrace(n, h, floor, band, wx, wz);
+        // Rias: the main valleys' lower reaches are drowned, notching the coast with narrow inlets, most of all
+        // along the gentle south coast (on the cliffs they stay hanging valleys, cut only partway down).
+        float ria = valley * Smoothstep(0.55f, 0.7f, em) * Lerp(0.5f, 1f, gentle);
+        h = Lerp(h, MathF.Min(h, KrakenSea - 1.8f), ria);
 
         // Bathymetry: deepest in the south basin, scoured along the strait except at the Throat, where a
         // shoal stays at floor level: the shallowest crossing between the basins.
@@ -837,28 +875,43 @@ public static partial class Generator
         return h;
     }
 
-    /// Mayda Insula's own ground, added to its smooth base: rolling hills, gullies draining off the island in
-    /// every direction (cut deeper toward the coast, where they open into coves), and rocky knobs on the bench.
+    /// Mayda Insula's own ground, added to its smooth base: rolling hills, a wandering net of valleys over the
+    /// whole upland (the dissected terrain of the radar images), short coastal valleys cut down to the sea whose
+    /// mouths flood, and rocky knobs on the bench.
     /// em is the island metric: 0 at the centre, 1 on the coast. summit is 1 on the summit plateau: craggy there,
     /// the knobs and crags toned down on the benches so they stay about as buildable as the mainland plains.
-    static float MaydaRelief(Noise n, float wx, float wz, float em, float summit)
+    /// valley: 0..1 across the coastal valleys' floors, which widen to a few tens of metres at the coast, enough
+    /// for the sea mesh's 8 m cells to show them flooded as inlets (ApplyKraken).
+    static float MaydaRelief(Noise n, float wx, float wz, float em, float summit, out float valley)
     {
         float rugged = Lerp(0.3f, 1f, summit);
         float hills = 7 * n.Fbm(wx / 80f + 61, wz / 80f - 23, 3);
 
-        // Gullies: where a noise field over the direction from the centre crosses zero. Sampling it on a circle
-        // (cos, sin) avoids a seam, letting the radius into it bends them, the local warp makes them wander.
-        float dx = wx - Mayda.Cx, dz = wz - Mayda.Cz, len = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dz * dz));
-        float g = n.Fbm(dx / len * 3 + 50 + 0.35f * n.Perlin(wx / 40f, wz / 40f + 7), dz / len * 3 - 20 + em * 1.3f, 2);
-        float gully = MathF.Pow(Smoothstep(0.22f, 0f, MathF.Abs(g)), 1.5f);
-        float gullyDepth = 5 * Smoothstep(0.25f, 0.85f, em) * (0.6f + 0.4f * n.Fbm(wx / 120f + 3, wz / 120f + 9, 2) * 2);
+        // The net: zero lines of warped noise, wandering and joining in every direction, deeper toward the coast.
+        float nx = wx + 25 * n.Perlin(wx / 90f + 1, wz / 90f - 3), nz = wz + 25 * n.Perlin(wx / 90f - 5, wz / 90f + 2);
+        float g1 = n.Fbm(nx / 75f + 9, nz / 75f - 4, 2);
+        float net = MathF.Pow(Smoothstep(0.12f, 0f, MathF.Abs(g1)), 1.5f) * (2.5f + 2.5f * Smoothstep(0.3f, 0.9f, em));
+        // Tributaries: finer lines, only beside the net's valleys, so they branch off them at an angle.
+        float g2 = n.Perlin(wx / 32f + 3, wz / 32f - 8) + 0.3f * n.Perlin(wx / 12f - 2, wz / 12f + 5);
+        float trib = 1.6f * MathF.Pow(Smoothstep(0.1f, 0f, MathF.Abs(g2)), 1.5f) * Smoothstep(0.4f, 0.12f, MathF.Abs(g1));
+
+        // Coastal valleys: zero lines of noise sampled on a circle in the island's own (u, v) frame, so they run
+        // straight off the nearest coast. They start halfway out and widen into funnels toward their mouths.
+        var (u, v) = MaydaUV(wx, wz);
+        float e = MathF.Max(1e-3f, MathF.Sqrt(u * u + v * v));
+        float gc = n.Fbm(u / e * 3 + 50 + 0.3f * n.Perlin(wx / 40f, wz / 40f + 7), v / e * 3 - 20 + em * 1.3f, 2);
+        float w = Lerp(0.08f, 0.3f, Smoothstep(0.55f, 0.95f, em));
+        valley = Smoothstep(w, w * 0.3f, MathF.Abs(gc)) * Smoothstep(0.5f, 0.75f, em);
+        float coastal = valley * 6 * (0.7f + 0.3f * n.Perlin(wx / 120f + 3, wz / 120f + 9));
+
+        float gully = MathF.Max(MathF.Max(net, trib), coastal);
 
         // Knobs: every fifth Worley cell holds a rocky tor a few metres high.
         var (f1, _, id) = n.Worley(wx / 30f + 41, wz / 30f - 17);
         float knob = id % 5 == 0 ? (2.5f + 2 * (id % 7) / 6f) * Smoothstep(0.5f, 0.12f, f1) : 0;
 
         float crags = 1.2f * n.Ridged(wx / 22f + 13, wz / 22f - 5, 3);
-        return hills - gullyDepth * gully + rugged * (knob + crags);
+        return hills - gully + rugged * (knob + crags);
     }
 
     /// Volcanic cone with radial gullies and a small summit crater.
@@ -1693,7 +1746,7 @@ public static partial class Generator
         var roof = ArgMax((x, z) => SegmentDist(x, z, MithrimA, MithrimB) < 350, High);
         var crest = ArgMax((x, z) => Dist(x, z, MegaDune.x, MegaDune.z) < 250, High);
         var tor = ArgMax((x, z) => x > 1000 && MathF.Abs(z) < 1100 && Dist(x, z, Selk.Cx, Selk.Cz) > 500, High);
-        var mayda = (MaydaSummit.Cx - 50 * 0.766f, MaydaSummit.Cz - 50 * 0.643f);
+        var mayda = (MaydaSummit.Cx, MaydaSummit.Cz);
         var deep = ArgMax((x, z) => Dist(x, z, KrakenS.Cx, KrakenS.Cz) < 220, Low);
         var pit = ArgMax((x, z) => Dist(x, z, SotraPit.Cx, SotraPit.Cz) < 40, Low);
         // A mesa top deep inside the labyrinth

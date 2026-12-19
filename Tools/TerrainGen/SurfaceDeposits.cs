@@ -41,7 +41,6 @@ public static partial class Generator
 
         var gorges = courses.Where(c => c.Channel >= 0).ToList();
         var braids = courses.Where(c => c.Channel < 0).ToList();
-        var fanAxis = MathF.Atan2(-0.81f, -0.58f); // as ApplyKraken builds the fan
 
         var cls = new int[S, S];
         var level = new float[S, S];
@@ -73,8 +72,8 @@ public static partial class Generator
                 if (pick < 0)
                 {
                     float dd = Dist(wx, wz, Delta.x, Delta.z);
-                    float da = MathF.Abs(MathF.IEEERemainder(MathF.Atan2(wz - Delta.z, wx - Delta.x) - fanAxis, MathF.Tau));
-                    bool fan = dd < 270 && (da < 1.35f || dd < 170) && Mayda.Metric(n, wx, wz) > 1.1f;
+                    // The delta's head and its fingers, as BaseHeight builds them.
+                    bool fan = (dd < 100 || DeltaDist(wx, wz) < 40) && MaydaMetric(n, wx, wz) > 1.05f;
                     bool braid = braids.Any(c => Enumerable.Range(0, c.Pts.Count - 1).Any(i => SegmentDist(wx, wz, c.Pts[i], c.Pts[i + 1]) < BraidReach));
                     if (fan || braid) pick = delta;
                 }
