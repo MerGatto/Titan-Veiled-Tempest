@@ -482,8 +482,8 @@ public static partial class Generator
         // Channels fade out on lakebed floors so they open onto them instead of trenching across.
         h -= carve * (1 - basin);
 
-        // Fine surface roughness: almost none on lakebeds, full on their dry upper terraces and on islands.
-        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.85f * Smoothstep(0.6f, 0.95f, basin) * (1 - land));
+        // Fine surface roughness: less on sea bottoms, full on their dry upper terraces and on islands.
+        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.5f * Smoothstep(0.6f, 0.95f, basin) * (1 - land));
 
         // Keep peaks well under the 500 m storm ceiling.
         if (h > 270) h = 270 + (h - 270) * 0.4f;
@@ -667,7 +667,7 @@ public static partial class Generator
 
         // Dry seabeds: flat floors ringed by terraced palaeo-shorelines.
         h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin, ref land);
-        h = ApplyBasin(n, Ligeia, LigeiaFloor, h, wx, wz, wpx, wpz, ref sand, ref basin);
+        h = ApplyBasin(n, Ligeia, LigeiaFloor, LigeiaSea, h, wx, wz, wpx, wpz, ref sand, ref basin, out float ligeiaDeep);
 
         // Magic Islands: an archipelago of steep-sided, flat-topped islets standing out of the Ligeia floor.
         // Islets are combined with max() so neighbours merge into one landmass instead of meeting in a seam,
@@ -687,7 +687,8 @@ public static partial class Generator
                 islets = MathF.Max(islets, islet);
             }
             islets *= Smoothstep(0.75f, 1.0f, basin);
-            h += islets;
+            // Standing on the old floor, not on the deeper sea bottom around them: their flanks drop further.
+            h += islets + ligeiaDeep * Smoothstep(2.5f, 6f, islets);
             // Where an islet stands out of the sea (5 m over the floor) it is land, not seabed: see ApplyKraken.
             float isle = Smoothstep(3f, 7f, islets);
             sand *= 1 - isle;
@@ -796,18 +797,45 @@ public static partial class Generator
         return len / boundary;
     }
 
-    static float ApplyBasin(Noise n, Blob b, float floorH, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin)
+    /// A sea basin: its old floor at floorH, ringed by palaeo-shoreline terraces, and below that the sea bottom,
+    /// shelving off the shore and deepest in the middle (deep: how far it lies under the old floor there).
+    static float ApplyBasin(Noise n, Blob b, float floorH, float sea, float h, float wx, float wz, float wpx, float wpz,
+        ref float sand, ref float basin, out float deep)
     {
+        deep = 0;
         float e = b.Metric(n, wpx, wpz);
         float m = Smoothstep(1.3f, 0.8f, e);
         if (m <= 0) return h;
         float floor = floorH + 0.5f * n.Fbm(wx / 600f, wz / 600f, 2);
         h = Lerp(h, floor, m);
         h = Terrace(n, h, floor, Smoothstep(0.0f, 0.3f, m) * Smoothstep(1.0f, 0.7f, m), wx, wz);
+        float ew = e * (1 + 0.12f * n.Fbm(wx / 160f + 5, wz / 160f - 2, 3)); // so depth contours wander
+        deep = ((sea - floorH) * Smoothstep(0.9f, 1f, m) * Shelf(n, ew, wx, wz) + 4 * Smoothstep(0.85f, 0.25f, ew)) * m;
+        h -= deep;
+        h += SeabedRelief(n, wx, wz, b.RotDeg, sea - h);
         sand = MathF.Max(sand, m);
         basin = MathF.Max(basin, m);
         return h;
     }
+
+    /// Relief on a sea bottom, so it is not a flat sheet: broad swells, long sediment ridges lying along the
+    /// basin (angDeg) and scattered scour hollows. depth: the liquid over this point; the relief is scaled to it
+    /// (none in the shallows) so a ridge never breaks the surface as a stray islet.
+    static float SeabedRelief(Noise n, float wx, float wz, float angDeg, float depth)
+    {
+        if (depth <= 1) return 0;
+        float a = angDeg * MathF.PI / 180f, u = wx * MathF.Cos(a) + wz * MathF.Sin(a), v = -wx * MathF.Sin(a) + wz * MathF.Cos(a);
+        float swell = n.Fbm(wx / 190f + 17, wz / 190f - 5, 3);
+        float ridges = n.Ridged(u / 220f + 3 + 0.5f * n.Perlin(wx / 120f, wz / 120f + 4), v / 50f - 9, 2) - 0.35f;
+        float hollow = Smoothstep(0.25f, 0.55f, n.Fbm(wx / 110f - 13, wz / 110f + 21, 3));
+        float r = 0.9f * swell + 0.5f * ridges - 0.8f * hollow; // about -1..1
+        return r * MathF.Min(3.5f, 0.3f * depth) * Smoothstep(1f, 4f, depth);
+    }
+
+    /// 0..1: how far the bottom has dropped off the shallow coastal shelf, at basin metric e (1 on the old
+    /// shoreline). The shelf is some tens of metres wide, wider in some stretches than others.
+    static float Shelf(Noise n, float e, float wx, float wz) =>
+        Smoothstep(0.88f, 0.78f - 0.1f * n.Fbm(wx / 130f + 41, wz / 130f - 9, 2), e);
 
     /// Palaeo-shoreline terraces about every 7 m above the floor, weight 0..1. Not level rings: the old
     /// shorelines are warped up and down by a few metres along the coast (so treads climb, merge and pinch out),
@@ -865,8 +893,15 @@ public static partial class Generator
         // shoal stays at floor level: the shallowest crossing between the basins.
         float sillR = 130 * (1 + 0.3f * n.Fbm(wx / 80f + 9, wz / 80f - 4, 3));
         float sill = Smoothstep(1.0f, 0.25f, Dist(wx, wz, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2) / sillR);
-        float deep = 16 * Smoothstep(0.85f, 0.15f, eS) + 7 * Smoothstep(0.85f, 0.25f, eN) + 9 * Smoothstep(1.0f, 0.2f, ds) * (1 - sill);
-        h -= deep * m * (1 - mi);
+        // Below the old floor the bottom shelves off the shore (Smoothstep on m) and deepens toward the middle.
+        // The metrics wobble so the depth contours wander instead of running round in rings; where the south
+        // basin and the strait scour add up, the depth eases off toward 26 m under the old floor.
+        float wob = 1 + 0.12f * n.Fbm(wx / 160f + 5, wz / 160f - 2, 3);
+        float raw = 32 * Smoothstep(0.85f, 0.15f, eS * wob) + 14 * Smoothstep(0.85f, 0.25f, eN * wob) + 18 * Smoothstep(1.0f, 0.2f, ds * wob) * (1 - sill);
+        float deep = raw <= 18 ? raw : 18 + 8 * MathF.Tanh((raw - 18) / 8);
+        float shelf = Smoothstep(0.9f, 1f, m) * MathF.Max(Shelf(n, MathF.Min(eN, eS) * wob, wx, wz), Smoothstep(1.0f, 0.6f, ds * wob));
+        h -= (deep * m * (1 - mi) + (KrakenSea - KrakenFloor) * shelf * Smoothstep(0.18f, 0f, mi)) * (1 - ria);
+        h += SeabedRelief(n, wx, wz, -40, KrakenSea - h) * (1 - mi);
         // The island is upland standing out of the sea, not seabed: no lakebed smoothing, rock detail on its
         // slopes, rock and plains colours. The shore (sea level is at about mi 0.18) stays seabed.
         float isle = Smoothstep(0.15f, 0.45f, mi);
