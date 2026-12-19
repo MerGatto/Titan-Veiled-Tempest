@@ -461,7 +461,7 @@ public static partial class Generator
 
     static float Height(Noise n, float wx, float wz, float carve, out float sand)
     {
-        float h = BaseHeight(n, wx, wz, out sand, out float basin);
+        float h = BaseHeight(n, wx, wz, out sand, out float basin, out float land);
 
         // Volcanic landforms drape the base terrain.
         h = ApplyCone(n, h, wx, wz, DoomMons, DoomR, DoomHeight, 1);
@@ -480,8 +480,8 @@ public static partial class Generator
         // Channels fade out on lakebed floors so they open onto them instead of trenching across.
         h -= carve * (1 - basin);
 
-        // Fine surface roughness, almost none on lakebeds.
-        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.85f * basin);
+        // Fine surface roughness, almost none on lakebeds (but full on islands standing out of them).
+        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.85f * basin * (1 - land));
 
         // Keep peaks well under the 500 m storm ceiling.
         if (h > 270) h = 270 + (h - 270) * 0.4f;
@@ -489,11 +489,16 @@ public static partial class Generator
     }
 
     /// Everything except the point features; also used to level those features against their base.
-    static float BaseHeight(Noise n, float wx, float wz, out float sand, out float basin)
+    static float BaseHeight(Noise n, float wx, float wz, out float sand, out float basin) =>
+        BaseHeight(n, wx, wz, out sand, out basin, out _);
+
+    /// basin: 0..1 inside a sea's old floor, islands included (channels fade out there, rivers end there).
+    /// land: 0..1 on islands standing out of a sea: upland ground, not seabed, for roughness and colour.
+    static float BaseHeight(Noise n, float wx, float wz, out float sand, out float basin, out float land)
     {
         float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
         float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
-        sand = 0; basin = 0;
+        sand = 0; basin = 0; land = 0;
 
         // Rolling ground: broad swells, hills a few hundred metres across, small bumps.
         float swell = 92 + 38 * n.Fbm(wpx / 1500f, wpz / 1500f, 4);
@@ -656,7 +661,7 @@ public static partial class Generator
         }
 
         // Dry seabeds: flat floors ringed by terraced palaeo-shorelines.
-        h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin);
+        h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin, ref land);
         h = ApplyBasin(n, Ligeia, LigeiaFloor, h, wx, wz, wpx, wpz, ref sand, ref basin);
 
         // Magic Islands: an archipelago of steep-sided, flat-topped islets standing out of the Ligeia floor.
@@ -676,7 +681,12 @@ public static partial class Generator
                             + 3 * Smoothstep(0.5f, 0.1f, r) * n.Fbm(wx / 25f, wz / 25f + 3, 3); // rough tableland
                 islets = MathF.Max(islets, islet);
             }
-            h += islets * Smoothstep(0.75f, 1.0f, basin);
+            islets *= Smoothstep(0.75f, 1.0f, basin);
+            h += islets;
+            // Where an islet stands out of the sea (5 m over the floor) it is land, not seabed: see ApplyKraken.
+            float isle = Smoothstep(3f, 7f, islets);
+            sand *= 1 - isle;
+            land = MathF.Max(land, isle);
         }
 
         // Elivagar delta: a low lobate fan built out of the river mouth over the Kraken floor, standing a few
@@ -742,7 +752,8 @@ public static partial class Generator
         return Lerp(h, floor + (k + Smoothstep(0.35f, 0.65f, f)) * 7f, 0.7f * weight);
     }
 
-    static float ApplyKraken(Noise n, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin)
+    static float ApplyKraken(Noise n, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin,
+        ref float land)
     {
         float eN = KrakenN.Metric(n, wpx, wpz), eS = KrakenS.Metric(n, wpx, wpz);
         float ds = SegmentDist(wx, wz, StraitA, StraitB) / (StraitHalfWidth * (1 + 0.25f * n.Perlin(wx / 90f + 5, wz / 90f)));
@@ -761,7 +772,8 @@ public static partial class Generator
         if (mi > 0)
         {
             float summit = Smoothstep(1.0f, 0.72f, MaydaSummit.Metric(n, wx, wz));
-            float top = floor + 22 + 3 * n.Fbm(wx / 90f, wz / 90f, 3) + summit * (24 + 6 * n.Ridged(wx / 70f + 4, wz / 70f, 3));
+            float top = floor + 22 + 3 * n.Fbm(wx / 90f, wz / 90f, 3) + summit * (24 + 6 * n.Ridged(wx / 70f + 4, wz / 70f, 3))
+                      + MaydaRelief(n, wx, wz, em, summit);
             h = Lerp(h, top, mi);
             band = MathF.Max(band, Smoothstep(0.0f, 0.4f, mi) * Smoothstep(1.0f, 0.6f, mi) * (0.4f + 0.6f * gentle));
         }
@@ -779,9 +791,37 @@ public static partial class Generator
         float sill = Smoothstep(1.0f, 0.25f, Dist(wx, wz, (StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2) / sillR);
         float deep = 16 * Smoothstep(0.85f, 0.15f, eS) + 7 * Smoothstep(0.85f, 0.25f, eN) + 9 * Smoothstep(1.0f, 0.2f, ds) * (1 - sill);
         h -= deep * m * (1 - mi);
-        sand = MathF.Max(sand, m);
+        // The island is upland standing out of the sea, not seabed: no lakebed smoothing, rock detail on its
+        // slopes, rock and plains colours. The shore (sea level is at about mi 0.18) stays seabed.
+        float isle = Smoothstep(0.15f, 0.45f, mi);
+        sand = MathF.Max(sand, m * (1 - isle));
         basin = MathF.Max(basin, m);
+        land = MathF.Max(land, isle);
         return h;
+    }
+
+    /// Mayda Insula's own ground, added to its smooth base: rolling hills, gullies draining off the island in
+    /// every direction (cut deeper toward the coast, where they open into coves), and rocky knobs on the bench.
+    /// em is the island metric: 0 at the centre, 1 on the coast. summit is 1 on the summit plateau: craggy there,
+    /// the knobs and crags toned down on the benches so they stay about as buildable as the mainland plains.
+    static float MaydaRelief(Noise n, float wx, float wz, float em, float summit)
+    {
+        float rugged = Lerp(0.3f, 1f, summit);
+        float hills = 7 * n.Fbm(wx / 80f + 61, wz / 80f - 23, 3);
+
+        // Gullies: where a noise field over the direction from the centre crosses zero. Sampling it on a circle
+        // (cos, sin) avoids a seam, letting the radius into it bends them, the local warp makes them wander.
+        float dx = wx - Mayda.Cx, dz = wz - Mayda.Cz, len = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dz * dz));
+        float g = n.Fbm(dx / len * 3 + 50 + 0.35f * n.Perlin(wx / 40f, wz / 40f + 7), dz / len * 3 - 20 + em * 1.3f, 2);
+        float gully = MathF.Pow(Smoothstep(0.22f, 0f, MathF.Abs(g)), 1.5f);
+        float gullyDepth = 5 * Smoothstep(0.25f, 0.85f, em) * (0.6f + 0.4f * n.Fbm(wx / 120f + 3, wz / 120f + 9, 2) * 2);
+
+        // Knobs: every fifth Worley cell holds a rocky tor a few metres high.
+        var (f1, _, id) = n.Worley(wx / 30f + 41, wz / 30f - 17);
+        float knob = id % 5 == 0 ? (2.5f + 2 * (id % 7) / 6f) * Smoothstep(0.5f, 0.12f, f1) : 0;
+
+        float crags = 1.2f * n.Ridged(wx / 22f + 13, wz / 22f - 5, 3);
+        return hills - gullyDepth * gully + rugged * (knob + crags);
     }
 
     /// Volcanic cone with radial gullies and a small summit crater.
@@ -1282,7 +1322,8 @@ public static partial class Generator
                 float v = 0.035f + 0.09f * Math.Clamp(0.5f * flat + 0.6f * sand[x, z], 0, 1);
                 v += 0.008f * n.Fbm(wx / 120f, wz / 120f, 3);
 
-                BaseHeight(n, wx, wz, out _, out float basin);
+                BaseHeight(n, wx, wz, out _, out float basin, out float land);
+                basin *= 1 - land; // islands are coloured as upland, not seabed
                 float dune = Math.Clamp(sand[x, z] - basin, 0, 1);
                 float rock = 1 - flat;
                 // class weights -> tint (multiplies the grey level, about 1 on average)
