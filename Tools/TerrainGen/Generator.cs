@@ -378,8 +378,26 @@ public static partial class Generator
         var height = Blur(raw);
         Stats(height);
 
+        // Liquid methane (the mod's own sea, see SeaLevel.cs). Each sea stops at its lowest sill; spawn pads always stay dry.
+        Log("methane");
+        var pads = sites.Select(s => (s.X, s.Z)).ToArray();
+        (float x, float z)[] Dry(params (float x, float z)[] extra) => extra.Concat(pads).ToArray();
+        var water = Water.Fill(height, new[]
+        {
+            // Kraken Mare: both basins and the Throat between them, around Mayda Insula, a few metres over the
+            // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
+            new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(), MaxLevel: (int)KrakenSea),
+            // Ligeia Mare, Titan's second sea: the same few metres over the old floor, the Magic Islands standing out of it.
+            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaSea),
+        }
+        // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its lowest rim.
+        // (MaxRadius allows 16 m past the rim crest for the shore.)
+        .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads, MaxRadius: p.r + 16, MinDepth: 2))),
+        // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
+        RiverPoints(rivers), pads, Log);
+
         Log("surface types");
-        var types = SurfaceTypes(noise, height, sand);
+        var types = SurfaceTypes(noise, height, sand, water);
 
         Log("terrain chunks");
         Voxel.Encode(height, types, terrain);
@@ -400,23 +418,6 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
         Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
 
-        // Liquid methane (the mod's own sea, see SeaLevel.cs). Each sea stops at its lowest sill; spawn pads always stay dry.
-        Log("methane");
-        var pads = sites.Select(s => (s.X, s.Z)).ToArray();
-        (float x, float z)[] Dry(params (float x, float z)[] extra) => extra.Concat(pads).ToArray();
-        var water = Water.Fill(height, new[]
-        {
-            // Kraken Mare: both basins and the Throat between them, around Mayda Insula, a few metres over the
-            // old floor so the palaeo-shoreline terraces stay dry above it. It may run up the delta's channels.
-            new Water.Body("Kraken Mare", KrakenS.Cx, KrakenS.Cz, Dry(), MaxLevel: (int)KrakenSea),
-            // Ligeia Mare, Titan's second sea: the same few metres over the old floor, the Magic Islands standing out of it.
-            new Water.Body("Ligeia Mare", Ligeia.Cx, Ligeia.Cz, Dry(MagicIslands), MaxLevel: (int)LigeiaSea),
-        }
-        // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its lowest rim.
-        // (MaxRadius allows 16 m past the rim crest for the shore.)
-        .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads, MaxRadius: p.r + 16, MinDepth: 2))),
-        // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
-        RiverPoints(rivers), pads, Log);
         Water.Save(water, height, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Water.Exposed(height, water, Log);
 
@@ -1388,7 +1389,11 @@ public static partial class Generator
 
     /// Surface band node type per column: Crust (rock detail set) on slopes, Dirt (ground detail set)
     /// on sand and lakebeds, both in between. Macro is always set so the macro textures apply.
-    static byte[,] SurfaceTypes(Noise n, float[,] h, float[,] sand)
+    /// Ground under liquid always has Crust as well: the game gives a 32 m vein cluster its surface ore sets
+    /// (Surface Value="true", the sea floor and river bed deposits among them) only where some voxel in it has
+    /// the Crust flag, so a sea floor of Dirt alone got no surface ore, and the deeper the floor, the fewer
+    /// cubes caught a Crust slope.
+    static byte[,] SurfaceTypes(Noise n, float[,] h, float[,] sand, float[,] water)
     {
         var t = new byte[N, N];
         Parallel.For(0, N, x =>
@@ -1397,6 +1402,7 @@ public static partial class Generator
             {
                 float rock = Slope(h, x, z) * 1.6f + 0.35f * n.Fbm((x - Half) / 250f, (z - Half) / 250f, 3) - sand[x, z] * 0.8f;
                 t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
+                if (Water.SurfaceAt(water, x - Half, z - Half) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
             }
         });
         return t;
