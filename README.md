@@ -34,7 +34,7 @@ Titan has its own terrain, modelled on features of the real moon:
 - **Mithrim Montes** - a ridged mountain chain in the north-west, drained by the **Vid Flumina**: gorges whose lower reaches are drowned by Kraken Mare, flat arms of liquid methane winding into the mountains.
 - **Hotei Plateau** - a raised upland with a ragged escarpment.
 - **Sotra Patera** - an old cryovolcano with a summit caldera.
-- **Selk** and **Ksa Craters**, the rugged **Xanadu Highlands** and the mesa-dotted **Shangri-La Flats**.
+- **Selk** and **Ksa Craters**, the rugged **Xanadu Highlands** and the **Sikun Labyrinthus**, a plateau dissolved into a maze of canyons.
 
 There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Huygens Rest), plus new named regions, points of interest and deep mining regions.
 
