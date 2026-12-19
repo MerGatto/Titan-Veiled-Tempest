@@ -9,8 +9,11 @@
     <Duration Min="180" Max="600"/>
     <SolarRatio Value="0.3"/>
     <WindStrength Value="2"/>
-    <MovementSpeedMultiplier Value="0.5"/>
-    <DamageMultiplier Value="0.5"/>
+    <!-- Wet, slick ground and poor sight: a nuisance, not a crawl. The rain is the most common event. -->
+    <MovementSpeedMultiplier Value="0.85"/>
+    <!-- Harmless, but keep the tag: a missing one is null, and the Lander's tooltip reads every
+         world event's DamageMultiplier without a null check. -->
+    <DamageMultiplier Value="0"/>
     <StormEffect Speed="6" Size="12">
       <RayMarch Size="0.33" Growth="0.4" Density="0.055"/>
       <Layer1 Power="0.69" Multiplier="1" />
@@ -66,8 +69,9 @@
   </WeatherEvent>
 
   <!-- The dust storm's warning: rising wind and a thin dust haze you can see and hear without a weather
-       station. Always followed at once by the dust storm (WeatherManagerPatch.cs), never on its own. Calm
-       like the rain (wind strength 2), no damage; its storm loop plays quieter (AtmosphericAudioPatch.cs). -->
+       station. Always followed at once by the dust storm (WeatherManagerPatch.cs), never on its own. Windier
+       than the rain (wind strength 7 against 2), so turbines spike and loose items drift, but no damage;
+       its storm loop plays quieter (AtmosphericAudioPatch.cs). -->
   <WeatherEvent Id="TitanStrongWinds" WindSound="true">
     <Name Value="Strong Winds"/>
     <CoolDown Min="1" Max="2"/>
@@ -95,8 +99,8 @@
       <Night Value="0"/>
     </TemperatureOffset>
     <SolarRatio Value="0.7"/>
-    <WindStrength Value="2"/>
-    <MovementSpeedMultiplier Value="0.8"/>
+    <WindStrength Value="7"/>
+    <MovementSpeedMultiplier Value="0.6"/>
     <DamageMultiplier Value="0"/>
   </WeatherEvent>
 </GameData>

@@ -48,6 +48,18 @@ public class GameDataTests
         Assert.Empty(paths.Where(p => !File.Exists(Path.Combine(TestData.Root, p)) && !Directory.Exists(Path.Combine(TestData.Root, p))));
     }
 
+    /// The game reads these without a null check, even when they are 0: a missing DamageMultiplier
+    /// breaks the Lander's tooltip, and a missing MovementSpeedMultiplier breaks walking in the event
+    /// (and a suit takes it as 0, so you cannot move at all).
+    [Fact]
+    public void WeatherEventsSetDamageAndMovement()
+    {
+        var events = Load("weather.xml").Descendants("WeatherEvent").ToList();
+        Assert.NotEmpty(events);
+        foreach (var tag in new[] { "DamageMultiplier", "MovementSpeedMultiplier" })
+            Assert.Empty(events.Where(e => e.Element(tag)?.Attribute("Value") == null).Select(e => (string)e.Attribute("Id")));
+    }
+
     [Fact]
     public void ReferencedRegionsAreDefined()
     {

@@ -11,13 +11,13 @@ See: [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]Stationee
 [h2]Description[/h2]
 'Titan: Veiled Tempest' is my attempt at creating a more challenging alternative to Europa, inspired by other Titan versions by [b]Vivien[/b] and [b]murk[/b]. This version features two different weather events:
 [list]
-[*][b]Methane Tempest[/b] - cryogenic downpours of liquid methane (Volatiles). Most commonly occurring.
+[*][b]Methane Tempest[/b] - cryogenic downpours of liquid methane. Most commonly occurring.
 [*][b]Dust Storms[/b] - less frequent but far more dangerous: they slow you to a crawl, damage structures and can overload wind turbines. [b]Strong Winds[/b] always blow first, so you can hear one coming.
 [/list]
 
 [h3]Weather[/h3]
 [list]
-[*]The [b]first weather event[/b] occurs [b]after 1 day[/b] instead of 7.
+[*]The [b]first weather event[/b] occurs [b]after 3 days[/b] instead of 7.
 [*]For the [b]first 7 days[/b] every weather event is a [b]Methane Tempest[/b].
 [*]Storms come as a chain: [b]Strong Winds[/b] (a light dust haze and a rising wind, harmless) turn into a [b]Dust Storm[/b], and its [b]Methane Tempest[/b] follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
 [/list]
@@ -26,9 +26,9 @@ For an added challenge, consider using  [url=https://steamcommunity.com/sharedfi
 
 [h2]Gameplay Tips[/h2]
 [list]
+[*][b]Wind power is a reliable source of power[/b] on this world due to the frequent weather events, while [b]solar power is ineffective[/b].
 [*][b]Prepare early![/b] Weather events will start quickly, so prioritize creating a [b]safe storage space[/b].
 [*][b]Beware of airlocks![/b] Methane Tempests leave [b]liquid methane puddles[/b]: they do [b]not[/b] count towards room pressure, and they are [b]flammable[/b] once they meet your base's oxygen. Use a [b]custom airlock script[/b] or a [b]manual airlock with a liquid drain[/b].
-[*][b]Solar power is ineffective[/b] due to frequent storms, but [b]wind power is reliable[/b].
 [*][b]Coal is plentiful[/b], but [b]gold, silver and lead are scarce[/b] on the surface: find them with [b]deep miners[/b]. The sea beds hold [b]coal and iron together[/b], everything for steel in one drill.
 [*][b]There is no Oxite on Titan[/b], but [b]Nitric ice can substitute[/b] for furnace usage.
 [*][b]Leverage the cold atmosphere[/b]—[b]Gas Fuel Generators[/b] are easier to set up.
@@ -88,10 +88,9 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 
 [h3]Resources[/h3]
 [list]
-[*]Rebalanced ore and ice distribution: what you find depends on where you dig (coal and volatiles on the sea floors, ice and lead along the shores, ice and precious metals in the river beds, silicon on the river delta, nitrice at the nitrogen vents).
+[*]Rebalanced ore and ice distribution: what you find depends on where you dig (coal and Volatiles ice on the sea floors, ice and lead along the shores, ice and precious metals in the river beds, silicon on the river delta, nitrice at the nitrogen vents).
 [*]Deep mining reworked into many smaller deposits, so every ore can be found in several places. Sea floors and dune fields hold coal and iron together, everything for steel in one drill.
-[*]Ore amounts fixed: they were lower than intended. Surface ore is up by about a third and deep ore has roughly doubled.
-[*]Oxite no longer spawns (Titan has no free oxygen). Nitrice takes its place.
+[*]Oxite no longer spawns (Titan has no free oxygen). Nitrice takes its place early on. For oxygen in the long run, use electrolysis or a greenhouse.
 [*]A trace of hydrogen in the atmosphere.
 [/list]
 
