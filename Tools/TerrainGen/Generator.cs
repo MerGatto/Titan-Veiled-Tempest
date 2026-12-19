@@ -446,13 +446,14 @@ public static partial class Generator
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
+        Png.Write(Path.Combine(preview, "named_regions.png"), NamedRegionPreview(height, water, named, spawns));
         // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
-        File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns));
+        File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns, RegionCentres(height, water, named)));
         Log("wrote " + Path.GetFullPath(preview));
     }
 
@@ -2135,6 +2136,168 @@ public static partial class Generator
         return outImg;
     }
 
+    /// The named region image split back into regions: region index per pixel (named regions, then outlands),
+    /// liquid methane per pixel, pixel count per region, and each pixel's distance in pixels to another region.
+    static (NamedRegion[] regions, int[,] idx, bool[,] wet, int[] count, float[,] dist) RegionLayout(float[,] h, float[,] water, Image named)
+    {
+        const int size = RegionTexSize;
+        var regions = NamedRegions.Concat(Outlands).ToArray();
+        int Index(int x, int y)
+        {
+            int r = (int)MathF.Round(named[x, y, 0] * 255), g = (int)MathF.Round(named[x, y, 1] * 255), b = (int)MathF.Round(named[x, y, 2] * 255);
+            for (int i = 0; i < regions.Length; i++)
+                if (regions[i].R == r && regions[i].G == g && regions[i].B == b) return i;
+            throw new InvalidOperationException($"named region colour {r},{g},{b} is not in the region list");
+        }
+        var idx = new int[size, size];
+        var wet = new bool[size, size];
+        var count = new int[regions.Length];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                idx[x, y] = Index(x, y);
+                count[idx[x, y]]++;
+                float wx = x * 8 + 4 - Half, wz = (size - 1 - y) * 8 + 4 - Half;
+                wet[x, y] = Water.SurfaceAt(water, wx, wz) - h[(int)wx + Half, (int)wz + Half] > 0.3f;
+            }
+
+        // distance of each pixel to the nearest other region (chamfer distance, two passes)
+        var dist = new float[size, size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool border = x == 0 || y == 0 || x == size - 1 || y == size - 1
+                    || idx[x - 1, y] != idx[x, y] || idx[x + 1, y] != idx[x, y] || idx[x, y - 1] != idx[x, y] || idx[x, y + 1] != idx[x, y];
+                dist[x, y] = border ? 0 : float.MaxValue;
+            }
+        for (int y = 1; y < size; y++)
+            for (int x = 1; x < size - 1; x++)
+                dist[x, y] = MathF.Min(dist[x, y], MathF.Min(MathF.Min(dist[x - 1, y], dist[x, y - 1]) + 1,
+                    MathF.Min(dist[x - 1, y - 1], dist[x + 1, y - 1]) + 1.414f));
+        for (int y = size - 2; y >= 0; y--)
+            for (int x = size - 2; x > 0; x--)
+                dist[x, y] = MathF.Min(dist[x, y], MathF.Min(MathF.Min(dist[x + 1, y], dist[x, y + 1]) + 1,
+                    MathF.Min(dist[x + 1, y + 1], dist[x - 1, y + 1]) + 1.414f));
+        return (regions, idx, wet, count, dist);
+    }
+
+    /// Teleport target in the middle of each named region: the dry point farthest from its borders.
+    static List<(string Name, float X, float Z)> RegionCentres(float[,] h, float[,] water, Image named)
+    {
+        const int size = RegionTexSize;
+        var (_, idx, wet, _, dist) = RegionLayout(h, water, named);
+        var best = new (int x, int y, float d)[NamedRegions.Length];
+        for (int i = 0; i < best.Length; i++) best[i].d = -1;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                if (idx[x, y] < NamedRegions.Length && !wet[x, y] && dist[x, y] > best[idx[x, y]].d)
+                    best[idx[x, y]] = (x, y, dist[x, y]);
+        return NamedRegions.Select((r, i) =>
+        {
+            if (best[i].d < 0) throw new InvalidOperationException($"named region {r.Name} has no dry ground");
+            var (wx, wz) = RegionPixelToWorld(best[i].x, best[i].y, size);
+            return (r.Name, wx + 4, wz + 4); // pixel centre
+        }).ToList();
+    }
+
+    /// Named region map: the minimap shaded in each region's colour, region borders dark, the shoreline of the
+    /// liquid methane white, the area outside the mission boundary (the outlands) dimmed, each region numbered at
+    /// the point deepest inside it, spawns marked, and a legend of numbers, names and shares of the playable area.
+    static Image NamedRegionPreview(float[,] h, float[,] water, Image named, List<Spawn> spawns)
+    {
+        const int size = RegionTexSize, scale = 2, mapPx = size * scale, panelW = 470, line = 19;
+        var (regions, idx, wet, count, dist) = RegionLayout(h, water, named);
+        // Label spot: the pixel of each region farthest from any other region...
+        // ...and clear of the spawn markers, so a number never sits on one.
+        var spawnPx = spawns.Select(s => ((s.X + Half) / 8, size - 1 - (s.Z + Half) / 8)).ToArray();
+        var spot = new (int x, int y, float d)[regions.Length];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float score = dist[x, y];
+                foreach (var (sx, sy) in spawnPx) score = MathF.Min(score, Dist(x, y, sx, sy) - 8);
+                if (score > spot[idx[x, y]].d) spot[idx[x, y]] = (x, y, score);
+            }
+
+        var mini = Minimap(h);
+        var img = new Image(mapPx + panelW, mapPx, 3);
+        for (int y = 0; y < mapPx; y++)
+            for (int x = 0; x < mapPx + panelW; x++)
+            {
+                if (x >= mapPx) { for (int c = 0; c < 3; c++) img[x, y, c] = 0.12f; continue; }
+                int sx = x / scale, sy = y / scale;
+                int nx = Math.Min(size - 1, sx + (x % scale == scale - 1 ? 1 : 0)), ny = Math.Min(size - 1, sy + (y % scale == scale - 1 ? 1 : 0));
+                bool edge = idx[nx, sy] != idx[sx, sy] || idx[sx, ny] != idx[sx, sy];
+                bool shore = wet[nx, sy] != wet[sx, sy] || wet[sx, ny] != wet[sx, sy];
+                var reg = regions[idx[sx, sy]];
+                bool outland = idx[sx, sy] >= NamedRegions.Length;
+                float shade = mini[sx, sy, 0]; // grey relief, 0.25..1
+                float[] col = { reg.R / 255f, reg.G / 255f, reg.B / 255f };
+                for (int c = 0; c < 3; c++)
+                {
+                    float v = col[c] * (0.35f + 0.85f * shade);
+                    if (wet[sx, sy]) v = v * 0.55f + new[] { 0.10f, 0.22f, 0.50f }[c] * 0.45f;
+                    if (outland) v *= 0.5f;
+                    img[x, y, c] = edge ? 0.04f : shore ? 0.92f : Math.Clamp(v, 0, 1);
+                }
+            }
+
+        var white = (0.95f, 0.95f, 0.95f);
+        var spawnCol = (1f, 0.25f, 0.2f);
+        for (int i = 0; i < NamedRegions.Length; i++)
+        {
+            string label = $"{i + 1}";
+            int w = PixelFont.Measure(label, 3);
+            PixelFont.Draw(img, spot[i].x * scale - w / 2, spot[i].y * scale - PixelFont.GlyphH * 3 / 2, label, 3, white, outline: true);
+        }
+        for (int i = 0; i < spawns.Count; i++)
+        {
+            int px = (int)((spawns[i].X + Half) / 8 * scale), py = mapPx - 1 - (int)((spawns[i].Z + Half) / 8 * scale);
+            for (int dy = -5; dy <= 5; dy++)
+                for (int dx = -5; dx <= 5; dx++)
+                {
+                    int x = px + dx, y = py + dy;
+                    if (x < 0 || y < 0 || x >= mapPx || y >= mapPx) continue;
+                    bool rim = Math.Abs(dx) > 4 || Math.Abs(dy) > 4;
+                    img[x, y, 0] = rim ? 0.05f : 1f; img[x, y, 1] = rim ? 0.05f : 0.25f; img[x, y, 2] = rim ? 0.05f : 0.2f;
+                }
+            string label = $"S{i + 1}";
+            int w = PixelFont.Measure(label, 2);
+            int lx = px + 9 + w < mapPx ? px + 9 : px - 9 - w;
+            PixelFont.Draw(img, lx, py - PixelFont.GlyphH, label, 2, spawnCol, outline: true);
+        }
+
+        int playable = 0;
+        for (int i = 0; i < NamedRegions.Length; i++) playable += count[i];
+        int ly = 14, lx0 = mapPx + 16;
+        void Swatch(NamedRegion r)
+        {
+            for (int y = ly; y < ly + 14; y++)
+                for (int x = lx0 + 36; x < lx0 + 60; x++) { img[x, y, 0] = r.R / 255f; img[x, y, 1] = r.G / 255f; img[x, y, 2] = r.B / 255f; }
+        }
+        PixelFont.Draw(img, lx0, ly, "NAMED REGIONS", 2, white); ly += line + 6;
+        for (int i = 0; i < NamedRegions.Length; i++)
+        {
+            var r = NamedRegions[i];
+            PixelFont.Draw(img, lx0, ly, $"{i + 1}", 2, white);
+            Swatch(r);
+            PixelFont.Draw(img, lx0 + 70, ly, $"{r.Name} {100f * count[i] / playable:F0} PCT", 2, white);
+            ly += line;
+        }
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "OUTSIDE THE MISSION AREA", 2, white); ly += line + 6;
+        for (int i = NamedRegions.Length; i < regions.Length; i++)
+        {
+            Swatch(regions[i]);
+            PixelFont.Draw(img, lx0 + 70, ly, regions[i].Name, 2, white);
+            ly += line;
+        }
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "RED S1..: SPAWNS", 2, spawnCol); ly += line;
+        PixelFont.Draw(img, lx0, ly, "BLUE TINT: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
+        return img;
+    }
+
     /// Minimap tinted by deep mining profile, profile borders in black, named-region borders faint,
     /// POIs and spawns marked by number, and a legend of the profiles.
     static Image DeepMiningPreview(float[,] h, Image deep, int[,] ores, Image named, Image mission, List<Poi> pois, List<Spawn> spawns)
@@ -2252,12 +2415,12 @@ public static partial class Generator
     /// Console commands to jump to each POI and spawn, numbered as on overview.png, each in its own code block
     /// so it copies in one click. The game's teleport takes world x and z (it calls the second one y) and finds
     /// the ground itself.
-    static string Teleports(List<Poi> pois, List<Spawn> spawns)
+    static string Teleports(List<Poi> pois, List<Spawn> spawns, List<(string Name, float X, float Z)> regions)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# TitanVT teleports");
         sb.AppendLine();
-        sb.AppendLine("Paste into the game console. Numbers match `overview.png`.");
+        sb.AppendLine("Paste into the game console. Spawn and POI numbers match `overview.png`, region numbers `named_regions.png`.");
         void Section(string title, IEnumerable<(string label, string name, float x, float z)> rows)
         {
             sb.AppendLine();
@@ -2273,6 +2436,7 @@ public static partial class Generator
         }
         Section("Spawns", spawns.Select((s, i) => ($"S{i + 1}", s.Name, s.X, s.Z)));
         Section("Points of interest", pois.Select((p, i) => ($"{i + 1}", p.Name, p.X, p.Z)));
+        Section("Named regions (middle, on dry ground)", regions.Select((r, i) => ($"{i + 1}", r.Name, r.X, r.Z)));
         return sb.ToString();
     }
 
