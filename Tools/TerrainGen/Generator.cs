@@ -453,7 +453,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
-        File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns));
+        File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns, RegionCentres(height, water, named)));
         Log("wrote " + Path.GetFullPath(preview));
     }
 
@@ -2136,12 +2136,11 @@ public static partial class Generator
         return outImg;
     }
 
-    /// Named region map: the minimap shaded in each region's colour, region borders dark, the shoreline of the
-    /// liquid methane white, the area outside the mission boundary (the outlands) dimmed, each region numbered at
-    /// the point deepest inside it, spawns marked, and a legend of numbers, names and shares of the playable area.
-    static Image NamedRegionPreview(float[,] h, float[,] water, Image named, List<Spawn> spawns)
+    /// The named region image split back into regions: region index per pixel (named regions, then outlands),
+    /// liquid methane per pixel, pixel count per region, and each pixel's distance in pixels to another region.
+    static (NamedRegion[] regions, int[,] idx, bool[,] wet, int[] count, float[,] dist) RegionLayout(float[,] h, float[,] water, Image named)
     {
-        const int size = RegionTexSize, scale = 2, mapPx = size * scale, panelW = 470, line = 19;
+        const int size = RegionTexSize;
         var regions = NamedRegions.Concat(Outlands).ToArray();
         int Index(int x, int y)
         {
@@ -2162,7 +2161,7 @@ public static partial class Generator
                 wet[x, y] = Water.SurfaceAt(water, wx, wz) - h[(int)wx + Half, (int)wz + Half] > 0.3f;
             }
 
-        // Label spot: the pixel of each region farthest from any other region (chamfer distance, two passes).
+        // distance of each pixel to the nearest other region (chamfer distance, two passes)
         var dist = new float[size, size];
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
@@ -2179,6 +2178,36 @@ public static partial class Generator
             for (int x = size - 2; x > 0; x--)
                 dist[x, y] = MathF.Min(dist[x, y], MathF.Min(MathF.Min(dist[x + 1, y], dist[x, y + 1]) + 1,
                     MathF.Min(dist[x + 1, y + 1], dist[x - 1, y + 1]) + 1.414f));
+        return (regions, idx, wet, count, dist);
+    }
+
+    /// Teleport target in the middle of each named region: the dry point farthest from its borders.
+    static List<(string Name, float X, float Z)> RegionCentres(float[,] h, float[,] water, Image named)
+    {
+        const int size = RegionTexSize;
+        var (_, idx, wet, _, dist) = RegionLayout(h, water, named);
+        var best = new (int x, int y, float d)[NamedRegions.Length];
+        for (int i = 0; i < best.Length; i++) best[i].d = -1;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                if (idx[x, y] < NamedRegions.Length && !wet[x, y] && dist[x, y] > best[idx[x, y]].d)
+                    best[idx[x, y]] = (x, y, dist[x, y]);
+        return NamedRegions.Select((r, i) =>
+        {
+            if (best[i].d < 0) throw new InvalidOperationException($"named region {r.Name} has no dry ground");
+            var (wx, wz) = RegionPixelToWorld(best[i].x, best[i].y, size);
+            return (r.Name, wx + 4, wz + 4); // pixel centre
+        }).ToList();
+    }
+
+    /// Named region map: the minimap shaded in each region's colour, region borders dark, the shoreline of the
+    /// liquid methane white, the area outside the mission boundary (the outlands) dimmed, each region numbered at
+    /// the point deepest inside it, spawns marked, and a legend of numbers, names and shares of the playable area.
+    static Image NamedRegionPreview(float[,] h, float[,] water, Image named, List<Spawn> spawns)
+    {
+        const int size = RegionTexSize, scale = 2, mapPx = size * scale, panelW = 470, line = 19;
+        var (regions, idx, wet, count, dist) = RegionLayout(h, water, named);
+        // Label spot: the pixel of each region farthest from any other region...
         // ...and clear of the spawn markers, so a number never sits on one.
         var spawnPx = spawns.Select(s => ((s.X + Half) / 8, size - 1 - (s.Z + Half) / 8)).ToArray();
         var spot = new (int x, int y, float d)[regions.Length];
@@ -2386,12 +2415,12 @@ public static partial class Generator
     /// Console commands to jump to each POI and spawn, numbered as on overview.png, each in its own code block
     /// so it copies in one click. The game's teleport takes world x and z (it calls the second one y) and finds
     /// the ground itself.
-    static string Teleports(List<Poi> pois, List<Spawn> spawns)
+    static string Teleports(List<Poi> pois, List<Spawn> spawns, List<(string Name, float X, float Z)> regions)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# TitanVT teleports");
         sb.AppendLine();
-        sb.AppendLine("Paste into the game console. Numbers match `overview.png`.");
+        sb.AppendLine("Paste into the game console. Spawn and POI numbers match `overview.png`, region numbers `named_regions.png`.");
         void Section(string title, IEnumerable<(string label, string name, float x, float z)> rows)
         {
             sb.AppendLine();
@@ -2407,6 +2436,7 @@ public static partial class Generator
         }
         Section("Spawns", spawns.Select((s, i) => ($"S{i + 1}", s.Name, s.X, s.Z)));
         Section("Points of interest", pois.Select((p, i) => ($"{i + 1}", p.Name, p.X, p.Z)));
+        Section("Named regions (middle, on dry ground)", regions.Select((r, i) => ($"{i + 1}", r.Name, r.X, r.Z)));
         return sb.ToString();
     }
 
