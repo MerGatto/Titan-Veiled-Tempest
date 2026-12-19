@@ -1,6 +1,6 @@
 # Titan: Veiled Tempest
 
-**WARNING:** This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin.
+**WARNING:** This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin. Without it the weather and the methane seas don't work.
 See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersLaunchPad)
 
 ## Description
@@ -8,9 +8,7 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 - **Methane Tempest** - cryogenic downpours of liquid methane (Volatiles). Most commonly occurring.
 - **Dust Storms** - less frequent but far more dangerous: they slow you to a crawl, damage structures and can overload wind turbines. **Strong Winds** always blow first, so you can hear one coming.
 
-These world settings can function independently, but for the intended experience, installing [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersLaunchPad) is required.
-
-## Features with StationeersLaunchPad Installed
+## Weather
 - The **first weather event** occurs **after 1 day** instead of 7.
 - For the **first 7 days** every weather event is a **Methane Tempest**.
 - Storms come as a chain: **Strong Winds** (a light dust haze and a rising wind, harmless) turn into a **Dust Storm**, and its **Methane Tempest** follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).

@@ -5,7 +5,7 @@
   <Version>1.0.0</Version>
   <Description>
 [h1]Titan -  Veiled Tempest[/h1]
-[b]WARNING:[/b] This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin.
+[b]WARNING:[/b] This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin. Without it the weather and the methane seas don't work.
 See: [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url]
 
 [h2]Description[/h2]
@@ -14,9 +14,8 @@ See: [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]Stationee
 [*][b]Methane Tempest[/b] - cryogenic downpours of liquid methane (Volatiles). Most commonly occurring.
 [*][b]Dust Storms[/b] - less frequent but far more dangerous: they slow you to a crawl, damage structures and can overload wind turbines. [b]Strong Winds[/b] always blow first, so you can hear one coming.
 [/list]
-These world settings can function independently, but for the intended experience, installing [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url] is required.
 
-[h3]Features with StationeersLaunchpad Installed[/h3]
+[h3]Weather[/h3]
 [list]
 [*]The [b]first weather event[/b] occurs [b]after 1 day[/b] instead of 7.
 [*]For the [b]first 7 days[/b] every weather event is a [b]Methane Tempest[/b].
@@ -96,6 +95,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [*]A trace of hydrogen in the atmosphere.
 [/list]
 
+[b]StationeersLaunchPad is now required:[/b] the weather and the methane seas depend on it.
 [b]Start a new world[/b] to play the new map. Older saves were made on the old terrain.
 </ChangeLog>
   <WorkshopHandle>3418110764</WorkshopHandle>
