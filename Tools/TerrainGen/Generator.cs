@@ -119,6 +119,8 @@ public static partial class Generator
     /// Where the Ligeia methane is filled from, and its deepest floor: west of the islands, open water.
     static readonly (float x, float z) LigeiaDeepAt = (880, 1180);
     const float LigeiaFloor = 64;
+    /// How much deeper Ligeia Deep goes than the rest of the sea bottom (Kraken Deep stays the deepest).
+    const float LigeiaTroughDepth = 12;
 
     // Upland plateau and dune sea
     static readonly Blob Hotei = new(-120, 1110, 600, 450, 15, 0.12f, 3);
@@ -674,6 +676,18 @@ public static partial class Generator
         // Dry seabeds: flat floors ringed by terraced palaeo-shorelines.
         h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin, ref land);
         h = ApplyBasin(n, Ligeia, LigeiaFloor, LigeiaSea, h, wx, wz, wpx, wpz, ref sand, ref basin, out float ligeiaDeep);
+        if (ligeiaDeep > 0)
+        {
+            // Ligeia Deep: a scoured trough in the open water west of the islands, the one spot where Ligeia
+            // gets nearly as deep as Kraken. Long and crooked, so it reads as a drowned channel, not a bowl.
+            float lx = wx - LigeiaDeepAt.x + 40 * n.Fbm(wx / 120f + 7, wz / 120f - 3, 3);
+            float lz = wz - LigeiaDeepAt.z + 40 * n.Fbm(wx / 120f - 9, wz / 120f + 5, 3);
+            float a = 25 * MathF.PI / 180f, u = lx * MathF.Cos(a) + lz * MathF.Sin(a), v = -lx * MathF.Sin(a) + lz * MathF.Cos(a);
+            float t = MathF.Sqrt(u * u / (190f * 190f) + v * v / (80f * 80f));
+            float trough = LigeiaTroughDepth * Smoothstep(1f, 0.15f, t) * Smoothstep(0f, 4f, ligeiaDeep);
+            h -= trough;
+            ligeiaDeep += trough;
+        }
 
         // Magic Islands: an archipelago of fizz mounds over the whole Ligeia floor (MagicIslet). Combined with
         // max() so neighbours merge into one landmass instead of meeting in a seam, and kept on the open floor
@@ -2076,7 +2090,7 @@ public static partial class Generator
             ("MaydaRias", "Mayda Rias",
                 "River valleys drowned by the rising sea", OnMayda(0.3f, -0.95f)),
             ("LigeiaDeep", "Ligeia Deep",
-                "Radar saw 160 m down through this clear methane", ligeiaDeep),
+                "A drowned trough, 25 m down through clear methane", ligeiaDeep),
             ("SikunRemnants", "Sikun Remnants",
                 "Lone mesas where the maze has worn away", remnant),
         };
