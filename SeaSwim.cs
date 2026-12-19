@@ -1,6 +1,7 @@
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
+using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
 using Assets.Scripts.Inventory;
 using Assets.Scripts.Objects.Entities;
@@ -85,6 +86,28 @@ namespace TitanVT
 
             if (accel != Vector3.zero)
                 body.AddForce(accel, ForceMode.Acceleration);
+        }
+    }
+
+    /// The game's item buoyancy is tuned for puddles: in the deep sea it pushes at its 15 m/s² cap the whole way
+    /// up, so in Titan's gravity items left the surface at ~13 m/s and flew ~60 m. Extra drag under the sea
+    /// holds the rise near MaxRise, a hop of under 10 m out of the surface; the game still decides where items float.
+    [HarmonyPatch(typeof(DynamicThing), nameof(DynamicThing.PhysicsUpdate))]
+    [UsedImplicitly]
+    public static class DynamicThing_PhysicsUpdate_SeaDragPatch
+    {
+        /// Rise speed the drag holds items near (m/s); 4 settles at ~4.4, a ~7 m hop at 1.35 m/s² gravity.
+        const float MaxRise = 4f;
+        /// Drag on rise speed above MaxRise (1/s); has to beat the game's 15 m/s² push.
+        const float Drag = 30f;
+
+        public static void Postfix(DynamicThing __instance)
+        {
+            var body = __instance.RigidBody;
+            if (!SeaAtmosphere.Enabled || __instance.IsEntity || body == null || body.isKinematic) return;
+            float excess = body.velocity.y - MaxRise;
+            if (excess > 0f && GlobalAtmosphereLiquid.IsUnderGlobalLiquid(__instance.Position))
+                body.AddForce(Vector3.down * (excess * Drag), ForceMode.Acceleration);
         }
     }
 }

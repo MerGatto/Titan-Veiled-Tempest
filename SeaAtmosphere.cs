@@ -218,9 +218,11 @@ namespace TitanVT
         /// Each tick it tops the pipe up with sea liquid and holds the pipe's gas at the sea pressure at its depth,
         /// as an open pipe in the sea would. Returns false where it isn't one (dry ground, inside a room): there
         /// the game's own drain runs.
-        public static bool TryIntake(Vector3 position, Atmosphere pipe)
+        /// `grid` is the cell the drain works on (its WorldGrid, from its CenterPosition): its Position lies on the
+        /// floor surface and can fall in the cell below, outside the room it drains.
+        public static bool TryIntake(Vector3 position, WorldGrid grid, Atmosphere pipe)
         {
-            if (pipe == null || !IsUnder(position) || RoomController.World?.GetRoom(position) != null) return false;
+            if (pipe == null || !IsUnder(position) || RoomController.World?.GetRoom(grid) != null) return false;
             double pressure = PressureAt(position).ToDouble();
 
             // Liquid, up to the share at which the game reads the sea pressure in the pipe.
@@ -369,7 +371,7 @@ namespace TitanVT
     public static class FloorDrain_OnAtmosphericTick_Patch
     {
         public static bool Prefix(FloorDrain __instance) =>
-            !(__instance.HasOpenGrid && SeaAtmosphere.TryIntake(__instance.Position, __instance.PipeNetwork?.Atmosphere));
+            !(__instance.HasOpenGrid && SeaAtmosphere.TryIntake(__instance.Position, __instance.WorldGrid, __instance.PipeNetwork?.Atmosphere));
     }
 
     /// No liquid moves between two sea cells (see SeaAtmosphere.SeaToSea).

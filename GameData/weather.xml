@@ -83,7 +83,7 @@
          gaps between them, so the gusts show without thickening the haze overall. -->
     <StormEffect Speed="8" Size="12">
       <RayMarch Size="0.2" Growth="0.3" Density="0.05"/>
-      <Layer1 Power="0.8" Multiplier="1"/>
+      <Layer1 Power="0.8" Multiplier="1"/> 
       <Layer2 Threshold="0.3" Power="2.8" Multiplier="3" MaskMultiplier="1"/>
       <Layer3 Threshold="0.12" Power="1.53" Multiplier="0.5"/>
       <Color1 r="91" g="69" b="61" a="255"/>

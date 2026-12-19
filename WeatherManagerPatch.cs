@@ -58,7 +58,9 @@ namespace TitanVT
 
         public static void Postfix(string __state)
         {
-            if (WorldManager.CurrentWorldId == Const.TitanVTId)
+            // Clients call this every frame once the storm time is up, until the server's stop arrives;
+            // the stop itself only happens where the simulation runs.
+            if (WorldManager.CurrentWorldId == Const.TitanVTId && GameManager.RunSimulation)
             {
                 ConsoleWindow.Print("Clearing Liquid Clouds");
                 Type type = typeof(PlanetaryAtmosphereSimulation);
