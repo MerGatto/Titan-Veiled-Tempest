@@ -140,10 +140,7 @@ public static partial class Generator
         new("", -1200, -1450, 55, 7, 10, 0),
         new("", -60, -880, 45, 6, 8, 0),
         new("", -1650, 200, 40, 5, 7, 0),
-        new("", 120, 480, 50, 6, 9, 0),
         new("", 1650, -950, 50, 6, 9, 0),
-        new("", -350, 220, 85, 5, 9, 0),
-        new("", 200, 280, 40, 5, 7, 0),
         new("", -1700, 1300, 90, 8, 12, 8),
         new("", -1250, 1600, 45, 6, 8, 0),
         new("", 1750, -250, 70, 6, 10, 0, 3),
@@ -153,10 +150,12 @@ public static partial class Generator
         new("", -1750, -1700, 50, 6, 8, 0),
     };
 
-    // Winnipeg Lacus: cluster of steep raised-rim pits (explosion craters, not impacts), each holding a lake
+    // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each holding a lake, out on
+    // the open plain between Kraken, Hotei and Doom Mons. The largest first: the POI is on it.
     static readonly (float x, float z, float r)[] WinnipegPits =
     {
-        (-1450, -650, 70), (-1555, -575, 42), (-1370, -760, 38), (-1530, -745, 30),
+        (-40, 280, 85), (-165, 360, 50), (70, 375, 46), (-80, 150, 42),
+        (110, 220, 36), (-210, 220, 34), (20, 450, 30), (-60, 70, 28),
     };
 
     // Menrva: the largest crater on Titan, here a worn double ring whose centre lies off the map
@@ -180,7 +179,9 @@ public static partial class Generator
     };
     static readonly (float x, float z) VidConfluence = (-1090, 470);
 
-    /// Named regions: weighted Voronoi around these seeds, outlands outside the playable area.
+    /// Named regions: each the ground of its landform (LandformRegion); plain ground no landform claims goes to the
+    /// nearest of these seeds, distance divided by Scale (so the plains regions have the big scales). Outlands lie
+    /// outside the playable area.
     sealed record NamedRegion(string Name, string Key, int R, int G, int B, float X, float Z, float Scale);
 
     /// Names are real Titan features (IAU), placed where the map has something like them, not to scale.
@@ -189,24 +190,24 @@ public static partial class Generator
         // Fewer, bigger regions: each one a landform that fills it (Angmar, Elivagar, Tortola, Punga, Polaznik,
         // Fensal, Aztlan, Shangri-La and Senkyo were cut and their ground given to the landforms beside them).
         // north-west: mountains and rivers
-        new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1150, 1100, 1.2f),
-        new("Vid Flumina", "VidFlumina", 70, 180, 160, -1250, 500, 0.95f),
+        new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1300, 1100, 1.0f),
+        new("Vid Flumina", "VidFlumina", 70, 180, 160, -1200, 450, 0.5f),
         new("Tui Regio", "TuiRegio", 110, 110, 150, -1700, -350, 1.0f),
         // north: plateau, volcano, sea
-        new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -200, 900, 1.15f),
-        new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 380, 1600, 0.85f),
-        new("Sotra Patera", "SotraPatera", 220, 60, 60, 640, 380, 1.1f),
-        new("Ligeia Basin", "LigeiaBasin", 40, 170, 220, 1050, 1080, 1.3f),
-        new("Menrva Rise", "MenrvaRise", 100, 150, 60, 1700, 1600, 1.1f),
+        new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -150, 1050, 0.8f),
+        new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 350, 1560, 0.5f),
+        new("Sotra Patera", "SotraPatera", 220, 60, 60, 600, 420, 0.6f),
+        new("Ligeia Basin", "LigeiaBasin", 40, 170, 220, 1080, 1100, 0.5f),
+        new("Menrva Rise", "MenrvaRise", 100, 150, 60, 1750, 1650, 0.9f),
         // east: highlands and craters
-        new("Xanadu Highlands", "XanaduHighlands", 170, 200, 90, 1650, 300, 1.15f),
-        new("Selk Crater", "SelkCrater", 230, 200, 60, 1200, -500, 0.95f),
+        new("Xanadu Highlands", "XanaduHighlands", 170, 200, 90, 1650, 300, 1.0f),
+        new("Selk Crater", "SelkCrater", 230, 200, 60, 1250, -450, 0.6f),
         // centre and west
-        new("Adiri Plains", "AdiriPlains", 190, 170, 140, 250, -350, 1.15f),
-        new("Kraken Basin", "KrakenBasin", 60, 110, 200, -780, -330, 1.4f),
+        new("Adiri Plains", "AdiriPlains", 190, 170, 140, 0, 100, 1.6f),
+        new("Kraken Basin", "KrakenBasin", 60, 110, 200, -750, -350, 0.5f),
         // south: labyrinth and dune sea
-        new("Sikun Labyrinthus", "SikunLabyrinthus", 180, 60, 140, -1250, -1300, 1.15f),
-        new("Belet Dune Sea", "BeletDuneSea", 120, 70, 30, 750, -1450, 1.4f),
+        new("Sikun Labyrinthus", "SikunLabyrinthus", 180, 60, 140, -1350, -1350, 0.9f),
+        new("Belet Dune Sea", "BeletDuneSea", 120, 70, 30, 600, -1400, 0.9f),
     };
 
     static readonly NamedRegion[] Outlands =
@@ -400,6 +401,8 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_named_regions.png"), named);
         var spawns = FindSpawns(height, mission, sites);
         var pois = FindPois(height, sand, mission, spawns);
+        foreach (var p in pois) Log($"POI {p.Name}: {NamedRegions[NamedIndex(noise, p.X, p.Z)].Name}");
+        foreach (var s in spawns) Log($"spawn {s.Name}: {NamedRegions[NamedIndex(noise, s.X, s.Z)].Name}");
         Png.Write(Path.Combine(textures, "titan_poi_regions.png"), PoiMap(pois));
         var (deep, ores) = DeepMiningMap(noise, seed, pois, mission, spawns);
         Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
@@ -428,7 +431,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
-        Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 30, WinnipegPits[0].z - 40, 400, 800));
+        Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
 
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
@@ -1537,15 +1540,165 @@ public static partial class Generator
     /// Named region under a world position, ignoring the playable area (outlands continue the region next to them).
     static int NamedIndex(Noise n, float wx, float wz)
     {
-        var (qx, qz) = RegionWarp(n, wx, wz);
-        int bi = 0;
-        float best = float.MaxValue;
-        for (int i = 0; i < NamedRegions.Length; i++)
+        var grid = RegionGrid(n);
+        int px = Math.Clamp((int)((wx + Half) * RegionTexSize / N), 0, RegionTexSize - 1);
+        int row = Math.Clamp(RegionTexSize - 1 - (int)((wz + Half) * RegionTexSize / N), 0, RegionTexSize - 1);
+        return grid[px, row];
+    }
+
+    static int[,] _regionGrid;
+    static readonly object RegionGridLock = new();
+
+    /// The named region of every region-map pixel. Each region is the ground of its own landform (LandformRegion),
+    /// so borders follow the terrain; ground no landform claims goes to the nearest region seed (weighted Voronoi).
+    /// Then the borders are smoothed and every region kept in one piece: stray specks go to the region round them.
+    static int[,] RegionGrid(Noise n)
+    {
+        lock (RegionGridLock)
         {
-            float d = Dist(qx, qz, NamedRegions[i].X, NamedRegions[i].Z) / NamedRegions[i].Scale;
-            if (d < best) { best = d; bi = i; }
+            if (_regionGrid != null) return _regionGrid;
+            const int S = RegionTexSize;
+            var g = new int[S, S];
+            Parallel.For(0, S, row =>
+            {
+                for (int px = 0; px < S; px++)
+                {
+                    var (wx, wz) = RegionPixelToWorld(px, row, S);
+                    int r = LandformRegion(n, wx, wz);
+                    if (r < 0)
+                    {
+                        var (qx, qz) = RegionWarp(n, wx, wz);
+                        float best = float.MaxValue;
+                        for (int i = 0; i < NamedRegions.Length; i++)
+                        {
+                            float d = Dist(qx, qz, NamedRegions[i].X, NamedRegions[i].Z) / NamedRegions[i].Scale;
+                            if (d < best) { best = d; r = i; }
+                        }
+                    }
+                    g[px, row] = r;
+                }
+            });
+            // Majority filter: ragged edges and single-pixel slivers smoothed away.
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var o = (int[,])g.Clone();
+                var votes = new int[NamedRegions.Length];
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                    {
+                        Array.Clear(votes);
+                        for (int dy = -2; dy <= 2; dy++)
+                            for (int dx = -2; dx <= 2; dx++)
+                            {
+                                int xx = x + dx, yy = y + dy;
+                                if (xx >= 0 && yy >= 0 && xx < S && yy < S) votes[o[xx, yy]]++;
+                            }
+                        int bi = o[x, y];
+                        for (int i = 0; i < votes.Length; i++) if (votes[i] > votes[bi]) bi = i;
+                        g[x, y] = bi;
+                    }
+            }
+            KeepRegionsWhole(g);
+            return _regionGrid = g;
         }
-        return bi;
+    }
+
+    /// Each region keeps only its largest connected piece; every other piece goes to the region it borders most.
+    static void KeepRegionsWhole(int[,] g)
+    {
+        int S = g.GetLength(0);
+        for (int iter = 0; iter < 4; iter++)
+        {
+            var comp = new int[S, S];
+            for (int x = 0; x < S; x++) for (int y = 0; y < S; y++) comp[x, y] = -1;
+            var pieces = new List<(int region, List<(int x, int y)> px)>();
+            var stack = new Stack<(int x, int y)>();
+            for (int x = 0; x < S; x++)
+                for (int y = 0; y < S; y++)
+                {
+                    if (comp[x, y] >= 0) continue;
+                    int r = g[x, y], id = pieces.Count;
+                    var list = new List<(int x, int y)>();
+                    comp[x, y] = id; stack.Push((x, y));
+                    while (stack.Count > 0)
+                    {
+                        var (cx, cy) = stack.Pop();
+                        list.Add((cx, cy));
+                        foreach (var (nx, ny) in new[] { (cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1) })
+                            if (nx >= 0 && ny >= 0 && nx < S && ny < S && comp[nx, ny] < 0 && g[nx, ny] == r)
+                            {
+                                comp[nx, ny] = id; stack.Push((nx, ny));
+                            }
+                    }
+                    pieces.Add((r, list));
+                }
+            var largest = new Dictionary<int, int>();
+            for (int i = 0; i < pieces.Count; i++)
+                if (!largest.TryGetValue(pieces[i].region, out int j) || pieces[j].px.Count < pieces[i].px.Count) largest[pieces[i].region] = i;
+            bool changed = false;
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                if (largest[pieces[i].region] == i) continue;
+                var border = new Dictionary<int, int>();
+                foreach (var (x, y) in pieces[i].px)
+                    foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                        if (nx >= 0 && ny >= 0 && nx < S && ny < S && comp[nx, ny] != i)
+                            border[g[nx, ny]] = border.GetValueOrDefault(g[nx, ny]) + 1;
+                if (border.Count == 0) continue;
+                int to = border.MaxBy(kv => kv.Value).Key;
+                foreach (var (x, y) in pieces[i].px) g[x, y] = to;
+                changed = true;
+            }
+            if (!changed) return;
+        }
+    }
+
+    /// The region whose landform this ground belongs to, or -1 for plain ground: the same shapes (and the same
+    /// warp) the height field stamps, tested in order so that what is drawn on top wins (a sea over the dunes it
+    /// floods, a crater over the plain it hit).
+    static int LandformRegion(Noise n, float wx, float wz)
+    {
+        static int R(string key) => Array.FindIndex(NamedRegions, r => r.Key == key);
+        float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
+        float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
+        bool NearFlow(Flow f, float k)
+        {
+            float a = f.AngleDeg * MathF.PI / 180f;
+            return SegmentDist(wx, wz, (f.X, f.Z), (f.X + f.Length * MathF.Cos(a), f.Z + f.Length * MathF.Sin(a))) < f.HalfWidth * k;
+        }
+        bool NearChannel(int i, float d, int from = 0)
+        {
+            var p = Channels[i].Points;
+            for (int j = from; j + 1 < p.Length; j++) if (SegmentDist(wx, wz, p[j], p[j + 1]) < d) return true;
+            return false;
+        }
+
+        // Seas: the sea and its old shorelines
+        if (MathF.Min(KrakenN.Metric(n, wpx, wpz), KrakenS.Metric(n, wpx, wpz)) < 1.05f
+            || SegmentDist(wx, wz, StraitA, StraitB) < StraitHalfWidth * 2.5f) return R("KrakenBasin");
+        if (Ligeia.Metric(n, wpx, wpz) < 1.1f) return R("LigeiaBasin");
+        // Craters and domes, with their ejecta
+        if (Dist(wx, wz, Soi.Cx, Soi.Cz) < Soi.R * 2.5f) return R("AdiriPlains");
+        if (Dist(wx, wz, Selk.Cx, Selk.Cz) < Selk.R * 1.5f) return R("SelkCrater");
+        if (Dist(wx, wz, Menrva.x, Menrva.z) < MenrvaOuter + 100 || Dist(wx, wz, Ksa.Cx, Ksa.Cz) < Ksa.R * 2.6f) return R("MenrvaRise");
+        if (Dist(wx, wz, Ganesa.x, Ganesa.z) < 350) return R("GanesaMacula");
+        // Cryovolcanoes and their flows
+        if (Dist(wx, wz, DoomMons.x, DoomMons.z) < DoomR || Dist(wx, wz, Erebor.x, Erebor.z) < EreborR
+            || Dist(wx, wz, SotraPit.Cx, SotraPit.Cz) < SotraPit.A * 2 || Flows.Take(4).Any(f => NearFlow(f, 1.4f))) return R("SotraPatera");
+        if (WinnipegPits.Any(p => Dist(wx, wz, p.x, p.z) < p.r * 2.5f)) return R("AdiriPlains");
+        if (Flows.Skip(6).Any(f => NearFlow(f, 1.8f))) return R("TuiRegio");
+        // River gorges, before the mountains they cut (their heads stay Mithrim's: the Roof of Titan and the pass are there)
+        var roof = (MithrimA.x + RoofT * (MithrimB.x - MithrimA.x), MithrimA.z + RoofT * (MithrimB.z - MithrimA.z));
+        if ((NearChannel(0, 140, 1) || NearChannel(1, 130, 1) || NearChannel(2, 130)) && Dist(wx, wz, roof.Item1, roof.Item2) > 250)
+            return R("VidFlumina");
+        // Labyrinth over dunes (the maze stands clear of them), then the dune sea
+        if (Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz) > 0.4f) return R("SikunLabyrinthus");
+        if (Belet.Metric(n, wpx, wpz) < 1.0f) return R("BeletDuneSea");
+        // Uplands
+        if (Hotei.Metric(n, wpx, wpz) < 1.05f || Flows.Skip(4).Take(2).Any(f => NearFlow(f, 1.5f))) return R("HoteiPlateau");
+        if (SegmentDist(wpx, wpz, MithrimA, MithrimB) < 420) return R("MithrimMontes");
+        if (Smoothstep(420, 1050, wpx) * Smoothstep(-1500, -900, wpz) > 0.5f) return R("XanaduHighlands");
+        return -1;
     }
 
     /// Deep mining map: each named region cut into patches (k-means cells, so they come out even), the corner
@@ -1905,7 +2058,7 @@ public static partial class Generator
         new("LigeiaShore", "Ligeia Shore",
             "A terrace on the north shore of Ligeia Mare, the Magic Islands offshore and Ksa Crater on the heights behind.", 1300, 1400, 36),
         new("WinnipegPits", "Winnipeg Pits",
-            "Among the Winnipeg Lacus pits, each a small deep lake of methane inside a raised rim.", -1450, -810, 32),
+            "Beside the Winnipeg Lacus pits on the open plain, each a deep lake of methane inside a raised rim.", -300, 160, 32),
         new("SelkCrater", "Selk Crater",
             "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
         new("DragonflyFields", "Dragonfly Fields",
