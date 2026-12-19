@@ -12,7 +12,8 @@ namespace TitanVT
     /// three vertices all have a level are drawn; the outermost vertices lie just under the ground, so the
     /// terrain hides the edge. Dark and glossy on top, with a flipped copy for the underside.
     /// Ripples are two procedural normal maps on the Standard shader (main and detail), tiled in world metres
-    /// and scrolled in different directions, so sun and sky break into moving glints.
+    /// and scrolled in different directions, so sun and sky break into moving glints. The weather's wind
+    /// steepens them and drives them downwind: glassy between storms, choppy in Strong Winds and the dust storm.
     public class SeaSurface : MonoBehaviour
     {
         // Near-black with a faint wine cast: a nod to the game's red liquid methane, dark enough that the sea
@@ -24,8 +25,32 @@ namespace TitanVT
         /// layer only stays faint, to keep glints scattered into small points rather than big blobs.
         const float BroadTile = 6f, FineTile = 2.2f;
         static readonly Vector2 BroadDrift = new Vector2(0.016f, 0.009f), FineDrift = new Vector2(-0.04f, 0.055f);
+        /// Wind roughens the sea: at full wind (FullWind m/s and up, the dust storm) both layers are at their
+        /// steepest and the surface dulls a little. They run downwind at a share of the wind's own speed, the
+        /// broad (longer) ripples faster than the fine ones, as longer waves are: ~3 and ~2 m/s in Strong Winds
+        /// (7 m/s), ~7 and ~4.5 m/s in the dust storm. Calm, the sea keeps the values above; the calm drift is
+        /// gone once the wind reaches CalmDriftGone. The look follows the weather's wind over WindLag seconds,
+        /// about as long as the game takes to fade the storm haze in.
+        const float FullWind = 15f, WindLag = 8f, CalmDriftGone = 0.35f;
+        const float CalmBroadBump = 0.25f, WindyBroadBump = 0.7f, CalmFineBump = 0.5f, WindyFineBump = 1.1f;
+        const float CalmGloss = 0.9f, WindyGloss = 0.78f;
+        const float BroadWindShare = 0.45f, FineWindShare = 0.3f;
+        /// The ripple crests mostly lie across one direction of the texture (RippleTextures.Prevailing), and crests
+        /// only show motion across themselves: so the mesh UVs are turned to lay that direction along the wind.
+        /// UVs are world metres turned about the world origin, so any turn reshuffles the whole pattern: the
+        /// ripples flatten over SwapTime seconds, the UVs turn, and they come back. Only for a change of more
+        /// than TurnAbove degrees, which is in practice a new weather event's direction.
+        const float SwapTime = 1.5f, TurnAbove = 10f;
 
         Material _material;
+        /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
+        float _wind;
+        Vector2 _windTo = new Vector2(Mathf.Cos(RippleTextures.Prevailing), Mathf.Sin(RippleTextures.Prevailing));
+        /// Degrees the mesh UVs are turned by, the turn waiting for the ripples to flatten (NaN: none), and how
+        /// much of the ripples shows (0 flat, 1 full).
+        float _uvTurn, _pendingTurn = float.NaN, _shown = 1f;
+        /// Scrolled texture offsets of the two layers, integrated since the drift speed changes with the wind.
+        Vector2 _broadOffset, _fineOffset;
 
         static SeaSurface _instance;
         MeshFilter _filter, _underFilter;
@@ -86,7 +111,7 @@ namespace TitanVT
             }
             var material = new Material(shader) { name = "TitanVT_Methane" };
             material.color = Methane;
-            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.9f);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", CalmGloss);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
             if (material.HasProperty("_BumpMap"))
             {
@@ -94,13 +119,13 @@ namespace TitanVT
                 material.SetTexture("_MainTex", RippleTextures.Albedo);
                 material.SetTextureScale("_MainTex", Vector2.one / BroadTile);
                 material.SetTexture("_BumpMap", RippleTextures.Broad);
-                material.SetFloat("_BumpScale", 0.25f);
+                material.SetFloat("_BumpScale", CalmBroadBump);
                 material.EnableKeyword("_NORMALMAP");
                 if (material.HasProperty("_DetailNormalMap"))
                 {
                     material.SetTexture("_DetailNormalMap", RippleTextures.Fine);
                     material.SetTextureScale("_DetailAlbedoMap", Vector2.one / FineTile);
-                    material.SetFloat("_DetailNormalMapScale", 0.5f);
+                    material.SetFloat("_DetailNormalMapScale", CalmFineBump);
                     material.SetFloat("_UVSec", 0f);
                     material.EnableKeyword("_DETAIL_MULX2");
                 }
@@ -118,12 +143,76 @@ namespace TitanVT
             _renderer.enabled = show;
             _underRenderer.enabled = show;
             if (show) Bend();
-            if (show && _material != null && _material.HasProperty("_BumpMap"))
+            if (show && _material != null && _material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
+        }
+
+        /// The weather's wind, 0..1 of FullWind, while an event is running; 0 between events.
+        static float WeatherWind()
+        {
+            var weather = WeatherManager.CurrentWeatherEvent;
+            if (!WeatherManager.IsWeatherEventRunning || weather?.WindStrength == null) return 0f;
+            return Mathf.Clamp01(weather.WindStrength.Value / FullWind);
+        }
+
+        void Ripple(float dt)
+        {
+            _wind = Mathf.Lerp(_wind, WeatherWind(), 1f - Mathf.Exp(-dt / WindLag));
+            // The direction only while an event runs (the game keeps the last one in between): where things are
+            // pushed (DynamicThing.GetStormWindVector) and the rain drifts.
+            var to = WeatherManager.StormDirectionVector;
+            var dir = new Vector2(to.x, to.z);
+            if (WeatherManager.IsWeatherEventRunning && dir.sqrMagnitude > 1e-4f)
             {
-                // Wrapped, so the offsets stay small however long the game runs.
-                float t = Time.time;
-                _material.SetTextureOffset("_MainTex", Wrap(BroadDrift * t));
-                _material.SetTextureOffset("_DetailAlbedoMap", Wrap(FineDrift * t));
+                _windTo = dir.normalized;
+                float turn = RippleTextures.Prevailing * Mathf.Rad2Deg - Mathf.Atan2(_windTo.y, _windTo.x) * Mathf.Rad2Deg;
+                if (Mathf.Abs(Mathf.DeltaAngle(turn, _uvTurn)) > TurnAbove) _pendingTurn = turn;
+                else _pendingTurn = float.NaN;
+            }
+            if (!float.IsNaN(_pendingTurn))
+            {
+                _shown -= dt / SwapTime;
+                if (_shown <= 0f)
+                {
+                    _shown = 0f;
+                    _uvTurn = _pendingTurn;
+                    _pendingTurn = float.NaN;
+                    TurnUvs();
+                }
+            }
+            else _shown = Mathf.Min(1f, _shown + dt / SwapTime);
+
+            // The wind in UV space, and a texture offset moves the pattern the other way: subtract to run
+            // downwind. Wrapped, so the offsets stay small however long the game runs.
+            var windUv = Turn(_windTo, _uvTurn);
+            float calm = 1f - Mathf.SmoothStep(0f, 1f, _wind / CalmDriftGone);
+            float windSpeed = _wind * FullWind;   // m/s; offsets are in tiles
+            _broadOffset = Wrap(_broadOffset + (BroadDrift * calm - windUv * (BroadWindShare * windSpeed / BroadTile)) * dt);
+            _fineOffset = Wrap(_fineOffset + (FineDrift * calm - windUv * (FineWindShare * windSpeed / FineTile)) * dt);
+            _material.SetTextureOffset("_MainTex", _broadOffset);
+            _material.SetTextureOffset("_DetailAlbedoMap", _fineOffset);
+            _material.SetFloat("_BumpScale", _shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind));
+            _material.SetFloat("_DetailNormalMapScale", _shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind));
+            _material.SetFloat("_Glossiness", Mathf.Lerp(CalmGloss, WindyGloss, _wind));
+        }
+
+        /// v turned counter-clockwise (x toward z) by degrees.
+        static Vector2 Turn(Vector2 v, float degrees)
+        {
+            float r = degrees * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
+            return new Vector2(c * v.x - s * v.y, s * v.x + c * v.y);
+        }
+
+        /// Mesh UVs: world metres (x, z) turned by _uvTurn; tangents follow, for the normal maps.
+        void TurnUvs()
+        {
+            if (_flat == null) return;
+            var uvs = new Vector2[_flat.Length];
+            for (int i = 0; i < uvs.Length; i++) uvs[i] = Turn(new Vector2(_flat[i].x, _flat[i].z), _uvTurn);
+            foreach (var mesh in new[] { _filter.sharedMesh, _underFilter.sharedMesh })
+            {
+                if (mesh == null) continue;
+                mesh.uv = uvs;
+                mesh.RecalculateTangents();
             }
         }
 
@@ -158,6 +247,7 @@ namespace TitanVT
             _bent = _flat != null ? new Vector3[_flat.Length] : null;
             _bentProbe = float.NaN;
             if (top == null) return;
+            if (_uvTurn != 0f) TurnUvs();
             top.MarkDynamic();
             _underFilter.sharedMesh.MarkDynamic();
             // Generous bounds, so the sea is never culled while any part of it is in view; deep below too, for
@@ -262,6 +352,8 @@ namespace TitanVT
     static class RippleTextures
     {
         const int Size = 512;
+        /// Radians from u toward v: most wave vectors lie near it, so most crests lie across it.
+        public const float Prevailing = 0.6f;
         static Texture2D _broad, _fine, _albedo;
         static float[] _broadHeights;
 
@@ -310,7 +402,7 @@ namespace TitanVT
                 int x, y;
                 do
                 {
-                    float angle = 0.6f + (float)(rng.NextDouble() - 0.5) * (w % 3 == 0 ? Mathf.PI * 2f : 1.6f);
+                    float angle = Prevailing + (float)(rng.NextDouble() - 0.5) * (w % 3 == 0 ? Mathf.PI * 2f : 1.6f);
                     float k = minK + (float)rng.NextDouble() * (maxK - minK);
                     x = Mathf.RoundToInt(Mathf.Cos(angle) * k);
                     y = Mathf.RoundToInt(Mathf.Sin(angle) * k);
