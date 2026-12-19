@@ -1801,20 +1801,20 @@ public static partial class Generator
 
     static readonly SpawnSite[] SpawnSites =
     {
-        new("DragonflyFields", "Dragonfly Fields",
-            "Flat sandy interdunes at the eastern edge of the Belet Dune Sea, near where Dragonfly set down. The gentlest start on Titan.",
-            880, -1170, 40),
+        new("MaydaInsula", "Mayda Insula",
+            "The recommended start. Mayda Insula in Kraken Mare, the first island named on another world: a rugged upland bench with the methane sea on every side and the Elivagar delta across the water.",
+            -975, -75, 32),
+        new("LigeiaShore", "Ligeia Shore",
+            "A terrace on the eastern shore of Ligeia Mare, the methane sea at your feet and Ksa Crater close behind.", 1240, 1030, 36),
+        new("WinnipegPits", "Winnipeg Pits",
+            "Among the Winnipeg Lacus pits, each a small deep lake of methane inside a raised rim.", -1450, -810, 32),
         new("SelkCrater", "Selk Crater",
             "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
-        new("MaydaInsula", "Mayda Insula",
-            "The north-east bench of Mayda Insula, the island standing out of Kraken Mare, looking across to the Elivagar delta.",
-            -975, -75, 32),
-        new("WinnipegPits", "Winnipeg Pits",
-            "Between the raised rims of the Winnipeg Lacus pits, each holding a small deep lake of methane.", -1450, -810, 32),
+        new("DragonflyFields", "Dragonfly Fields",
+            "Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, within reach of Selk and Soi craters.",
+            880, -1170, 40),
         new("HuygensRest", "Huygens Rest",
-            "The cobble-strewn floodplain where the Huygens probe came to rest. Open, flat ground.", 380, -180, 40),
-        new("LigeiaShore", "Ligeia Shore",
-            "A terrace on the eastern shore of Ligeia Mare, between Ksa Crater and the Magic Islands.", 1240, 1030, 36),
+            "The cobble-strewn floodplain where the Huygens probe came to rest, with Soi Crater to the east.", 380, -180, 40),
     };
 
     static List<SpawnSite> ResolveSpawnSites(float[,] raw)

@@ -29,12 +29,28 @@
             <Value>Brutal (Titan)</Value>
         </Record>
       <Record>
-        <Key>TitanVTSpawnDragonflyFieldsName</Key>
-        <Value>Dragonfly Fields</Value>
+        <Key>TitanVTSpawnMaydaInsulaName</Key>
+        <Value>Mayda Insula</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnDragonflyFieldsDescription</Key>
-        <Value>Flat sandy interdunes at the eastern edge of the Belet Dune Sea, near where Dragonfly set down. The gentlest start on Titan.</Value>
+        <Key>TitanVTSpawnMaydaInsulaDescription</Key>
+        <Value>The recommended start. Mayda Insula in Kraken Mare, the first island named on another world: a rugged upland bench with the methane sea on every side and the Elivagar delta across the water.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnLigeiaShoreName</Key>
+        <Value>Ligeia Shore</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnLigeiaShoreDescription</Key>
+        <Value>A terrace on the eastern shore of Ligeia Mare, the methane sea at your feet and Ksa Crater close behind.</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnWinnipegPitsName</Key>
+        <Value>Winnipeg Pits</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTSpawnWinnipegPitsDescription</Key>
+        <Value>Among the Winnipeg Lacus pits, each a small deep lake of methane inside a raised rim.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnSelkCraterName</Key>
@@ -45,20 +61,12 @@
         <Value>The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnMaydaInsulaName</Key>
-        <Value>Mayda Insula</Value>
+        <Key>TitanVTSpawnDragonflyFieldsName</Key>
+        <Value>Dragonfly Fields</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnMaydaInsulaDescription</Key>
-        <Value>The north-east bench of Mayda Insula, the island standing out of Kraken Mare, looking across to the Elivagar delta.</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnWinnipegPitsName</Key>
-        <Value>Winnipeg Pits</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnWinnipegPitsDescription</Key>
-        <Value>Between the raised rims of the Winnipeg Lacus pits, each holding a small deep lake of methane.</Value>
+        <Key>TitanVTSpawnDragonflyFieldsDescription</Key>
+        <Value>Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, within reach of Selk and Soi craters.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnHuygensRestName</Key>
@@ -66,15 +74,7 @@
       </Record>
       <Record>
         <Key>TitanVTSpawnHuygensRestDescription</Key>
-        <Value>The cobble-strewn floodplain where the Huygens probe came to rest. Open, flat ground.</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnLigeiaShoreName</Key>
-        <Value>Ligeia Shore</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnLigeiaShoreDescription</Key>
-        <Value>A terrace on the eastern shore of Ligeia Mare, between Ksa Crater and the Magic Islands.</Value>
+        <Value>The cobble-strewn floodplain where the Huygens probe came to rest, with Soi Crater to the east.</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionMithrimMontesName</Key>

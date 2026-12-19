@@ -71,35 +71,35 @@
         <Region Id="TitanVTOutOfBounds"/>
       </PlayableArea>
 
-      <StartLocation Id="TitanVTSpawnDragonflyFields">
-        <Name Key="TitanVTSpawnDragonflyFieldsName"/>
-        <Description Key="TitanVTSpawnDragonflyFieldsDescription"/>
-        <Position x="880" y="-1170"/>
-      </StartLocation>
-      <StartLocation Id="TitanVTSpawnSelkCrater">
-        <Name Key="TitanVTSpawnSelkCraterName"/>
-        <Description Key="TitanVTSpawnSelkCraterDescription"/>
-        <Position x="1360" y="-470"/>
-      </StartLocation>
       <StartLocation Id="TitanVTSpawnMaydaInsula">
         <Name Key="TitanVTSpawnMaydaInsulaName"/>
         <Description Key="TitanVTSpawnMaydaInsulaDescription"/>
         <Position x="-975" y="-75"/>
+      </StartLocation>
+      <StartLocation Id="TitanVTSpawnLigeiaShore">
+        <Name Key="TitanVTSpawnLigeiaShoreName"/>
+        <Description Key="TitanVTSpawnLigeiaShoreDescription"/>
+        <Position x="1240" y="1030"/>
       </StartLocation>
       <StartLocation Id="TitanVTSpawnWinnipegPits">
         <Name Key="TitanVTSpawnWinnipegPitsName"/>
         <Description Key="TitanVTSpawnWinnipegPitsDescription"/>
         <Position x="-1450" y="-810"/>
       </StartLocation>
+      <StartLocation Id="TitanVTSpawnSelkCrater">
+        <Name Key="TitanVTSpawnSelkCraterName"/>
+        <Description Key="TitanVTSpawnSelkCraterDescription"/>
+        <Position x="1360" y="-470"/>
+      </StartLocation>
+      <StartLocation Id="TitanVTSpawnDragonflyFields">
+        <Name Key="TitanVTSpawnDragonflyFieldsName"/>
+        <Description Key="TitanVTSpawnDragonflyFieldsDescription"/>
+        <Position x="880" y="-1170"/>
+      </StartLocation>
       <StartLocation Id="TitanVTSpawnHuygensRest">
         <Name Key="TitanVTSpawnHuygensRestName"/>
         <Description Key="TitanVTSpawnHuygensRestDescription"/>
         <Position x="380" y="-180"/>
-      </StartLocation>
-      <StartLocation Id="TitanVTSpawnLigeiaShore">
-        <Name Key="TitanVTSpawnLigeiaShoreName"/>
-        <Description Key="TitanVTSpawnLigeiaShoreDescription"/>
-        <Position x="1240" y="1030"/>
       </StartLocation>
 
       <RegionSet Id="TitanVTPlayableBounds">
