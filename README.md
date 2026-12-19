@@ -24,6 +24,7 @@ For an added challenge, consider using **Free Lunch's Structure Thermodynamics m
 - **Coal is plentiful**, but **gold, silver and lead are scarce** on the surface: find them with **deep miners**. The sea beds hold **coal and iron together**, everything for steel in one drill.
 - **There is no Oxite on Titan**, but **Nitric ice can substitute** for furnace usage.
 - **Leverage the cold atmosphere**—**Gas Fuel Generators** are easier to set up.
+- **Cables can cross the sea floor** safely, of any type, but **keep transformers, batteries and APCs out of the methane**: a running one with a submerged connector shorts out and **ruptures the cable plugged into it**. Fabricators with a submerged power input just stop with an error.
 
 ## The Map
 Titan has its own terrain, modelled on features of the real moon:
