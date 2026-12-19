@@ -451,6 +451,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
+        File.WriteAllText(Path.Combine(preview, "teleports.txt"), Teleports(pois, spawns));
         Log("wrote " + Path.GetFullPath(preview));
     }
 
@@ -2204,6 +2205,27 @@ public static partial class Generator
         foreach (var s in spawns) { Rec($"TitanVTSpawn{s.Key}Name", s.Name); Rec($"TitanVTSpawn{s.Key}Description", s.Description); }
         foreach (var r in NamedRegions.Concat(Outlands)) Rec($"TitanVTNamedRegion{r.Key}Name", r.Name);
         foreach (var p in pois) { Rec($"TitanVTPoi{p.Key}Name", p.Name); Rec($"TitanVTPoi{p.Key}Description", p.Description); }
+        return sb.ToString();
+    }
+
+    /// Console commands to jump to each POI and spawn, numbered as on overview.png. The game's teleport takes
+    /// world x and z (it calls the second one y) and finds the ground itself.
+    static string Teleports(List<Poi> pois, List<Spawn> spawns)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("# Points of interest");
+        for (int i = 0; i < pois.Count; i++)
+        {
+            sb.AppendLine($"# {i + 1} {pois[i].Name}");
+            sb.AppendLine($"teleport {pois[i].X} {pois[i].Z}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("# Spawns");
+        for (int i = 0; i < spawns.Count; i++)
+        {
+            sb.AppendLine($"# S{i + 1} {spawns[i].Name}");
+            sb.AppendLine($"teleport {spawns[i].X} {spawns[i].Z}");
+        }
         return sb.ToString();
     }
 
