@@ -35,6 +35,9 @@
         <!-- Regression tests, run with dotnet test Tests/TitanVT.Tests -->
         <Compile Remove="Tests\**" />
         <None Remove="Tests\**" />
+        <!-- Claude Code session worktrees, full copies of the repository -->
+        <Compile Remove=".claude\**" />
+        <None Remove=".claude\**" />
     </ItemGroup>
     <ItemGroup>
         <_CopyItemsGameData Include="$(ProjectDir)\GameData\**\*.*" />
