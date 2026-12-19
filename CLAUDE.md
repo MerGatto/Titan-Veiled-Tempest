@@ -18,6 +18,9 @@ Every Claude Code session works on its own branch and finishes by offering to me
 ```
 git switch develop
 git merge --no-ff claude/<short-topic>
+git branch -d claude/<short-topic>
 ```
 
-If the merge has conflicts, stop and report them instead of resolving them on your own. Don't push, delete the branch or merge into `main` unless the user asks.
+After a successful merge, always delete the session's branch with `git branch -d` (never `-D`). If it is checked out in a worktree, delete it once that worktree is gone, or tell the user it is left. Only delete the session's own branch, never branches the user or other sessions made.
+
+If the merge has conflicts, stop and report them instead of resolving them on your own, and keep the branch. Don't push or merge into `main` unless the user asks.
