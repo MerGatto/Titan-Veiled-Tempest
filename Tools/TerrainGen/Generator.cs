@@ -446,6 +446,7 @@ public static partial class Generator
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
+        Png.Write(Path.Combine(preview, "terrain.png"), TerrainMap(noise, height, sand, water, mission, spawns));
         // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
@@ -2133,6 +2134,167 @@ public static partial class Generator
         ly += 12;
         PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
         return outImg;
+    }
+
+    /// Terrain map, 4 m per pixel: each pixel coloured by terrain class (the same rock score SurfaceTypes uses for
+    /// the in-game surface band, sand and old sea floor from BaseHeight, liquid from the methane fill), shaded by
+    /// relief, with contours every 25 m (bolder every 100 m), the area outside the mission boundary dimmed,
+    /// spawns marked, and a legend panel: class swatches with their share of the playable area, contours,
+    /// height range, scale bar and north arrow.
+    static Image TerrainMap(Noise n, float[,] h, float[,] sand, float[,] water, Image mission, List<Spawn> spawns)
+    {
+        const int size = 1024, step = N / size, panelW = 470, line = 19;
+        const float minor = 25, major = 100;
+        var classes = new (string Name, float R, float G, float B)[]
+        {
+            ("CLIFF (OVER 40 DEG)", 0.30f, 0.22f, 0.20f),
+            ("ROCK", 0.55f, 0.47f, 0.42f),
+            ("ROUGH GROUND", 0.70f, 0.62f, 0.50f),
+            ("PLAINS", 0.84f, 0.74f, 0.52f),
+            ("DUNE SAND", 0.86f, 0.56f, 0.30f),
+            ("DRY SEA FLOOR", 0.88f, 0.86f, 0.66f),
+            ("METHANE UNDER 3 M", 0.36f, 0.62f, 0.92f),
+            ("METHANE 3 M AND DEEPER", 0.10f, 0.24f, 0.58f),
+        };
+        const int Cliff = 0, Rock = 1, Rough = 2, Plain = 3, Dune = 4, Seabed = 5, Shallow = 6, Deep = 7;
+        float cliffSlope = MathF.Tan(40 * MathF.PI / 180f);
+
+        var cls = new int[size, size];
+        var elev = new float[size, size];
+        var depthAt = new float[size, size];
+        var playable = new bool[size, size];
+        Parallel.For(0, size, py =>
+        {
+            for (int px = 0; px < size; px++)
+            {
+                int x = px * step + step / 2, z = (size - 1 - py) * step + step / 2;
+                float wx = x - Half, wz = z - Half;
+                elev[px, py] = h[x, z];
+                playable[px, py] = IsPlayable(mission, wx, wz);
+                float depth = Water.SurfaceAt(water, wx, wz) - h[x, z];
+                depthAt[px, py] = depth;
+                if (depth > 0.3f) { cls[px, py] = depth < 3 ? Shallow : Deep; continue; }
+                float slope = Slope(h, x, z);
+                float rock = slope * 1.6f + 0.35f * n.Fbm(wx / 250f, wz / 250f, 3) - sand[x, z] * 0.8f;
+                if (slope > cliffSlope) { cls[px, py] = Cliff; continue; }
+                if (rock > 0.55f) { cls[px, py] = Rock; continue; }
+                if (rock > 0.25f) { cls[px, py] = Rough; continue; }
+                BaseHeight(n, wx, wz, out _, out float basin, out float land);
+                basin *= 1 - land;
+                cls[px, py] = basin > 0.5f ? Seabed : sand[x, z] > 0.45f ? Dune : Plain;
+            }
+        });
+
+        float min = float.MaxValue, max = float.MinValue;
+        foreach (float v in elev) { min = MathF.Min(min, v); max = MathF.Max(max, v); }
+
+        var img = new Image(size + panelW, size, 3);
+        var light = Normalize(-1, 1, 1.2f); // from the north-west, as on the minimap
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size + panelW; px++)
+            {
+                if (px >= size) { for (int c = 0; c < 3; c++) img[px, py, c] = 0.12f; continue; }
+                int xa = Math.Max(0, px - 1), xb = Math.Min(size - 1, px + 1), ya = Math.Max(0, py - 1), yb = Math.Min(size - 1, py + 1);
+                // image y grows southwards, world z northwards
+                float dx = (elev[xb, py] - elev[xa, py]) / ((xb - xa) * step), dz = (elev[px, ya] - elev[px, yb]) / ((yb - ya) * step);
+                var nrm = Normalize(-dx * 2f, -dz * 2f, 1);
+                float shade = Math.Clamp(nrm.x * light.x + nrm.y * light.y + nrm.z * light.z, 0, 1);
+                var k = classes[cls[px, py]];
+                bool wet = cls[px, py] >= Shallow;
+                float lit = wet ? 1 : 0.45f + 0.75f * shade;
+                if (cls[px, py] == Deep) lit = 1 - 0.45f * Math.Clamp((depthAt[px, py] - 3) / 20f, 0, 1);
+                float r = k.R * lit, g = k.G * lit, b = k.B * lit;
+
+                // contours on land: a line where the band index changes towards the east or south neighbour
+                if (!wet)
+                {
+                    float e = elev[px, py], ex = elev[xb, py], ey = elev[px, yb];
+                    bool majorLine = Math.Floor(e / major) != Math.Floor(ex / major) || Math.Floor(e / major) != Math.Floor(ey / major);
+                    bool minorLine = Math.Floor(e / minor) != Math.Floor(ex / minor) || Math.Floor(e / minor) != Math.Floor(ey / minor);
+                    float a = majorLine ? 0.55f : minorLine ? 0.25f : 0;
+                    r *= 1 - a; g *= 1 - a; b *= 1 - a;
+                }
+                else if (cls[px, py] == Shallow || cls[px, py] == Deep)
+                {
+                    // shoreline: a light edge where a dry neighbour touches the liquid
+                    foreach (var (nx, ny) in new[] { (px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1) })
+                        if (nx >= 0 && ny >= 0 && nx < size && ny < size && cls[nx, ny] < Shallow) { r = 0.92f; g = 0.97f; b = 1f; break; }
+                }
+                if (!playable[px, py]) { r *= 0.4f; g *= 0.4f; b *= 0.4f; }
+                img[px, py, 0] = Math.Clamp(r, 0, 1); img[px, py, 1] = Math.Clamp(g, 0, 1); img[px, py, 2] = Math.Clamp(b, 0, 1);
+            }
+
+        var white = (0.95f, 0.95f, 0.95f);
+        var spawnCol = (1f, 0.25f, 0.2f);
+        for (int i = 0; i < spawns.Count; i++)
+        {
+            int sx = (int)((spawns[i].X + Half) / step), sy = size - 1 - (int)((spawns[i].Z + Half) / step);
+            for (int dy = -6; dy <= 6; dy++)
+                for (int dx = -6; dx <= 6; dx++)
+                {
+                    int x = sx + dx, y = sy + dy;
+                    if (x < 0 || y < 0 || x >= size || y >= size) continue;
+                    bool rim = Math.Abs(dx) > 5 || Math.Abs(dy) > 5;
+                    img[x, y, 0] = rim ? 0.05f : spawnCol.Item1; img[x, y, 1] = rim ? 0.05f : spawnCol.Item2; img[x, y, 2] = rim ? 0.05f : spawnCol.Item3;
+                }
+            string label = $"S{i + 1}";
+            int w = PixelFont.Measure(label, 2);
+            int lx = sx + 10 + w < size ? sx + 10 : sx - 10 - w;
+            PixelFont.Draw(img, lx, sy - PixelFont.GlyphH, label, 2, spawnCol, outline: true);
+        }
+
+        // north arrow, top-left of the map
+        {
+            int ax = 34, ay = 20;
+            for (int row = 0; row < 26; row++)
+                for (int d = -row / 2; d <= row / 2; d++)
+                {
+                    int x = ax + d, y = ay + row;
+                    float v = d < 0 ? 0.95f : 0.35f;
+                    img[x, y, 0] = v; img[x, y, 1] = v; img[x, y, 2] = v;
+                }
+            PixelFont.Draw(img, ax - 5, ay + 32, "N", 2, white, outline: true);
+        }
+
+        int[] count = new int[classes.Length];
+        int playableTotal = 0;
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size; px++)
+                if (playable[px, py]) { count[cls[px, py]]++; playableTotal++; }
+
+        int ly = 14, lx0 = size + 16;
+        void Text(string t, (float, float, float) col) { PixelFont.Draw(img, lx0, ly, t, 2, col); ly += line; }
+        void Fill(int x0, int y0, int w, int hgt, float r, float g, float b)
+        {
+            for (int y = y0; y < y0 + hgt; y++)
+                for (int x = x0; x < x0 + w; x++) { img[x, y, 0] = r; img[x, y, 1] = g; img[x, y, 2] = b; }
+        }
+        PixelFont.Draw(img, lx0, ly, "TERRAIN", 2, white); ly += line + 6;
+        for (int k = 0; k < classes.Length; k++)
+        {
+            var c = classes[k];
+            Fill(lx0, ly, 30, 14, c.R, c.G, c.B);
+            PixelFont.Draw(img, lx0 + 42, ly, $"{c.Name} {100f * count[k] / Math.Max(1, playableTotal):F0} PCT", 2, white);
+            ly += line;
+        }
+        ly += 10;
+        PixelFont.Draw(img, lx0, ly, "CONTOURS", 2, white); ly += line + 6;
+        Fill(lx0, ly + 6, 30, 1, 0.45f, 0.45f, 0.45f);
+        PixelFont.Draw(img, lx0 + 42, ly, $"EVERY {minor:F0} M", 2, white); ly += line;
+        Fill(lx0, ly + 5, 30, 3, 0.25f, 0.25f, 0.25f);
+        PixelFont.Draw(img, lx0 + 42, ly, $"EVERY {major:F0} M", 2, white); ly += line;
+        Text($"HEIGHT {min:F0} TO {max:F0} M", white);
+        ly += 12;
+        PixelFont.Draw(img, lx0, ly, "SCALE", 2, white); ly += line + 6;
+        int kmPx = 1000 / step;
+        for (int i = 0; i < 2; i++) Fill(lx0 + i * kmPx / 2, ly, kmPx / 2, 8, i == 0 ? 0.95f : 0.4f, i == 0 ? 0.95f : 0.4f, i == 0 ? 0.95f : 0.4f);
+        ly += 14;
+        PixelFont.Draw(img, lx0, ly, "0", 2, white);
+        PixelFont.Draw(img, lx0 + kmPx - PixelFont.Measure("1 KM", 2) / 2, ly, "1 KM", 2, white);
+        ly += line + 12;
+        Text("RED S1..: SPAWNS", spawnCol);
+        Text("DIMMED: OUTSIDE MISSION AREA", white);
+        return img;
     }
 
     /// Minimap tinted by deep mining profile, profile borders in black, named-region borders faint,
