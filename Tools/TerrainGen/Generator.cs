@@ -76,20 +76,48 @@ public static partial class Generator
     static readonly float DeltaAxis = MathF.Atan2(-0.3f, -1f);
     static readonly List<((float x, float z) a, (float x, float z) b, float hw, float t)> DeltaBranches = GrowDelta();
 
-    // Ligeia Mare, with the "Magic Islands" fizz mounds on its eastern floor
+    // Ligeia Mare, with the "Magic Islands" fizz mounds scattered over the whole of its floor
     static readonly Blob Ligeia = new(1080, 1100, 540, 380, -20, 0.18f, 2);
-    static readonly (float x, float z) MagicIslands = (1230, 1010);
-    // Islets as (offset x, offset z, radius, height) from the field centre, all in metres.
-    static readonly (float x, float z, float r, float h)[] MagicIslets =
+
+    /// How a Magic Island was built. Tableland: a mound that set hard, flat-topped with terraced flanks and gas
+    /// pockmarks. VentRing: a mound that collapsed round its vent, a rim round a lagoon breached to the sea.
+    /// Hummocks: a low mound broken into knobs, some just awash.
+    enum IsletKind { Tableland, VentRing, Hummocks }
+
+    /// A Magic Island: centre (U, V) in Ligeia's own frame (1 on its unwarped shore), R its half width in metres
+    /// across, Stretch how much longer it is than wide along RotDeg (0 = east), H its height over the old floor.
+    sealed record Islet(float U, float V, float R, float H, float Stretch, float RotDeg, IsletKind Kind);
+
+    static readonly Islet[] MagicIslets =
     {
-        (0, 0, 75, 22), (105, -80, 52, 15), (-130, 45, 60, 18), (-30, 145, 48, 13),
-        (145, 75, 40, 11), (-90, -120, 44, 14), (40, -160, 32, 10), (210, -15, 28, 9),
-        (-230, -40, 36, 12), (-200, 140, 30, 9), (90, 190, 34, 11), (185, -125, 26, 8),
-        (-260, -150, 28, 9), (200, 150, 22, 7),
+        // the largest first: the POI and the must-stay-dry point are on it
+        new(0.15f, 0.05f, 110, 26, 1.35f, 20, IsletKind.Tableland),
+        new(0.45f, 0.32f, 80, 18, 1.5f, -30, IsletKind.VentRing),
+        new(-0.08f, 0.48f, 72, 17, 1.7f, 60, IsletKind.Hummocks),
+        new(-0.55f, 0.35f, 70, 20, 1.25f, 10, IsletKind.Tableland),
+        new(-0.70f, -0.08f, 58, 16, 1.5f, 80, IsletKind.Hummocks),
+        new(-0.33f, -0.45f, 85, 17, 1.7f, -10, IsletKind.VentRing),
+        new(0.06f, -0.44f, 75, 22, 1.3f, 40, IsletKind.Tableland),
+        new(0.33f, -0.28f, 55, 15, 1.5f, -60, IsletKind.Hummocks),
+        new(0.66f, 0.06f, 62, 16, 1.4f, 30, IsletKind.Tableland),
+        new(0.26f, 0.58f, 52, 15, 1.3f, 0, IsletKind.Hummocks),
+        new(-0.25f, 0.26f, 48, 15, 1.2f, 45, IsletKind.Tableland),
+        new(-0.13f, -0.14f, 55, 16, 1.5f, -40, IsletKind.VentRing),
+        new(-0.62f, -0.38f, 46, 14, 1.4f, 20, IsletKind.Hummocks),
+        new(-0.43f, 0.62f, 42, 14, 1.3f, -20, IsletKind.Tableland),
     };
+
+    /// Centre of an islet in world coordinates.
+    static (float x, float z) IsletAt(Islet it)
+    {
+        float r = Ligeia.RotDeg * MathF.PI / 180f, c = MathF.Cos(r), s = MathF.Sin(r);
+        float u = it.U * Ligeia.A, v = it.V * Ligeia.B;
+        return (Ligeia.Cx + u * c - v * s, Ligeia.Cz + u * s + v * c);
+    }
+
+    static readonly (float x, float z) MagicIslands = IsletAt(MagicIslets[0]);
     /// Where the Ligeia methane is filled from, and its deepest floor: west of the islands, open water.
     static readonly (float x, float z) LigeiaDeepAt = (880, 1180);
-    const float MagicFieldR = 380;
     const float LigeiaFloor = 64;
 
     // Upland plateau and dune sea
@@ -313,7 +341,7 @@ public static partial class Generator
             new("Coal", KrakenS.Cx, KrakenS.Cz, 230),
             new("Coal", LigeiaDeepAt.x, LigeiaDeepAt.z, 220),
             // Evaporite crusts round the mounds the nitrogen fizzed up
-            new("Lead", MagicIslands.x, MagicIslands.z, 280),
+            new("Lead", Ligeia.Cx + 60, Ligeia.Cz - 20, 360),
         };
         list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));
         // The larger unnamed craters, each a small pocket
@@ -439,7 +467,7 @@ public static partial class Generator
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
-        Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
+        Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, Ligeia.Cx, Ligeia.Cz, 1200, 1024));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
         File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns, RegionCentres(height, water, named)));
         Log("wrote " + Path.GetFullPath(preview));
@@ -647,23 +675,13 @@ public static partial class Generator
         h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin, ref land);
         h = ApplyBasin(n, Ligeia, LigeiaFloor, LigeiaSea, h, wx, wz, wpx, wpz, ref sand, ref basin, out float ligeiaDeep);
 
-        // Magic Islands: an archipelago of steep-sided, flat-topped islets standing out of the Ligeia floor.
-        // Islets are combined with max() so neighbours merge into one landmass instead of meeting in a seam,
-        // and kept on the open floor (basin near 1) away from the shoreline terraces.
-        float dmi = Dist(wx, wz, MagicIslands.x, MagicIslands.z);
-        if (dmi < MagicFieldR && basin > 0)
+        // Magic Islands: an archipelago of fizz mounds over the whole Ligeia floor (MagicIslet). Combined with
+        // max() so neighbours merge into one landmass instead of meeting in a seam, and kept on the open floor
+        // (basin near 1) away from the shoreline terraces.
+        if (basin > 0 && Dist(wx, wz, Ligeia.Cx, Ligeia.Cz) < Ligeia.A * 1.4f)
         {
-            float rough = 1 + 0.22f * n.Fbm(wx / 30f + 8, wz / 30f, 3); // ragged coastline
             float islets = 0;
-            foreach (var (ox, oz, rad, top) in MagicIslets)
-            {
-                float r = Dist(wx, wz, MagicIslands.x + ox, MagicIslands.z + oz) * rough / rad;
-                if (r > 1.6f) continue;
-                float islet = top * Smoothstep(1.0f, 0.45f, r)                          // flanks up to a flat top
-                            + 2.5f * Smoothstep(1.6f, 1.0f, r)                          // low apron around the foot
-                            + 3 * Smoothstep(0.5f, 0.1f, r) * n.Fbm(wx / 25f, wz / 25f + 3, 3); // rough tableland
-                islets = MathF.Max(islets, islet);
-            }
+            for (int i = 0; i < MagicIslets.Length; i++) islets = MathF.Max(islets, MagicIslet(n, MagicIslets[i], i, wx, wz));
             islets *= Smoothstep(0.75f, 1.0f, basin);
             // Standing on the old floor, not on the deeper sea bottom around them: their flanks drop further.
             h += islets + ligeiaDeep * Smoothstep(2.5f, 6f, islets);
@@ -712,6 +730,67 @@ public static partial class Generator
             }
         }
         return h;
+    }
+
+    /// One Magic Island's height over the old Ligeia floor (the sea stands 5 m over it). The outline is the islet's
+    /// stretched ellipse warped and lobed by noise, so no two are alike; one side (its own bearing) rises in cliffs
+    /// straight out of the sea, the opposite side shelves gently down to it.
+    static float MagicIslet(Noise n, Islet it, int id, float wx, float wz)
+    {
+        var (cx, cz) = IsletAt(it);
+        float dx = wx - cx, dz = wz - cz, reach = it.R * it.Stretch * 1.9f;
+        if (dx * dx + dz * dz > reach * reach) return 0;
+        float ra = it.RotDeg * MathF.PI / 180f, c = MathF.Cos(ra), s = MathF.Sin(ra);
+        float a = (dx * c + dz * s) / it.Stretch, b = -dx * s + dz * c;
+        // Warp: bays and headlands tens of metres across
+        a += 0.3f * it.R * n.Fbm(wx / 55f + id * 7.3f, wz / 55f - id * 2.9f, 3);
+        b += 0.3f * it.R * n.Fbm(wx / 55f - id * 4.1f, wz / 55f + id * 5.7f, 3);
+        float len = MathF.Sqrt(a * a + b * b) / it.R, ang = MathF.Atan2(b, a);
+        float lobes = 1 + 0.35f * n.Fbm(MathF.Cos(ang) * 1.6f + id * 3.1f, MathF.Sin(ang) * 1.6f - id * 1.7f, 3);
+        float r = len / lobes;
+        if (r > 1.7f) return 0;
+        // Cliff side and gentle side: the flank starts high up on one bearing, low down on the other.
+        float side = 0.5f + 0.5f * MathF.Cos(ang - id * 2.39996f);
+        float inner = Lerp(0.35f, 0.88f, side);
+        float flank = Smoothstep(1.0f, inner, r);
+        float apron = 2.5f * Smoothstep(1.7f, 1.0f, r);
+        float crags = 1.6f * n.Ridged(wx / 18f + id, wz / 18f - id, 3) * Smoothstep(1.0f, 0.6f, r);
+        float body;
+        switch (it.Kind)
+        {
+            case IsletKind.Tableland:
+            {
+                body = it.H * flank + 3 * n.Fbm(wx / 40f + id * 11, wz / 40f, 3) * flank;
+                // Old sea levels cut terraces about every 4 m into the flanks
+                float k = MathF.Floor(body / 4f), f = body / 4f - k;
+                body = Lerp(body, (k + Smoothstep(0.3f, 0.7f, f)) * 4f, 0.6f * Smoothstep(0.3f, 0.8f, r));
+                // Pockmarks: pits where gas still bubbles up through the top
+                var (p1, _, pid) = n.Worley(wx / 34f + id * 9, wz / 34f - id * 5);
+                float pitR = 0.1f + 0.05f * (pid % 4);
+                if (pid % 5 == 0) body -= (2 + pid % 3) * Smoothstep(pitR, pitR * 0.35f, p1) * Smoothstep(0.75f, 0.5f, r);
+                break;
+            }
+            case IsletKind.VentRing:
+            {
+                // A flat-topped rim round a lagoon well under the sea, its wall breached on one bearing
+                float rim = it.H * flank * Smoothstep(0.3f, 0.5f, r);
+                float breach = MathF.Exp(-Sq(MathF.Atan2(MathF.Sin(ang - id * 1.3f), MathF.Cos(ang - id * 1.3f)) / 0.22f));
+                body = rim * (1 - 0.97f * breach) + 2 * n.Fbm(wx / 30f, wz / 30f + id, 2) * Smoothstep(0.35f, 0.55f, r) * flank;
+                break;
+            }
+            default:
+            {
+                // A low mound broken into knobs and stacks, the low ground between them in and out of the sea, so
+                // the knobs stand in a maze of shallow channels
+                float lowland = (4 + 2.5f * n.Fbm(wx / 35f + id * 5, wz / 35f, 3)) * flank;
+                var (k1, k2, kid) = n.Worley(wx / 42f + id * 13, wz / 42f + id * 3);
+                float knob = it.H * (0.5f + 0.5f * (kid % 5) / 4f) * Smoothstep(0.62f, 0.15f, k1)
+                           * (0.85f + 0.3f * n.Ridged(wx / 15f + id, wz / 15f, 2)) * Smoothstep(1.1f, 0.5f, r);
+                body = MathF.Max(lowland, knob);
+                break;
+            }
+        }
+        return MathF.Max(body + crags, apron);
     }
 
     /// The Elivagar delta's distributaries as a branching tree: a trunk out of the apex that forks four times,

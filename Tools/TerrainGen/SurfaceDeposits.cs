@@ -55,7 +55,7 @@ public static partial class Generator
                 int pick = -1;
 
                 bool vent = WinnipegPits.Any(p => Dist(wx, wz, p.x, p.z) < p.r * 1.5f)
-                    || MagicIslets.Any(m => Dist(wx, wz, MagicIslands.x + m.x, MagicIslands.z + m.z) < m.r * 1.5f + 8);
+                    || MagicIslets.Any(m => Dist(wx, wz, IsletAt(m).x, IsletAt(m).z) < m.R * m.Stretch * 1.2f + 8);
                 if (vent) pick = vents;
 
                 if (pick < 0)
