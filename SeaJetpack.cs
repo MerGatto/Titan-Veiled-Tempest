@@ -2,6 +2,7 @@ using Assets.Scripts.Atmospherics;
 using Assets.Scripts.Objects.Items;
 using HarmonyLib;
 using JetBrains.Annotations;
+using UnityEngine;
 
 namespace TitanVT
 {
@@ -29,6 +30,35 @@ namespace TitanVT
             var backPressure = new MoleQuantity(outside.TotalMolesGases.ToDouble() * inside.Volume.ToDouble() / outside.Volume.ToDouble());
             __result = inside.GasMixture.GetTotalMolesGassesAndLiquids - backPressure >= __instance.MolesToUse * __instance.OutputSetting;
             return false;
+        }
+    }
+
+    /// The jetpack loses thrust with height over what is under it: a sphere cast down to terrain and structures,
+    /// and the world's lava height. The sea surface has no collider and is not lava, so over the sea the jetpack
+    /// measured from the seabed: it faded out over deep water, even below the surface. Count the sea surface as
+    /// ground too (0 m while submerged), with the game's own falloff.
+    [HarmonyPatch(typeof(Jetpack), nameof(Jetpack.CalculateHeightEfficiency))]
+    [UsedImplicitly]
+    public static class Jetpack_CalculateHeightEfficiency_Patch
+    {
+        /// Read by name (checked by Tests/TitanVT.GameTests).
+        internal const string HeightEfficiencyField = "_heightEfficiency";
+        static readonly AccessTools.FieldRef<Jetpack, float> HeightEfficiency =
+            AccessTools.FieldRefAccess<Jetpack, float>(HeightEfficiencyField);
+
+        public static void Postfix(Jetpack __instance)
+        {
+            var human = __instance.ParentHuman;
+            if (!SeaAtmosphere.Enabled || (object)human == null || human.Room != null) return;
+            var centre = human.CenterPosition;
+            float level = SeaLevel.WetAt(centre);
+            if (float.IsNaN(level)) return;
+            // As the game's: full up to MaximumHeight (plus the body's height) over the ground, none at twice that.
+            float range = __instance.MaximumHeight + Mathf.Max(human.YHeight, 0f);
+            float above = Mathf.Max(centre.y - level, 0f);
+            float efficiency = Mathf.Clamp01(Mathf.Lerp(1f, 0f, (above - range) / range));
+            ref float current = ref HeightEfficiency(__instance);
+            if (efficiency > current) current = efficiency;
         }
     }
 }

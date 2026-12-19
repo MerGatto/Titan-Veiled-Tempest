@@ -451,7 +451,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, MagicIslands.x, MagicIslands.z, 640, 640));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
-        File.WriteAllText(Path.Combine(preview, "teleports.txt"), Teleports(pois, spawns));
+        File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns));
         Log("wrote " + Path.GetFullPath(preview));
     }
 
@@ -2243,24 +2243,30 @@ public static partial class Generator
         return sb.ToString();
     }
 
-    /// Console commands to jump to each POI and spawn, numbered as on overview.png. The game's teleport takes
-    /// world x and z (it calls the second one y) and finds the ground itself.
+    /// Console commands to jump to each POI and spawn, numbered as on overview.png, each in its own code block
+    /// so it copies in one click. The game's teleport takes world x and z (it calls the second one y) and finds
+    /// the ground itself.
     static string Teleports(List<Poi> pois, List<Spawn> spawns)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("# Points of interest");
-        for (int i = 0; i < pois.Count; i++)
-        {
-            sb.AppendLine($"# {i + 1} {pois[i].Name}");
-            sb.AppendLine($"teleport {pois[i].X} {pois[i].Z}");
-        }
+        sb.AppendLine("# TitanVT teleports");
         sb.AppendLine();
-        sb.AppendLine("# Spawns");
-        for (int i = 0; i < spawns.Count; i++)
+        sb.AppendLine("Paste into the game console. Numbers match `overview.png`.");
+        void Section(string title, IEnumerable<(string label, string name, float x, float z)> rows)
         {
-            sb.AppendLine($"# S{i + 1} {spawns[i].Name}");
-            sb.AppendLine($"teleport {spawns[i].X} {spawns[i].Z}");
+            sb.AppendLine();
+            sb.AppendLine($"## {title}");
+            foreach (var (label, name, x, z) in rows)
+            {
+                sb.AppendLine();
+                sb.AppendLine($"**{label} {name}**");
+                sb.AppendLine("```");
+                sb.AppendLine($"teleport {x} {z}");
+                sb.AppendLine("```");
+            }
         }
+        Section("Spawns", spawns.Select((s, i) => ($"S{i + 1}", s.Name, s.X, s.Z)));
+        Section("Points of interest", pois.Select((p, i) => ($"{i + 1}", p.Name, p.X, p.Z)));
         return sb.ToString();
     }
 

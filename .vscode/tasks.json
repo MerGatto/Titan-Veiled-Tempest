@@ -2,8 +2,34 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Generate terrain",
+      "detail": "Regenerates the terrain chunks, textures, sea data and previews into GameData/Worlds/TitanVT.",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "-c",
+        "Release",
+        "--project",
+        "Tools/TerrainGen",
+        "--",
+        "generate",
+        "GameData/Worlds/TitanVT",
+        "1337"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
       "label": "Build & deploy mod",
-      "detail": "Builds the plugin and copies DLL, GameData and About to the Stationeers mods folder. Close the game first.",
+      "detail": "Regenerates the terrain, builds the plugin and copies DLL, GameData and About to the Stationeers mods folder. Close the game first.",
+      "dependsOn": "Generate terrain",
       "type": "process",
       "command": "dotnet",
       "args": [

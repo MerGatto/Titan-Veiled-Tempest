@@ -168,6 +168,7 @@ public class HarmonyPatchTests
         new object[] { typeof(WeatherManager), WeatherManager_ManagerUpdate_UnderwaterPatch.PostEffectField, typeof(StormPostEffect), false },
         new object[] { typeof(MovementController), MovementController_PhysicsUpdate_SwimPatch.IsGroundField, typeof(bool), false },
         new object[] { typeof(MovementController), MovementController_PhysicsUpdate_SwimPatch.NearGroundField, typeof(bool), false },
+        new object[] { typeof(Jetpack), Jetpack_CalculateHeightEfficiency_Patch.HeightEfficiencyField, typeof(float), false },
     };
 
     /// No string literal naming a field is left in the mod's reflection calls: they all go through the

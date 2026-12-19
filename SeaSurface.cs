@@ -469,8 +469,10 @@ namespace TitanVT
         Material _material;
 
         /// True when a camera at this point sees the underwater view. Weather effects (storm haze, rain) hide
-        /// exactly then: drawn after the tint, they would otherwise show through it.
-        public static bool Submerged(Vector3 cameraPosition) => SeaSurface.Shown && SeaLevel.IsUnder(cameraPosition);
+        /// exactly then: drawn after the tint, they would otherwise show through it. Not in a room (a seabed
+        /// base), a crew module or the landing capsule: the sea is outside, as for swimming and IsUnderGlobalLiquid.
+        public static bool Submerged(Vector3 cameraPosition) =>
+            SeaSurface.Shown && SeaLevel.IsUnder(cameraPosition) && !RainEffect.IsSheltered(cameraPosition);
 
         public static void Ensure()
         {
@@ -507,7 +509,7 @@ namespace TitanVT
         {
             var cam = Camera.main;
             float depth = 0;
-            if (cam != null && SeaSurface.Shown)
+            if (cam != null && Submerged(cam.transform.position))
             {
                 depth = SeaLevel.Depth(cam.transform.position);
             }
