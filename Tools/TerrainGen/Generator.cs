@@ -480,8 +480,8 @@ public static partial class Generator
         // Channels fade out on lakebed floors so they open onto them instead of trenching across.
         h -= carve * (1 - basin);
 
-        // Fine surface roughness, almost none on lakebeds (but full on islands standing out of them).
-        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.85f * basin * (1 - land));
+        // Fine surface roughness: almost none on lakebeds, full on their dry upper terraces and on islands.
+        h += 1.1f * n.Fbm(wx / 45f, wz / 45f, 3) * (1 - 0.85f * Smoothstep(0.6f, 0.95f, basin) * (1 - land));
 
         // Keep peaks well under the 500 m storm ceiling.
         if (h > 270) h = 270 + (h - 270) * 0.4f;
@@ -597,7 +597,10 @@ public static partial class Generator
         float mp = Smoothstep(1.0f, 0.85f, eh);
         if (mp > 0)
         {
-            float top = HoteiTop + 12 * n.Fbm(wx / 450f, wz / 450f, 4) + 14 * n.Ridged(wpx / 300f + 7, wpz / 300f, 4);
+            // Broad swells, plus hills and ridges you walk among (on the 300-450 m swells alone the top read as one
+            // smooth sheet).
+            float top = HoteiTop + 12 * n.Fbm(wx / 450f, wz / 450f, 4) + 14 * n.Ridged(wpx / 300f + 7, wpz / 300f, 4)
+                      + 9 * n.Fbm(wx / 130f - 19, wz / 130f + 33, 4) + 2 * n.Ridged(wx / 60f + 27, wz / 60f - 8, 3);
             h = Lerp(h, top + 0.3f * MathF.Max(0, h - top), mp);
         }
 
@@ -704,25 +707,49 @@ public static partial class Generator
             if (fan > 0)
             {
                 // Shoreline near r = 0.75; the flanks fall away faster so the fan stays a fan, not a shelf.
+                // Bars and swales: low mounds of sediment over the fan, fading out under the sea.
+                float bars = 0.9f * n.Fbm(wx / 70f + 2, wz / 70f - 6, 4) + 0.5f * n.Ridged(wx / 32f - 4, wz / 32f + 9, 2);
                 float top = KrakenSea - 1.8f + 5f * MathF.Pow(MathF.Max(0, 1 - r), 0.7f) * Lerp(1, 0.55f, Smoothstep(0.6f, 1.2f, MathF.Abs(da)) * Smoothstep(90, 170, dd))
-                          + 0.35f * n.Fbm(wx / 110f + 2, wz / 110f - 6, 2);
-                h = Lerp(h, MathF.Max(h, top), fan); // builds up only: the shore behind it keeps its height
+                          + bars;
 
                 // Distributaries: a trunk out of the mouth that splits into threads, more branching further out.
-                // Each thread is a bearing from the apex wobbled by noise along its length, widening downstream.
-                float ch = 0;
+                // Each thread is a bearing from the apex that meanders (two scales of wobble), curls off to one
+                // side further out and varies in width, so they wander and differ instead of fanning out like a comb.
+                // Some end short of the rim at a mouth bar. Raised levees line their banks.
+                float ch = 0, levee = 0;
                 foreach (var (bearing, from, id) in DeltaThreads)
                 {
-                    float wob = 0.22f * n.Perlin(dd / 90f + id * 3.1f, id * 1.7f) * Smoothstep(0, 120, dd);
+                    float curl = 0.35f * n.Perlin(id * 2.3f + 0.5f, 4.4f);
+                    float wob = (0.22f * n.Perlin(dd / 90f + id * 3.1f, id * 1.7f) + 0.08f * n.Perlin(dd / 26f + id * 5.3f, id * 2.9f))
+                                * Smoothstep(0, 120, dd) + curl * Sq(dd / 300f);
                     float off = da - bearing - wob;
                     if (MathF.Cos(off) <= 0) continue; // downstream only, not back up the shore
                     float lat = dd * MathF.Abs(MathF.Sin(off));
-                    float hw = 10f + 0.01f * dd; // the sea mesh has 8 m cells: narrower channels stay dry
-                    ch = MathF.Max(ch, Smoothstep(hw, hw * 0.55f, lat) * Smoothstep(from, from + 40, dd));
+                    // The sea mesh has 8 m cells: narrower channels would stay dry.
+                    float hw = (10f + 0.012f * dd) * (1 + 0.3f * MathF.Max(0, n.Perlin(dd / 70f + id * 4.7f, id * 0.9f + 3)));
+                    float end = id % 3 == 0 ? 1 : Smoothstep(250 + 15 * id, 200 + 15 * id, dd);
+                    float along = Smoothstep(from, from + 40, dd) * end;
+                    ch = MathF.Max(ch, Smoothstep(hw, hw * 0.55f, lat) * along);
+                    levee = MathF.Max(levee, MathF.Exp(-Sq((lat - hw * 1.25f) / (hw * 0.45f))) * along);
                 }
-                // The Vid gorge's last reach, kept open across the fan head down to the trunk.
+                // Abandoned threads: shallow dry swales on the emergent fan, too narrow to hold liquid.
+                float swale = 0;
+                for (int s = 0; s < 5; s++)
+                {
+                    float sb = -0.75f + 0.37f * s + 0.12f * n.Perlin(s * 3.7f, 1.3f);
+                    float off = da - sb - 0.2f * n.Perlin(dd / 60f + s * 2.9f, s * 1.1f + 8) * Smoothstep(0, 80, dd);
+                    if (MathF.Cos(off) <= 0) continue;
+                    float lat = dd * MathF.Abs(MathF.Sin(off));
+                    swale = MathF.Max(swale, Smoothstep(6f, 2f, lat) * Smoothstep(40, 80, dd));
+                }
+                top += 0.8f * levee - 1.1f * swale * Smoothstep(0.62f, 0.45f, r);
+                h = Lerp(h, MathF.Max(h, top), fan); // builds up only: the shore behind it keeps its height
+
+                // The Vid gorge's last reach, kept open across the fan head down to the trunk, and a ragged pool
+                // where it splits.
                 float gorge = SegmentDist(wx, wz, (-960, 260), Delta) * (1 + 0.2f * n.Perlin(wx / 60f + 4, wz / 60f));
-                ch = MathF.Max(ch, MathF.Max(Smoothstep(12, 6, gorge), Smoothstep(24, 12, dd))); // and a pool where it splits
+                float pool = dd * (1 + 0.35f * n.Perlin(MathF.Cos(ang) * 1.5f + 3, MathF.Sin(ang) * 1.5f - 2));
+                ch = MathF.Max(ch, MathF.Max(Smoothstep(12, 6, gorge), Smoothstep(26, 13, pool)));
                 float bed = KrakenSea - 2.2f;
                 h = Lerp(h, MathF.Min(h, bed), ch * fan);
             }
@@ -737,27 +764,37 @@ public static partial class Generator
         if (m <= 0) return h;
         float floor = floorH + 0.5f * n.Fbm(wx / 600f, wz / 600f, 2);
         h = Lerp(h, floor, m);
-        h = Terrace(h, floor, Smoothstep(0.0f, 0.3f, m) * Smoothstep(1.0f, 0.7f, m));
+        h = Terrace(n, h, floor, Smoothstep(0.0f, 0.3f, m) * Smoothstep(1.0f, 0.7f, m), wx, wz);
         sand = MathF.Max(sand, m);
         basin = MathF.Max(basin, m);
         return h;
     }
 
-    /// Palaeo-shoreline terraces every 7 m above the floor, weight 0..1.
-    static float Terrace(float h, float floor, float weight)
+    /// Palaeo-shoreline terraces about every 7 m above the floor, weight 0..1. Not level rings: the old
+    /// shorelines are warped up and down by a few metres along the coast (so treads climb, merge and pinch out),
+    /// their spacing varies, they are eroded away in stretches, and their risers vary from crisp to worn.
+    static float Terrace(Noise n, float h, float floor, float weight, float wx, float wz)
     {
-        float t = h - floor;
+        float baseLevel = floor - 6f * n.Fbm(wx / 170f + 11, wz / 170f - 7, 3);
+        float step = 7f * (1 + 0.25f * n.Perlin(wx / 380f - 9, wz / 380f + 2));
+        float t = h - baseLevel;
+        weight *= Smoothstep(-0.3f, 0.3f, n.Perlin(wx / 110f - 3, wz / 110f + 5));
         if (t <= 0 || weight <= 0) return h;
-        float k = MathF.Floor(t / 7f), f = t / 7f - k;
-        return Lerp(h, floor + (k + Smoothstep(0.35f, 0.65f, f)) * 7f, 0.7f * weight);
+        float k = MathF.Floor(t / step), f = t / step - k;
+        float riser = 0.15f + 0.08f * n.Perlin(wx / 90f + 2, wz / 90f - 4);
+        return Lerp(h, baseLevel + (k + Smoothstep(0.5f - riser, 0.5f + riser, f)) * step, 0.7f * weight);
     }
 
     static float ApplyKraken(Noise n, float h, float wx, float wz, float wpx, float wpz, ref float sand, ref float basin,
         ref float land)
     {
         float eN = KrakenN.Metric(n, wpx, wpz), eS = KrakenS.Metric(n, wpx, wpz);
-        float ds = SegmentDist(wx, wz, StraitA, StraitB) / (StraitHalfWidth * (1 + 0.25f * n.Perlin(wx / 90f + 5, wz / 90f)));
-        float m = MathF.Max(MathF.Max(Smoothstep(1.15f, 0.8f, eN), Smoothstep(1.15f, 0.8f, eS)), Smoothstep(1.6f, 0.55f, ds));
+        // The strait: a straight segment, but measured in warped coordinates so it bends and its walls wander.
+        float sx = wx + 55 * n.Fbm(wx / 160f + 71, wz / 160f - 12, 3), sz = wz + 55 * n.Fbm(wx / 160f - 33, wz / 160f + 48, 3);
+        float ds = SegmentDist(sx, sz, StraitA, StraitB) / (StraitHalfWidth * (1 + 0.3f * n.Perlin(wx / 90f + 5, wz / 90f) + 0.15f * n.Perlin(wx / 35f - 6, wz / 35f + 2)));
+        // Smooth union (1 - product of complements), not max: max leaves a crease where the strait meets a basin
+        // wall, which made the headlands either side into sharp wedges with straight walls and creased terraces.
+        float m = 1 - (1 - Smoothstep(1.15f, 0.8f, eN)) * (1 - Smoothstep(1.15f, 0.8f, eS)) * (1 - Smoothstep(1.6f, 0.55f, ds));
         if (m <= 0) return h;
         float floor = KrakenFloor + 0.5f * n.Fbm(wx / 600f, wz / 600f, 2);
         h = Lerp(h, floor, m);
@@ -783,7 +820,7 @@ public static partial class Generator
             if (sid % 2 == 0)
                 h = Lerp(h, floor + 12 + 5 * (sid % 5), Smoothstep(0.3f, 0.18f, s1 * (1 + 0.25f * n.Perlin(wx / 15f, wz / 15f))) * Smoothstep(1.55f, 1.15f, em) * Smoothstep(0.3f, -0.3f, sideSE));
         }
-        h = Terrace(h, floor, band);
+        h = Terrace(n, h, floor, band, wx, wz);
 
         // Bathymetry: deepest in the south basin, scoured along the strait except at the Throat, where a
         // shoal stays at floor level: the shallowest crossing between the basins.
