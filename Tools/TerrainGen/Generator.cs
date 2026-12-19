@@ -188,11 +188,10 @@ public static partial class Generator
     static readonly NamedRegion[] NamedRegions =
     {
         // Fewer, bigger regions: each one a landform that fills it (Angmar, Elivagar, Tortola, Punga, Polaznik,
-        // Fensal, Aztlan, Shangri-La and Senkyo were cut and their ground given to the landforms beside them).
+        // Fensal, Aztlan, Shangri-La, Senkyo and Tui were cut and their ground given to the landforms beside them).
         // north-west: mountains and rivers
         new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1300, 1100, 1.0f),
         new("Vid Flumina", "VidFlumina", 70, 180, 160, -1200, 450, 0.5f),
-        new("Tui Regio", "TuiRegio", 110, 110, 150, -1700, -350, 1.0f),
         // north: plateau, volcano, sea
         new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -150, 1050, 0.8f),
         new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 350, 1560, 0.5f),
@@ -248,7 +247,6 @@ public static partial class Generator
         // River country: gravels on the banks, placers in the gorges themselves (OreShapes)
         ["VidFlumina"] = new[] { "Iron", "Silicon" },
         // Cryovolcanic ground: sulphides
-        ["TuiRegio"] = new[] { "Cobalt", "Nickel", "Iron" },
         ["HoteiPlateau"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon", "Nickel", "Iron", "Cobalt" },
         ["GanesaMacula"] = new[] { "Cobalt", "Lead" },
         // Round the Doom Mons corner: sulphides on the north, the dark flows' nickel and evaporite pans to the south-east
@@ -1686,7 +1684,6 @@ public static partial class Generator
         if (Dist(wx, wz, DoomMons.x, DoomMons.z) < DoomR || Dist(wx, wz, Erebor.x, Erebor.z) < EreborR
             || Dist(wx, wz, SotraPit.Cx, SotraPit.Cz) < SotraPit.A * 2 || Flows.Take(4).Any(f => NearFlow(f, 1.4f))) return R("SotraPatera");
         if (WinnipegPits.Any(p => Dist(wx, wz, p.x, p.z) < p.r * 2.5f)) return R("AdiriPlains");
-        if (Flows.Skip(6).Any(f => NearFlow(f, 1.8f))) return R("TuiRegio");
         // River gorges, before the mountains they cut (their heads stay Mithrim's: the Roof of Titan and the pass are there)
         var roof = (MithrimA.x + RoofT * (MithrimB.x - MithrimA.x), MithrimA.z + RoofT * (MithrimB.z - MithrimA.z));
         if ((NearChannel(0, 140, 1) || NearChannel(1, 130, 1) || NearChannel(2, 130)) && Dist(wx, wz, roof.Item1, roof.Item2) > 250)

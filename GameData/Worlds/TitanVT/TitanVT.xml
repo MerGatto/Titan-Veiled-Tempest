@@ -117,9 +117,6 @@
         <Region Id="TitanVTNamedRegionVidFlumina" R="70" G="180" B="160">
           <Name Key="TitanVTNamedRegionVidFluminaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionTuiRegio" R="110" G="110" B="150">
-          <Name Key="TitanVTNamedRegionTuiRegioName"/>
-        </Region>
         <Region Id="TitanVTNamedRegionHoteiPlateau" R="200" G="140" B="60">
           <Name Key="TitanVTNamedRegionHoteiPlateauName"/>
         </Region>
