@@ -135,8 +135,12 @@ namespace TitanVT
         // Set by the storm chain while it starts its next link: the direction the wind already blows from.
         internal static Vector3? Carried;
 
+        private static readonly int MethaneTempestHash = Animator.StringToHash(Const.TitanMethaneTempestId);
+
         public static void Postfix(ref Vector3 __result)
         {
+            if (WorldManager.CurrentWorldId != Const.TitanVTId)
+                return;
             if (Carried is Vector3 carried)
             {
                 // Only the compass direction carries over; the rain adds its own downward slant below.
@@ -144,11 +148,8 @@ namespace TitanVT
                 if (flat.sqrMagnitude > 1e-6f)
                     __result = flat.normalized;
             }
-            if (WeatherManager.CurrentWeatherEvent.IdHash == Animator.StringToHash(Const.TitanMethaneTempestId))
-            {
-                Debug.Log("Forcing Storm direction down for TitanMethaneTempest");
+            if (WeatherManager.CurrentWeatherEvent?.IdHash == MethaneTempestHash)
                 __result = new Vector3(__result.x, -0.6f, __result.z ).normalized;
-            }
         }
     }
 }

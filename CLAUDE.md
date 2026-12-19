@@ -2,9 +2,9 @@
 
 ## One worktree per session
 
-Several Claude Code sessions may work on this repository at the same time. So that they never step on each other, every session that changes files works in its own git worktree, on its own branch, and finishes by offering to merge into `develop`.
+Several Claude Code sessions may work on this repository at the same time. So that they never step on each other, every session that changes files works in its own git worktree, on its own branch, and finishes by offering to merge into `develop`, after which its worktree and branch are removed.
 
-The **main checkout** is the first entry of `git worktree list` (`D:\Git\TitanVeiledTempest`). It always stays on `develop`, and nobody edits files there: it is only used to merge finished branches into `develop`. Never run `git switch` or `git checkout <branch>` in it.
+The **main checkout** is the first entry of `git worktree list` (`D:\Git\TitanVeiledTempest`). It always stays on `develop`, and nobody edits files there: it is only used to merge finished branches into `develop` and to remove their worktrees and branches afterwards. Never run `git switch` or `git checkout <branch>` in it.
 
 ### At the start of a session, before the first file edit or commit
 
@@ -28,22 +28,22 @@ Commit only to the session's branch. Never commit directly to `develop` or `main
 
 1. Commit the work in the worktree.
 2. Bring in what other sessions merged meanwhile: `git merge develop` in the worktree. If that conflicts, stop and report the conflicts to the user instead of resolving them on your own. They stay in this worktree and don't affect anyone else.
-3. Ask the user whether to merge the branch into `develop`, naming the branch. Merge only on a clear yes. A session inside a worktree may not run git in the main checkout, so first leave the worktree: call `ExitWorktree` with `action: "keep"`. Then, back in the main checkout:
+3. Ask the user whether to merge the branch into `develop`, naming the branch. Merge only on a clear yes. The session merges it itself, wherever its worktree came from (the app or step 2 above): it runs git in the main checkout with `git -C`, which is the one thing it may do there. First check that the main checkout is on `develop` and has no uncommitted changes (`git -C D:/Git/TitanVeiledTempest status --short --branch`); if not, stop and tell the user instead of merging. Then:
 
    ```
-   git merge --no-ff claude/<topic>
+   git -C D:/Git/TitanVeiledTempest merge --no-ff claude/<topic>
    ```
 
-   If the main checkout is not on `develop` or has uncommitted changes, stop and tell the user instead of merging.
-4. After a successful merge, suggest removing the worktree and deleting the branch. Do it only on the user's yes, from the main checkout:
+4. A yes to the merge is also a yes to cleaning up: once the merge succeeded, remove the session's worktree and delete its branch, so nothing of the session is left. From the worktree, detach it from the branch first (a branch checked out in a worktree can't be deleted), then delete the branch and remove the worktree through the main checkout:
 
    ```
-   git worktree remove .claude/worktrees/<topic>
-   git branch -d claude/<topic>
+   git switch --detach
+   git -C D:/Git/TitanVeiledTempest branch -d claude/<topic>
+   git -C D:/Git/TitanVeiledTempest worktree remove <worktree path>
    ```
 
-   Always use `git branch -d`, never `-D`. Only remove the session's own worktree and branch, never ones the user or other sessions made.
+   Removing the worktree is the last command of the session: the session's folder is gone after it. If Windows refuses because the folder is in use, the branch is still gone; tell the user that archiving the session in the app (or `git worktree prune` once the folder is deleted) clears the rest. A session that entered its worktree with `EnterWorktree` may instead call `ExitWorktree` with `action: "remove"` after deleting the branch.
 
-A session the app started in its own worktree can't leave it with `ExitWorktree`. It does steps 1 and 2, then tells the user the branch is ready to merge. The user merges it from the main checkout (or asks another session there to). Archiving that session in the app removes its worktree, and the branch can then be deleted with `git branch -d`.
+   Always use `git branch -d`, never `-D`: it refuses a branch that is not merged. Only remove the session's own worktree and branch, never ones the user or other sessions made.
 
 Don't push or merge into `main` unless the user asks.

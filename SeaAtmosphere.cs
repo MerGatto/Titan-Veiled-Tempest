@@ -346,12 +346,15 @@ namespace TitanVT
     }
 
     /// A local atmosphere created under the sea (a drain, vent or pump touching the outside) starts as sea.
+    /// Not in a room (the Atmosphere constructor sets Room): a seabed room cell gets the planet's air, as the
+    /// game's own clone gives it everywhere else, not the sea.
     [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.CloneGlobalGasMix))]
     [UsedImplicitly]
     public static class PlanetaryAtmosphereSimulation_CloneGlobalGasMix_Patch
     {
         public static bool Prefix(Atmosphere targetAtmosphere)
         {
+            if (targetAtmosphere.Room != null) return true;
             if (!SeaAtmosphere.TryGetWorldMix(targetAtmosphere.WorldGrid, targetAtmosphere.Volume, out var mix)) return true;
             targetAtmosphere.GasMixture.Set(mix);
             // Neighbour cells are cloned mid-mix and may wait before their first tick: cache them now (worker
