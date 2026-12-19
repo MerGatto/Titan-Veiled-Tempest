@@ -1827,7 +1827,7 @@ public static partial class Generator
             ("WinnipegPits", "Winnipeg Lacus",
                 "Crater lakes, maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
-                "Deepest point of Kraken Mare, 20 m under methane", deep),
+                "Deepest point of Kraken Mare, 35 m under methane", deep),
             ("ThroatOfKraken", "Throat of Kraken",
                 "Shallow strait joining Kraken's two basins", throat),
             ("MaydaInsula", "Mayda Insula",
