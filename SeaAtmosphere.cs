@@ -191,6 +191,18 @@ namespace TitanVT
 
         public static bool IsUnder(Vector3 position) => Enabled && SeaLevel.IsUnder(position);
 
+        /// How far above a point the room check also looks (m).
+        const float FloorNudge = 0.01f;
+
+        /// Whether a point is inside a room. Things resting on a floor (items, a player's feet) have their position
+        /// on the floor surface, the boundary between the room cell and the floor's cell below; the game rounds a
+        /// boundary point to either cell, and the floor's cell is never part of the room. So also check just above.
+        public static bool InRoom(Vector3 position)
+        {
+            var rooms = RoomController.World;
+            return rooms != null && (rooms.GetRoom(position) != null || rooms.GetRoom(position + Vector3.up * FloorNudge) != null);
+        }
+
         /// Liquid share of the cell at `grid`, 0 where it is dry; geometry only (no room check).
         public static float CellFill(WorldGrid grid) => Enabled ? Fill(grid.Value.ToVector3()) : 0f;
 
@@ -441,14 +453,15 @@ namespace TitanVT
         public static bool Prefix(Vector3 pos, ref bool __result)
         {
             if (!SeaAtmosphere.IsUnder(pos)) return true;
-            __result = RoomController.World?.GetRoom(pos) == null;
+            __result = !SeaAtmosphere.InRoom(pos);
             return false;
         }
     }
 
     /// How full of the planet-wide liquid a cell is. Items use it for the height they float up to
-    /// (DynamicThing buoyancy, once IsUnderGlobalLiquid says they are in it): answer with the sea cell's fill.
-    /// The game's flat liquid render also calls it, but that stays off.
+    /// (DynamicThing buoyancy, once IsUnderGlobalLiquid says they are in it): answer with the sea cell's fill,
+    /// and none in a room cell: a seabed room holds only its own liquid, which the game reads from the room's
+    /// atmosphere. The game's flat liquid render also calls it, but that stays off.
     [HarmonyPatch(typeof(GlobalAtmosphereLiquid), nameof(GlobalAtmosphereLiquid.GetWorldGridLiquidVolumeRatio))]
     [UsedImplicitly]
     public static class GlobalAtmosphereLiquid_GetWorldGridLiquidVolumeRatio_Patch
@@ -457,7 +470,7 @@ namespace TitanVT
         {
             float fill = SeaAtmosphere.CellFill(wgrid);
             if (fill <= 0f) return true;
-            __result = fill;
+            __result = RoomController.World?.GetRoom(wgrid) != null ? 0f : fill;
             return false;
         }
     }
