@@ -2520,7 +2520,7 @@ public static partial class Generator
             ("MithrimPass", "Mithrim Pass",
                 "The one low gap through the Mithrim fold belt", pass),
             ("GanesaMacula", "Ganesa Macula",
-                "A broad, flat-topped dome rising from the plains", Ganesa),
+                "A round dome with a central pit, amid rugged hills", Ganesa),
             ("MaydaCliffs", "Mayda Cliffs",
                 "Sheer sea cliffs with rock stacks standing offshore", OnMayda(MaydaCliffsU, 0.92f)),
             ("MaydaRias", "Mayda Rias",
