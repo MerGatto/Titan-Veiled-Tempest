@@ -58,7 +58,9 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
             min = MathF.Min(min, h);
             max = MathF.Max(max, h);
         }
-        Assert.True(min > 0, $"lowest ground {min} m");
+        // The game never generates ore in the vein clusters at y 0-31 (their key is taken by clusters under the
+        // world, see Generator.WorldLift): all ground stands a whole cluster above that layer.
+        Assert.True(min >= 40, $"lowest ground {min} m: no ore under 32 m");
         Assert.True(max < Voxel.ChunkSize, $"highest ground {max} m");
     }
 

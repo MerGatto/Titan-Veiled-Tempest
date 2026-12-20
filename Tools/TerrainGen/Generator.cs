@@ -370,6 +370,27 @@ public static partial class Generator
 
     // ------------------------------------------------------------------ entry
 
+    /// Everything is shaped and classed in the heights the constants here use; only what the game reads (the
+    /// chunks, the sea file, the importer export) is lifted by this. The game seeds ore in 32 m vein clusters from
+    /// 96 m below the player, and the clusters under y = 0 take the key of the real one at y 0-31 (the key is
+    /// clamped into the world), so that layer never gets ore. Lifted, the deepest sea floor stands well into
+    /// the 32-63 m cluster.
+    public const float WorldLift = 30;
+
+    /// Lowest ground the game may see: a whole cluster above the dead 0-31 m layer's top, so the floor's
+    /// cluster holds enough ground for the usual number of veins.
+    const float MinShippedGround = 40;
+
+    static float[,] Lift(float[,] a)
+    {
+        var b = new float[a.GetLength(0), a.GetLength(1)];
+        Parallel.For(0, a.GetLength(0), x =>
+        {
+            for (int z = 0; z < a.GetLength(1); z++) b[x, z] = a[x, z] + WorldLift; // NaN (dry) stays NaN
+        });
+        return b;
+    }
+
     public static void Run(string worldDir, int seed)
     {
         var noise = new Noise(seed);
@@ -471,7 +492,12 @@ public static partial class Generator
         var types = SurfaceTypes(noise, height, sand, water);
 
         Log("terrain chunks");
-        Voxel.Encode(height, types, terrain);
+        var shipped = Lift(height);
+        float lowest = float.MaxValue;
+        foreach (float v in shipped) lowest = MathF.Min(lowest, v);
+        Log($"shipped ground from {lowest:F1} m");
+        if (lowest < MinShippedGround) throw new InvalidOperationException($"shipped ground dips to {lowest:F1} m, under {MinShippedGround} m: no ore there");
+        Voxel.Encode(shipped, types, terrain);
 
         Log("textures");
         Png.Write(Path.Combine(textures, "titan_minimap.png"), Minimap(height));
@@ -492,7 +518,7 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
         Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
 
-        Water.Save(water, height, Path.Combine(worldDir, "titan_methane_sea.bin"));
+        Water.Save(Lift(water), shipped, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Water.Exposed(height, water, Log);
 
         Log("surface deposits");
@@ -523,7 +549,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
 
-        ExportForGameImporter(raw, types, preview);
+        ExportForGameImporter(Lift(raw), types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "colormap_mohini.png"), ColormapCrop(colormap, 900, 150, 640));
         Png.Write(Path.Combine(preview, "colormap_tui.png"), ColormapCrop(colormap, -1650, -100, 380));
