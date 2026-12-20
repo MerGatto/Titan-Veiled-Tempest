@@ -93,9 +93,8 @@ namespace TitanVT
     }
 
     /// Walking in the sea is slower: the suit's speed multiplier is capped at WadeSpeed once the liquid is
-    /// chest deep, so a space suit (1.25) drops to 0.75 and a hazard suit (0.6) is not slowed further. The cap
-    /// eases in from the feet so stepping off the shore is not a sudden brake. Liquid methane is about half as
-    /// dense as water and thinner, hence a milder penalty than wading through water would be.
+    /// chest deep, so every suit walks the seabed at the hazard suit's 0.6 at most (the hazard suit is not slowed
+    /// further). The cap eases in from the feet so stepping off the shore is not a sudden brake.
     [HarmonyPatch(typeof(MovementController), MovementHandler)]
     [UsedImplicitly]
     public static class MovementController_MovementHandler_WadePatch
@@ -105,7 +104,7 @@ namespace TitanVT
         /// The suit getter whose result the walk speed is multiplied by.
         internal const string SpeedGetter = "get_MovementSpeedMultiplier";
         /// Fastest speed multiplier when chest deep.
-        const float WadeSpeed = 0.75f;
+        const float WadeSpeed = 0.6f;
         /// Depth of the feet below the surface (m) at which the cap is fully on.
         const float FullDepth = 1.2f;
 
