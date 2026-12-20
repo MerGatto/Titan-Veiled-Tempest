@@ -100,40 +100,6 @@ public sealed class Noise
         return (f1, f2, id);
     }
 
-    /// Cellular edges: distance to the nearest border between two cells (in cell units), the id of the cell the
-    /// point is in, and the id of the cell across that border.
-    public (float d, int id, int across) WorleyEdge(float x, float y)
-    {
-        int cx = (int)MathF.Floor(x), cy = (int)MathF.Floor(y);
-        float mx = 0, my = 0, md = float.MaxValue;
-        int mgx = 0, mgy = 0, id = 0;
-        for (int dy = -1; dy <= 1; dy++)
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                int gx = cx + dx, gy = cy + dy;
-                uint h = Hash(gx, gy);
-                float rx = gx + (h & 0xFFFF) / 65535f - x, ry = gy + (h >> 16) / 65535f - y;
-                float d = rx * rx + ry * ry;
-                if (d < md) { md = d; mx = rx; my = ry; mgx = gx; mgy = gy; id = (int)(h & 0x7FFFFFFF); }
-            }
-        float best = float.MaxValue;
-        int across = id;
-        for (int dy = -2; dy <= 2; dy++)
-            for (int dx = -2; dx <= 2; dx++)
-            {
-                int gx = mgx + dx, gy = mgy + dy;
-                if (gx == mgx && gy == mgy) continue;
-                uint h = Hash(gx, gy);
-                float rx = gx + (h & 0xFFFF) / 65535f - x, ry = gy + (h >> 16) / 65535f - y;
-                float ex = rx - mx, ey = ry - my, el = MathF.Sqrt(ex * ex + ey * ey);
-                if (el < 1e-6f) continue;
-                // Distance to the bisector between the nearest point and this one.
-                float d = ((mx + rx) * 0.5f * ex + (my + ry) * 0.5f * ey) / el;
-                if (d < best) { best = d; across = (int)(h & 0x7FFFFFFF); }
-            }
-        return (best, id, across);
-    }
-
     uint Hash(int x, int y)
     {
         unchecked
