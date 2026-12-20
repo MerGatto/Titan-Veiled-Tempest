@@ -81,7 +81,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 
 [h3]Weather[/h3]
 [list]
-[*]The acid rain is now the [b]Methane Tempest[/b]: visible, wind-blown rain with its own sound, and you can see it through open doors and windows. It leaves flammable liquid methane puddles behind.
+[*]The [b]Methane Tempest[/b]: visible, wind-blown rain with its own sound, and you can see it through open doors and windows. It leaves flammable liquid methane puddles behind.
 [*]Storms come as a chain: [b]Strong Winds[/b] warn you first, then the [b]Dust Storm[/b] hits, and a Methane Tempest follows once the dust clears, so you can get out and repair.
 [*]Dust storms no longer drop the air cold enough to freeze it.
 [*]A quiet first week: before day 7 every weather event is a Methane Tempest.
@@ -96,9 +96,8 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [/list]
 
 [b]StationeersLaunchPad is now required:[/b] the weather and the methane seas depend on it.
-[b]Start a new world[/b] to play the new map. Older saves were made on the old terrain.
+[b]This is a new Workshop item.[/b] The original Titan: Veiled Tempest item stays as it was, for the saves made with it. Start a new world here: old saves don't carry over to the new map.
 </ChangeLog>
-  <WorkshopHandle>3418110764</WorkshopHandle>
   <Tags>
     <Tag>World Settings</Tag>
     <Tag>Mod</Tag>
