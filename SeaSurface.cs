@@ -3,6 +3,7 @@ using Assets.Scripts.GridSystem;
 using HarmonyLib;
 using JetBrains.Annotations;
 using UnityEngine;
+using TerrainSystem;
 using UnityEngine.Rendering;
 using Weather;
 
@@ -41,6 +42,13 @@ namespace TitanVT
         /// ripples flatten over SwapTime seconds, the UVs turn, and they come back. Only for a change of more
         /// than TurnAbove degrees, which is in practice a new weather event's direction.
         const float SwapTime = 1.5f, TurnAbove = 10f;
+        /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
+        /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
+        /// points at the sun; searched in GlintStep m steps out to GlintReach m) and ask the game's voxel terrain
+        /// whether ground blocks the sun from GlintLift m above it, as solar panels do. Then the sun's highlight
+        /// is switched off; sky reflections stay.
+        const float SunCheckEvery = 0.1f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
+        const string NoSunHighlight = "_SPECULARHIGHLIGHTS_OFF";
 
         Material _material;
         /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
@@ -51,6 +59,9 @@ namespace TitanVT
         float _uvTurn, _pendingTurn = float.NaN, _shown = 1f;
         /// Scrolled texture offsets of the two layers, integrated since the drift speed changes with the wind.
         Vector2 _broadOffset, _fineOffset;
+        /// Seconds to the next sun check, and whether the sun's highlight is off now.
+        float _sunCheckIn;
+        bool _sunBlocked;
 
         static SeaSurface _instance;
         MeshFilter _filter, _underFilter;
@@ -144,6 +155,52 @@ namespace TitanVT
             _underRenderer.enabled = show;
             if (show) Bend();
             if (show && _material != null && _material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
+            if (show && _material != null) CheckSun(Time.deltaTime);
+        }
+
+        void CheckSun(float dt)
+        {
+            if ((_sunCheckIn -= dt) > 0f) return;
+            _sunCheckIn = SunCheckEvery;
+            bool blocked = SunBlockedAtGlint();
+            if (blocked == _sunBlocked) return;
+            _sunBlocked = blocked;
+            if (blocked) _material.EnableKeyword(NoSunHighlight);
+            else _material.DisableKeyword(NoSunHighlight);
+            if (_material.HasProperty("_SpecularHighlights")) _material.SetFloat("_SpecularHighlights", blocked ? 0f : 1f);
+        }
+
+        /// True when terrain hides the sun from the spot where it glints on the sea. False when unsure (no
+        /// terrain, sun down, no sea along the mirrored view).
+        static bool SunBlockedAtGlint()
+        {
+            var terrain = VoxelTerrain.Instance;
+            if (terrain == null || VoxelTerrain.Octree == null) return false;
+            var sun = OrbitalSimulation.WorldSunVector;
+            if (sun.y <= 0f) return false;
+            sun.Normalize();
+
+            // The mirrored view: down at the sun's elevation, toward the sun. TerrainCurvature is fresh (Bend).
+            var from = CameraController.CameraPosition;
+            float horizontal = Mathf.Sqrt(sun.x * sun.x + sun.z * sun.z);
+            var toward = horizontal > 1e-4f ? new Vector2(sun.x / horizontal, sun.z / horizontal) : Vector2.zero;
+            float fall = horizontal > 1e-4f ? sun.y / horizontal : 0f;   // m down per m out
+            for (float r = 0f; r <= GlintReach; r += GlintStep)
+            {
+                var flat = new Vector3(from.x + toward.x * r, 0f, from.z + toward.y * r);
+                float level = SeaLevel.At(flat);
+                if (float.IsNaN(level)) continue;
+                flat.y = level;
+                // The sea there is drawn bent down; the view ray meets it once it is no higher than the ray.
+                if (level - TerrainCurvature.Drop(flat, from) < from.y - fall * r)
+                {
+                    if (toward == Vector2.zero) break;   // sun overhead: only the spot below counts
+                    continue;
+                }
+                flat.y += GlintLift;
+                return terrain.OctreeRaycast(flat, sun);
+            }
+            return false;
         }
 
         /// The weather's wind, 0..1 of FullWind, while an event is running; 0 between events.
