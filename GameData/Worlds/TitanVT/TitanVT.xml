@@ -101,16 +101,6 @@
         <Description Key="TitanVTSpawnDoomFlankDescription"/>
         <Position x="275" y="395"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnVidFork">
-        <Name Key="TitanVTSpawnVidForkName"/>
-        <Description Key="TitanVTSpawnVidForkDescription"/>
-        <Position x="-1300" y="520"/>
-      </StartLocation>
-      <StartLocation Id="TitanVTSpawnSikunCanyon">
-        <Name Key="TitanVTSpawnSikunCanyonName"/>
-        <Description Key="TitanVTSpawnSikunCanyonDescription"/>
-        <Position x="-1140" y="-1676"/>
-      </StartLocation>
 
       <RegionSet Id="TitanVTPlayableBounds">
         <Texture Path="GameData/Worlds/TitanVT/Textures/4KMissionArea.png" Format="RGB24" LoadType="OnRequest"/>

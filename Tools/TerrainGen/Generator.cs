@@ -2518,14 +2518,6 @@ public static partial class Generator
         new("DoomFlank", "Doom Mons Flank",
             "A bench cut into the west flank of the Doom Mons cryovolcano, between tongues of frozen slush, the summit caldera above and the Winnipeg pits on the plain below.",
             275, 395, 36),
-        // In the fork between the main Vid gorge and its western tributary, at the foot of the Mithrim Montes.
-        new("VidFork", "Vid Fork",
-            "A shelf in the fork where two Vid gorges meet, rivers of liquid methane on either side and the Mithrim Montes rising behind.",
-            -1300, 520, 36),
-        // A canyon floor in the Sikun maze; Low finds the floor itself.
-        new("SikunCanyon", "Sikun Canyon",
-            "A canyon floor deep in the Sikun Labyrinthus, shut in by mesa walls. The hardest start: find your way out of the maze.",
-            -1150, -1650, 30, true),
     };
 
     static List<SpawnSite> ResolveSpawnSites(float[,] raw)

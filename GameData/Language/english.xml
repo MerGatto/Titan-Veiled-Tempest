@@ -77,22 +77,6 @@
         <Value>A bench cut into the west flank of the Doom Mons cryovolcano, between tongues of frozen slush, the summit caldera above and the Winnipeg pits on the plain below.</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnVidForkName</Key>
-        <Value>Vid Fork</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnVidForkDescription</Key>
-        <Value>A shelf in the fork where two Vid gorges meet, rivers of liquid methane on either side and the Mithrim Montes rising behind.</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnSikunCanyonName</Key>
-        <Value>Sikun Canyon</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTSpawnSikunCanyonDescription</Key>
-        <Value>A canyon floor deep in the Sikun Labyrinthus, shut in by mesa walls. The hardest start: find your way out of the maze.</Value>
-      </Record>
-      <Record>
         <Key>TitanVTNamedRegionMithrimMontesName</Key>
         <Value>Mithrim Montes</Value>
       </Record>
