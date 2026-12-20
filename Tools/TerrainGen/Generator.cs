@@ -198,8 +198,8 @@ public static partial class Generator
     // the open plain between Kraken, Menrva and Doom Mons. The largest first: the POI is on it.
     static readonly (float x, float z, float r)[] WinnipegPits =
     {
-        (-40, 280, 85), (-165, 360, 50), (70, 375, 46), (-80, 150, 42),
-        (110, 220, 36), (-210, 220, 34), (20, 450, 30), (-60, 70, 28),
+        (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
+        (30, 220, 36), (-290, 220, 34), (-60, 450, 30), (-140, 70, 28),
     };
 
     // Menrva: the largest crater on Titan, an old multi-ring basin worn down by rain and filled with sediment.
@@ -2425,7 +2425,7 @@ public static partial class Generator
         new("LigeiaShore", "Ligeia Shore",
             "A terrace on the north shore of Ligeia Mare, the Magic Islands offshore and Ksa Crater on the heights behind.", 1300, 1400, 36),
         new("WinnipegPits", "Winnipeg Pits",
-            "Beside the Winnipeg Lacus pits on the open plain, each a deep lake of methane inside a raised rim.", -300, 160, 32),
+            "On the open plain between the Winnipeg Lacus pits, each a deep lake of methane inside a raised rim, and the broken south rim of Menrva.", -160, 525, 32),
         new("SelkCrater", "Selk Crater",
             "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
         new("DragonflyFields", "Dragonfly Fields",

@@ -84,7 +84,7 @@
       <StartLocation Id="TitanVTSpawnWinnipegPits">
         <Name Key="TitanVTSpawnWinnipegPitsName"/>
         <Description Key="TitanVTSpawnWinnipegPitsDescription"/>
-        <Position x="-300" y="160"/>
+        <Position x="-160" y="525"/>
       </StartLocation>
       <StartLocation Id="TitanVTSpawnSelkCrater">
         <Name Key="TitanVTSpawnSelkCraterName"/>
