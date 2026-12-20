@@ -1779,12 +1779,14 @@ public static partial class Generator
 
     // ------------------------------------------------------------------ surface
 
-    /// Surface band node type per column: Crust (rock detail set) on slopes, Dirt (ground detail set)
-    /// on sand, lakebeds and slush flows, both in between. Macro is always set so the macro textures apply.
+    /// Surface band node type per column: Dirt (GroupOne, the rock detail set) on slopes, Crust (GroupTwo, the
+    /// sand set) on sand, lakebeds, slush flows and open ground, both in between. That is the vanilla pairing:
+    /// the mesh packer turns Crust into vertex colour z = 0 and Dirt into z = 1, and the shader draws z = 0 with
+    /// GroupTwo, so Europa's and Mars's flat ground is Crust (snow, Mars detail) and their cliffs are Dirt
+    /// (ChunkyRock, DarkPointyRock). Macro is always set so the macro textures apply.
     /// Ground under liquid always has Crust as well: the game gives a 32 m vein cluster its surface ore sets
     /// (Surface Value="true", the sea floor and river bed deposits among them) only where some voxel in it has
-    /// the Crust flag, so a sea floor of Dirt alone got no surface ore, and the deeper the floor, the fewer
-    /// cubes caught a Crust slope.
+    /// the Crust flag, so a rocky sea floor of Dirt alone would get no surface ore.
     static byte[,] SurfaceTypes(Noise n, float[,] h, float[,] sand, float[,] water)
     {
         var t = new byte[N, N];
@@ -1796,7 +1798,9 @@ public static partial class Generator
                 // Slush flows are smooth ice like the sand set; only their steep fronts and ridges stay rock.
                 float rock = SurfaceSlope(n, h, sand, x, z) * 1.6f + 0.35f * n.Fbm(wx / 250f, wz / 250f, 3) - sand[x, z] * 0.8f
                     - SlushCover(n, wx, wz) * 0.6f;
-                t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
+                t[x, z] = rock > 0.55f ? (byte)(Voxel.TypeDirt | Voxel.TypeMacro)
+                    : rock > 0.25f ? (byte)(Voxel.TypeCrust | Voxel.TypeDirt | Voxel.TypeMacro)
+                    : (byte)(Voxel.TypeCrust | Voxel.TypeMacro);
                 if (Water.SurfaceAt(water, wx, wz) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
             }
         });
