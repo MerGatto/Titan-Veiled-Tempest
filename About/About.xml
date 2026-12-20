@@ -95,6 +95,14 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [*]A trace of hydrogen in the atmosphere.
 [/list]
 
+[h3]Starting supplies[/h3]
+[list]
+[*]The lander brings a second oxygen tank instead of the fuel tank: methane is everywhere on Titan, oxygen is not.
+[*]Hydroponics crate with a grow light and potato, wheat and soybean seeds: the haze lets little sunlight through.
+[*]No trading crate: landing pads, steel and credits are now yours to earn.
+[*]You respawn in a landing capsule, on both Default and Brutal. The Brutal crate brings an active vent.
+[/list]
+
 [b]StationeersLaunchPad is now required:[/b] the weather and the methane seas depend on it.
 [b]Start a new world[/b] to play the new map. Older saves were made on the old terrain and won't match it.
 </ChangeLog>

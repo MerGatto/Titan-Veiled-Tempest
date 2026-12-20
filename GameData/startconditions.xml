@@ -6,6 +6,7 @@
     <PreviewButton Path="Interface/button_starting_standard.png" Format="RGB24"/>
 
     <Spawn Id="LanderCapsuleSmall" Event="NewPlayer" />
+    <Spawn Id="LanderCapsuleSmallRespawn" Event="RespawnPlayer" />
     <Spawn Id="TitanVTLander" Event="NewWorld" />
     <Spawn Id="DefaultNewPlayer" Event="NewPlayerKit" />
     <Spawn Id="DefaultRespawnPlayer" Event="RespawnPlayerKit" />
@@ -17,6 +18,7 @@
     <PreviewButton Path="Interface/button_starting_brutal.png" Format="RGB24"/>
 
     <Spawn Id="LanderCapsuleSmall" Event="NewPlayer" />
+    <Spawn Id="LanderCapsuleSmallRespawn" Event="RespawnPlayer" />
     <Spawn Id="BrutalCrateTitanVT" Event="NewWorld" />
     <Spawn Id="OxygenTankInsulated" Event="NewWorld"/>
     <Spawn Id="DefaultNewPlayer" Event="NewPlayerKit"/>
@@ -28,13 +30,12 @@
       <SpawnPosition Rule="None"/>
       <Spawn Id="OxygenTankInsulated"/>
       <Spawn Id="WaterTankInsulated"/>
-      <Spawn Id="FuelTankInsulated" />
+      <Spawn Id="OxygenTankInsulated"/>
       <Spawn Id="ConstructionSuppliesVulcan"/>
       <Spawn Id="ElectricalSuppliesTitanVT"/>
       <Spawn Id="AdvancedAirlockSuppliesVulcan"/>
       <Spawn Id="SurvivalSuppliesVulcan"/>
-      <Spawn Id="HydroponicsSuppliesVenus"/>
-      <Spawn Id="TradingSuppliesVulcan"/>
+      <Spawn Id="HydroponicsSupplies"/>
       <Spawn Id="StirlingEngineSupplies"/>
     </DynamicThing>
   </Spawn>
@@ -85,6 +86,9 @@
         <Quantity Value="40"/>
       </Item>
       <Spawn Id="PowerPackageTitanVT"/>
+      <Item Id="ItemActiveVent">
+        <Quantity Value="1"/>
+      </Item>
       <Spawn Id="ProductionPackage"/>
       <Spawn Id="CerealBarBox"/>
       <Spawn Id="WaterBottlePackage"/>
