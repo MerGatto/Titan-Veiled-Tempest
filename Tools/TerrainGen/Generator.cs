@@ -390,7 +390,18 @@ public static partial class Generator
         // The limit leaves the Vid gorges' walls as smooth planes: cut rock into them, then limit again.
         Log("rock faces");
         // Rock faces may stand steeper, 70 degrees, so their beds keep risers.
-        var faces = RockFaces(noise, raw, courses.Where(c => c.Channel is >= 0 and <= 2).ToList());
+        var vid = new float[N, N];
+        foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2)) Stamp(vid, c.Pts, 1, 130, 0.6f);
+        var faces = RockFaces(noise, raw, vid, 4.5f, 2f);
+        // Sotra Patera's walls: taller beds, the benches of its slumped walls.
+        var sotra = new float[N, N];
+        for (int x = 0; x < N; x++)
+            for (int z = 0; z < N; z++)
+                sotra[x, z] = Smoothstep(SotraPit.A * 2.4f, SotraPit.A * 1.9f, Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz));
+        var pitFaces = RockFaces(noise, raw, sotra, 7f, 3f);
+        for (int x = 0; x < N; x++)
+            for (int z = 0; z < N; z++)
+                faces[x, z] = MathF.Max(faces[x, z], pitFaces[x, z]);
         LimitSlope(raw, MathF.Tan(55 * MathF.PI / 180f), faces, MathF.Tan(70 * MathF.PI / 180f));
 
         Log("spawn pads");
@@ -465,6 +476,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_gorge.png"), Relief(height, -1220, 760, 400, 400));
+        Png.Write(Path.Combine(preview, "relief_sotra_patera.png"), Relief(height, SotraPit.Cx, SotraPit.Cz, 400, 400));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
@@ -1138,11 +1150,24 @@ public static partial class Generator
     static float ApplySotraPit(Noise n, float h, float wx, float wz)
     {
         if (Dist(wx, wz, SotraPit.Cx, SotraPit.Cz) > SotraPit.A * 2.0f) return h;
-        float mask = Smoothstep(1.3f, 0.5f, SotraPit.Metric(n, wx, wz));
+        float mask = Smoothstep(1.3f, 0.78f, SotraPit.Metric(n, wx, wz));
         if (mask <= 0) return h;
         float k = MathF.Floor(mask * 4), f = mask * 4 - k;
         float t = Lerp(mask, (k + Smoothstep(0.3f, 1.0f, f)) / 4f, 0.3f);
-        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2);
+        float e = SotraPit.Metric(n, wx, wz);
+        // The floor is the wreck of what fell in, not a flat sheet: rubble and boulders everywhere, big slumped
+        // blocks out from the walls, talus aprons banked against their feet, and a second, smaller collapse
+        // dropping below the rest (the deepest point).
+        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2) + 7f * n.Fbm(wx / 22f + 5, wz / 22f - 3, 3) + 3f * n.Ridged(wx / 40f - 6, wz / 40f + 1, 3);
+        var (f1, _, bid) = n.Worley(wx / 16f + 9, wz / 16f - 4);
+        float boulder = bid % 3 == 0 ? (1.5f + 3.5f * (bid % 5) / 4f) * Smoothstep(0.45f, 0.15f, f1) : 0;
+        var (g1, _, sid) = n.Worley(wx / 38f - 7, wz / 38f + 2);
+        float slump = sid % 2 == 0 ? (5 + 7f * (sid % 4) / 3f + 1.5f * n.Ridged(wx / 12f, wz / 12f, 2)) * Smoothstep(0.42f, 0.3f, g1) : 0;
+        slump *= Smoothstep(0.25f, 0.6f, e);
+        float apron = 16 * MathF.Pow(Smoothstep(0.45f, 0.85f, e + 0.06f * n.Fbm(wx / 30f + 2, wz / 30f, 2)), 1.6f);
+        float sx = wx - SotraPit.Cx + 15 + 10 * n.Fbm(wx / 25f + 3, wz / 25f, 2), sz = wz - SotraPit.Cz - 8 + 10 * n.Fbm(wx / 25f, wz / 25f + 3, 2);
+        float sub = 11 * Smoothstep(1f, 0.5f, MathF.Sqrt(sx * sx + sz * sz) / 24f);
+        floor += MathF.Max(boulder, slump) * (1 - Smoothstep(0.3f, 0.8f, sub / 11f)) + apron - sub;
         return Lerp(h, floor, t);
     }
 
@@ -1450,15 +1475,13 @@ public static partial class Generator
         }
     }
 
-    /// Gives the steep walls along the given courses (the Vid gorges) a rock face instead of the smooth plane
+    /// Gives the steep walls where near > 0 (the Vid gorges, Sotra Patera) a rock face instead of the smooth plane
     /// LimitSlope leaves at 55 degrees: beds of rock a few metres thick, each a riser over a ledge (the beds dip
     /// and pinch out), chutes running down the face and ribs between them. The beds step the plane up and down
     /// about itself, so their risers come out at about 67 degrees: returns where the next LimitSlope must allow
     /// that (0..1).
-    static float[,] RockFaces(Noise n, float[,] h, List<Course> courses)
+    static float[,] RockFaces(Noise n, float[,] h, float[,] near, float bedBase, float bedVary)
     {
-        var near = new float[N, N];
-        foreach (var c in courses) Stamp(near, c.Pts, 1, 130, 0.6f);
         var src = (float[,])h.Clone();
         var faces = new float[N, N];
         float limit = MathF.Tan(55 * MathF.PI / 180f);
@@ -1472,7 +1495,7 @@ public static partial class Generator
                 if (w <= 0) continue;
                 faces[x, z] = w;
                 float wx = x - Half, wz = z - Half, v = src[x, z];
-                float bedH = 4.5f + 2f * n.Fbm(wx / 90f + 31, wz / 90f - 17, 2);
+                float bedH = bedBase + bedVary * n.Fbm(wx / 90f + 31, wz / 90f - 17, 2);
                 float q = v / bedH + 0.6f * n.Fbm(wx / 35f - 8, wz / 35f + 12, 2);
                 float fq = q - MathF.Floor(q);
                 float beds = bedH * (Smoothstep(0.4f, 0.95f, fq) - fq);
