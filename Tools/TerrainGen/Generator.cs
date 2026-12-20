@@ -1160,12 +1160,13 @@ public static partial class Generator
         float worn2 = Smoothstep(-0.1f, 0.35f, n.Perlin(ca * 1.8f - 5, sa * 1.8f + 6.1f));
         h += 12 * worn2 * (1 - breach) * MathF.Exp(-Sq((r - 1.5f) / 0.08f)) * (0.7f + 0.6f * n.Ridged(wx / 60f, wz / 60f + 9, 2));
         // The inner ring: massifs standing out of the floor, gaps between them.
-        // Massifs along the ring: where a broad noise field is high, so they come out as irregular blocks with
-        // gaps between them, craggy on top.
-        float rw = (r - 0.45f - 0.06f * n.Perlin(ca * 2f + 8.8f, sa * 2f)) / (0.1f + 0.04f * n.Perlin(ca * 3f, sa * 3f - 6));
+        // The inner ring: one unbroken, rounded ridge of low hills (no gaps through it), higher in some stretches
+        // than others, and inside it the centre sunk a few metres more.
+        float rw = (r - 0.45f - 0.05f * n.Perlin(ca * 2f + 8.8f, sa * 2f)) / (0.09f + 0.03f * n.Perlin(ca * 3f, sa * 3f - 6));
         float band = MathF.Exp(-rw * rw);
-        float massif = Smoothstep(-0.1f, 0.25f, n.Fbm(wx / 85f + 31, wz / 85f - 12, 3));
-        h += 34 * band * massif * (0.6f + 0.6f * n.Ridged(wx / 45f - 4, wz / 45f + 1, 3));
+        float along = 0.65f + 0.35f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.5f - 2, sa * 2.5f + 4.4f));
+        h += 13 * band * along * (0.8f + 0.35f * n.Fbm(wx / 35f - 4, wz / 35f + 1, 3));
+        h -= 4 * Smoothstep(0.45f, 0.3f, r);
         return h;
     }
 
