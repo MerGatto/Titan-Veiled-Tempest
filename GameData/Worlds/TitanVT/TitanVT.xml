@@ -30,7 +30,7 @@
       <StartingCondition>Default</StartingCondition>
       <!-- The veins come from the sets of the same id in mineables.xml; OreDensity is set only here
            (how each value is worked out: mineables.xml). -->
-      <Minables Id="TitanVTMinablesSurface" OreDensity="1.33">
+      <Minables Id="TitanVTMinablesSurface" OreDensity="1.31">
         <Surface Value="true"/>
         <Conditions Operator="None">
           <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
@@ -40,7 +40,7 @@
           <Region Id="TitanVTSurfaceDepositShore"/>
         </Conditions>
       </Minables>
-      <Minables Id="TitanVTMinablesNitrogenVents" OreDensity="1.51">
+      <Minables Id="TitanVTMinablesNitrogenVents" OreDensity="1.48">
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
       </Minables>
@@ -48,19 +48,19 @@
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositRiverBed"/>
       </Minables>
-      <Minables Id="TitanVTMinablesDelta" OreDensity="1.89">
+      <Minables Id="TitanVTMinablesDelta" OreDensity="1.83">
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositDelta"/>
       </Minables>
-      <Minables Id="TitanVTMinablesSeaFloor" OreDensity="1.67">
+      <Minables Id="TitanVTMinablesSeaFloor" OreDensity="1.73">
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositSeaFloor"/>
       </Minables>
-      <Minables Id="TitanVTMinablesShore" OreDensity="1.80">
+      <Minables Id="TitanVTMinablesShore" OreDensity="1.78">
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositShore"/>
       </Minables>
-      <Minables Id="TitanVTMinables" OreDensity="2.06">
+      <Minables Id="TitanVTMinables" OreDensity="2.07">
         <Surface Value="false"/>
       </Minables>
 
