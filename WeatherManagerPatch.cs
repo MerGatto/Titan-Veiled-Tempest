@@ -32,9 +32,11 @@ namespace TitanVT
             IceCloudsField = "_iceClouds", IceCapsField = "_iceCaps";
     }
 
-    [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopCurrentWeatherEvent))]
+    /// Patches StopWeatherEventServer, not the static StopCurrentWeatherEvent every caller goes through: that is
+    /// a one-line wrapper small enough for the JIT to inline into its callers, which would then bypass the patch.
+    [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopWeatherEventServer))]
     [UsedImplicitly]
-    public static class WeatherManager_StopCurrentWeatherEvent_Patch
+    public static class WeatherManager_StopWeatherEventServer_Patch
     {
         private static readonly int StrongWindsHash = Animator.StringToHash(Const.TitanStrongWindsId);
         private static readonly int DustStormHash = Animator.StringToHash(Const.TitanDustStormId);
@@ -42,7 +44,8 @@ namespace TitanVT
         // A storm comes as a chain: Strong Winds warn of it, the dust storm is its gust front, and its rain
         // follows at once. So the end of the winds starts the dust storm, and the end of the dust storm starts
         // a Methane Tempest, each with no warning. Every way an event ends (its time running out, the
-        // `storm stop` command, the game's own cloud follow-ups) comes through here. The event is cleared
+        // `storm stop` command, the game's own cloud follow-ups) comes through here, by way of
+        // StopCurrentWeatherEvent. The event is cleared
         // inside the call, so the prefix notes which one follows (null: none).
         public static void Prefix(out string __state)
         {
@@ -58,7 +61,7 @@ namespace TitanVT
 
         public static void Postfix(string __state)
         {
-            // Clients call this every frame once the storm time is up, until the server's stop arrives;
+            // Clients reach this every frame once the storm time is up, until the server's stop arrives;
             // the stop itself only happens where the simulation runs.
             if (WorldManager.CurrentWorldId == Const.TitanVTId && GameManager.RunSimulation)
             {
@@ -97,6 +100,38 @@ namespace TitanVT
                     }
                 }
             }
+        }
+    }
+
+    /// Clients learn the weather only from the server's delta state: running or not, and which event. The game
+    /// applies an event's look (storm volume, density fade, fog distances) only when running turns on, so the
+    /// storm chain, which swaps the event while it keeps running, would leave clients with the first link's look
+    /// for the whole storm (the dust storm drawn as Strong Winds' thin haze). When the event changes while
+    /// running, stop and start it locally the way the server did.
+    [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.DeserialiseDeltaState))]
+    [UsedImplicitly]
+    public static class WeatherManager_DeserialiseDeltaState_Patch
+    {
+        // IsWeatherEventRunning's setter is private; it turns the effects off and on.
+        internal static readonly MethodInfo RunningSetter = typeof(WeatherManager)
+            .GetProperty(nameof(WeatherManager.IsWeatherEventRunning), BindingFlags.Public | BindingFlags.Static)
+            ?.GetSetMethod(true);
+
+        /// The running event's hash before the update, 0 if none was running.
+        public static void Prefix(out int __state)
+        {
+            __state = WeatherManager.IsWeatherEventRunning ? WeatherManager.CurrentWeatherEvent?.IdHash ?? 0 : 0;
+        }
+
+        public static void Postfix(int __state)
+        {
+            if (__state == 0 || WorldManager.CurrentWorldId != Const.TitanVTId || RunningSetter == null)
+                return;
+            int now = WeatherManager.IsWeatherEventRunning ? WeatherManager.CurrentWeatherEvent?.IdHash ?? 0 : 0;
+            if (now == 0 || now == __state)
+                return;
+            RunningSetter.Invoke(null, new object[] { false });
+            RunningSetter.Invoke(null, new object[] { true });
         }
     }
 

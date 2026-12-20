@@ -370,6 +370,27 @@ public static partial class Generator
 
     // ------------------------------------------------------------------ entry
 
+    /// Everything is shaped and classed in the heights the constants here use; only what the game reads (the
+    /// chunks, the sea file, the importer export) is lifted by this. The game seeds ore in 32 m vein clusters from
+    /// 96 m below the player, and the clusters under y = 0 take the key of the real one at y 0-31 (the key is
+    /// clamped into the world), so that layer never gets ore. Lifted, the deepest sea floor stands well into
+    /// the 32-63 m cluster.
+    public const float WorldLift = 30;
+
+    /// Lowest ground the game may see: a whole cluster above the dead 0-31 m layer's top, so the floor's
+    /// cluster holds enough ground for the usual number of veins.
+    const float MinShippedGround = 40;
+
+    static float[,] Lift(float[,] a)
+    {
+        var b = new float[a.GetLength(0), a.GetLength(1)];
+        Parallel.For(0, a.GetLength(0), x =>
+        {
+            for (int z = 0; z < a.GetLength(1); z++) b[x, z] = a[x, z] + WorldLift; // NaN (dry) stays NaN
+        });
+        return b;
+    }
+
     public static void Run(string worldDir, int seed)
     {
         var noise = new Noise(seed);
@@ -414,13 +435,14 @@ public static partial class Generator
         Log("rock faces");
         var vid = new float[N, N];
         foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2)) Stamp(vid, c.Pts, 1, 130, 0.6f);
-        // Menrva's inner walls take the same faces.
+        // Menrva's inner walls and the Sikun valleys take the same faces.
         Parallel.For(0, N, x =>
         {
             for (int z = 0; z < N; z++)
             {
                 float r = Dist(x - Half, z - Half, Menrva.x, Menrva.z) / MenrvaR;
                 vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
+                vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.05f, 0.3f, SikunMaskAt(noise, x - Half, z - Half)));
             }
         });
         var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
@@ -470,7 +492,12 @@ public static partial class Generator
         var types = SurfaceTypes(noise, height, sand, water);
 
         Log("terrain chunks");
-        Voxel.Encode(height, types, terrain);
+        var shipped = Lift(height);
+        float lowest = float.MaxValue;
+        foreach (float v in shipped) lowest = MathF.Min(lowest, v);
+        Log($"shipped ground from {lowest:F1} m");
+        if (lowest < MinShippedGround) throw new InvalidOperationException($"shipped ground dips to {lowest:F1} m, under {MinShippedGround} m: no ore there");
+        Voxel.Encode(shipped, types, terrain);
 
         Log("textures");
         Png.Write(Path.Combine(textures, "titan_minimap.png"), Minimap(height));
@@ -491,7 +518,7 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
         Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
 
-        Water.Save(water, height, Path.Combine(worldDir, "titan_methane_sea.bin"));
+        Water.Save(Lift(water), shipped, Path.Combine(worldDir, "titan_methane_sea.bin"));
         Water.Exposed(height, water, Log);
 
         Log("surface deposits");
@@ -516,11 +543,13 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_doom_mons.png"), Relief(height, DoomMons.x, DoomMons.z, 900, 900));
         Png.Write(Path.Combine(preview, "relief_menrva.png"), Relief(height, Menrva.x, Menrva.z, 1100, 1100));
         Png.Write(Path.Combine(preview, "relief_sotra_patera.png"), Relief(height, SotraPit.Cx, SotraPit.Cz, 400, 400));
+        Png.Write(Path.Combine(preview, "relief_sikun.png"), Relief(height, -1150, -1350, 1100, 1100));
+        Png.Write(Path.Combine(preview, "relief_sikun_close.png"), Relief(height, -1400, -1300, 400, 800));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
 
-        ExportForGameImporter(raw, types, preview);
+        ExportForGameImporter(Lift(raw), types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "colormap_mohini.png"), ColormapCrop(colormap, 900, 150, 640));
         Png.Write(Path.Combine(preview, "colormap_tui.png"), ColormapCrop(colormap, -1650, -100, 380));
@@ -628,24 +657,58 @@ public static partial class Generator
             h -= 1.6f * k * Smoothstep(0.78f, 0.95f, n.Ridged(qx / 320f + 9, qz / 70f + 3, 3));
         }
 
-        // Sikun Labyrinthus: a raised plateau dissected into a maze of steep-walled canyons, the
-        // canyons widening toward the margins until only isolated remnants are left.
-        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
+        // Sikun Labyrinthus: a plateau dissected by a dense, branching network of winding valleys, gullies joining
+        // into tributaries and trunks that drain out to the plains. Where the plateau has worn back, lone buttes
+        // stand out on the plains in front of it.
+        float sw = SikunMask(n, wpx, wpz);
         if (sw > 0)
         {
-            float lx = wx + 60 * n.Fbm(wx / 300f + 3, wz / 300f, 3), lz = wz + 60 * n.Fbm(wx / 300f, wz / 300f + 8, 3);
-            // Branching canyon network (ridged-noise crest lines), wider toward the margins ...
-            float thr = Lerp(0.4f, 0.6f, sw);
-            float valley = Smoothstep(thr, thr + 0.2f, n.Ridged(lx / 380f + 5, lz / 380f, 3));
-            // ... joined in patches by a polygonal set where the canyons follow fracture lines.
-            var (f1, f2, _) = n.Worley(lx / 210f + 31, lz / 210f - 17);
-            float poly = Smoothstep(0.0f, 0.35f, n.Perlin(lx / 600f + 2, lz / 600f - 6));
-            valley = MathF.Max(valley, poly * Smoothstep(0.17f, 0.06f, f2 - f1));
-            float top = 34 + 5 * n.Fbm(wx / 400f, wz / 400f, 3);
-            // Dissolution sinkholes on the mesa tops
+            // Sample the network in warped coordinates so the valleys meander.
+            float lx = wx + 22 * n.Fbm(wx / 160f + 3, wz / 160f, 3) + 6 * n.Fbm(wx / 45f + 5, wz / 45f, 2);
+            float lz = wz + 22 * n.Fbm(wx / 160f, wz / 160f + 8, 3) + 6 * n.Fbm(wx / 45f, wz / 45f + 5, 2);
+            float wide = Smoothstep(0.7f, 0.15f, sw);
+            // Level ground under the plateau, easing back into the open ground toward its edges.
+            float datum = swell + 6 + 2.5f * n.Fbm(wx / 170f + 9, wz / 170f, 3);
+            float floor = Lerp(h, datum, Smoothstep(0, 0.6f, sw));
+            // The plateau has worn back from the region's edge to a wandering escarpment.
+            float plateau = Smoothstep(0.58f, 0.64f, sw + 0.14f * n.Fbm(wx / 220f + 1, wz / 220f - 3, 3));
+            float depth = (44 + 8 * n.Fbm(wx / 500f - 4, wz / 500f, 3)) * plateau;
+            // Ragged walls: spurs and alcoves tens of metres across, gullies a few metres across cut into them.
+            float jag = 9 * n.Fbm(wx / 34f + 2, wz / 34f - 6, 3) + 4 * (n.Ridged(wx / 11f - 3, wz / 11f + 8, 2) - 0.45f);
+            var (cut, vfloor) = SikunNet(n).At(lx, lz, wide, depth + 3, jag);
+            float top = floor + depth + 3 * n.Fbm(wx / 120f, wz / 120f + 2, 3);
+            // Weathered bedrock on the plateau: uneven slabs, shallow runnels and scattered rocky knobs.
+            float bedrock = 2.4f * n.Fbm(wx / 38f, wz / 38f - 4, 4) + 1.8f * (n.Ridged(wx / 14f + 6, wz / 14f - 9, 3) - 0.45f);
+            top += bedrock;
+            var (k1, _, kid) = n.Worley(wx / 40f + 17, wz / 40f - 3);
+            if (kid % 4 == 0) top += (2 + (kid >> 2) % 4) * Smoothstep(0.45f, 0.1f, k1 * (1 + 0.4f * n.Fbm(wx / 9f, wz / 9f, 2)));
+            // Dissolution sinkholes on the plateau
             var (p1, _, pid) = n.Worley(wx / 75f - 9, wz / 75f + 4);
-            float sink = pid % 6 == 0 ? (5 + pid % 7) * Smoothstep(0.12f + 0.03f * (pid % 5), 0.05f, p1) : 0;
-            h += sw * (top - sink) * (1 - valley);
+            float sink = pid % 6 == 0 ? (4 + pid % 5) * Smoothstep(0.12f + 0.03f * (pid % 5), 0.05f, p1) : 0;
+            h = top - (depth + 3) * cut - sink * (1 - cut);
+            // Rubble on the valley floors, and lumpy debris aprons heaped against the foot of the walls.
+            float rubble = 1.8f * n.Fbm(wx / 15f - 7, wz / 15f + 1, 3) + 1.4f * (n.Ridged(wx / 6f + 4, wz / 6f - 2, 2) - 0.45f);
+            float apron = (1 - vfloor) * Smoothstep(0.25f, 0.6f, cut) * MathF.Max(0, 3 + 6 * n.Fbm(wx / 19f + 11, wz / 19f, 3));
+            h += Smoothstep(0.2f, 0.5f, cut) * rubble + apron;
+
+            // Outliers: where the plateau has worn back to the plains, lone flat-topped buttes of the same rock
+            // still stand at its full height, ringed by their own debris.
+            float band = Smoothstep(0.03f, 0.1f, sw) * Smoothstep(0.4f, 0, plateau);
+            if (band > 0)
+            {
+                float ox = wx + 12 * n.Fbm(wx / 60f + 8, wz / 60f, 2), oz = wz + 12 * n.Fbm(wx / 60f, wz / 60f - 8, 2);
+                var (o1, _, oid) = n.Worley(ox / 120f - 23, oz / 120f + 41);
+                if (oid % 5 < 3)
+                {
+                    float r = (0.22f + 0.05f * ((oid >> 3) % 4)) * Smoothstep(0, 0.5f, band);
+                    float rim = o1 * (1 + 0.2f * n.Fbm(wx / 16f + 3, wz / 16f, 2));
+                    float butte = datum + 42 + 5 * n.Fbm(wx / 300f, wz / 300f + 1, 2) - 4 * ((oid >> 5) % 3) + bedrock;
+                    float skirt = h + 5 * Smoothstep(r * 1.5f, r, rim);
+                    h = MathF.Max(skirt, Lerp(h, butte, Smoothstep(r, r * 0.85f, rim)));
+                }
+            }
+            // Dark sand drifts along the valley floors.
+            sand = MathF.Max(sand, 0.55f * sw * vfloor * Smoothstep(0.3f, 0.6f, cut));
         }
 
         // Xanadu: rugged uplands along the east, broken into stepped cliffs and tors.
@@ -1283,8 +1346,9 @@ public static partial class Generator
     /// The Sikun maze in the south-west stands clear of it.
     static float DuneCover(Noise n, float wpx, float wpz)
     {
-        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
-        return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * (1 - sw);
+        // The dunes stop at Sikun's edge, so they do not bury its outliers.
+        float sw = SikunMask(n, wpx, wpz);
+        return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * Smoothstep(0.1f, 0, sw);
     }
 
     /// How much of (wx, wz) is covered by frozen slush from any cryovolcanic flow, 0..1.
@@ -2139,7 +2203,7 @@ public static partial class Generator
         if ((NearChannel(0, 140, 1) || NearChannel(1, 130, 1) || NearChannel(2, 130)) && Dist(wx, wz, roof.Item1, roof.Item2) > 250)
             return R("VidFlumina");
         // Labyrinth over dunes (the maze stands clear of them), then the dune sea
-        if (Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz) > 0.4f) return R("SikunLabyrinthus");
+        if (SikunMask(n, wpx, wpz) > 0.08f) return R("SikunLabyrinthus");
         if (Belet.Metric(n, wpx, wpz) < 1.0f) return R("BeletDuneSea");
         // Uplands
         if (SegmentDist(wpx, wpz, MithrimA, MithrimB) < 420) return R("MithrimMontes");
@@ -2390,8 +2454,20 @@ public static partial class Generator
             return (Mayda.Cx + u * Mayda.A * c - v * Mayda.B * s, Mayda.Cz + u * Mayda.A * s + v * Mayda.B * c);
         }
         var ligeiaDeep = ArgMax((x, z) => Dist(x, z, LigeiaDeepAt.x, LigeiaDeepAt.z) < 200, Low);
-        // A lone mesa out on the worn eastern margin of the labyrinth
-        var remnant = ArgMax((x, z) => Dist(x, z, -700, -1300) < 160, High);
+        // A lone butte out on the plain in front of the labyrinth's worn-back eastern escarpment: the point that
+        // stands highest over everything 75 m around it.
+        float Lone(int x, int z)
+        {
+            float ring = float.MinValue;
+            for (int a = 0; a < 12; a++)
+            {
+                int rx = Math.Clamp(x + (int)(75 * MathF.Cos(a * MathF.Tau / 12)), 0, N - 1);
+                int rz = Math.Clamp(z + (int)(75 * MathF.Sin(a * MathF.Tau / 12)), 0, N - 1);
+                ring = MathF.Max(ring, h[rx, rz]);
+            }
+            return h[x, z] - ring;
+        }
+        var remnant = ArgMax((x, z) => x > -900 && x < -300 && z > -1700 && z < -850, Lone);
 
         var list = new (string Key, string Name, string Desc, (float x, float z) At)[]
         {
@@ -2444,7 +2520,7 @@ public static partial class Generator
             ("MithrimPass", "Mithrim Pass",
                 "The one low gap through the Mithrim fold belt", pass),
             ("GanesaMacula", "Ganesa Macula",
-                "A broad, flat-topped dome rising from the plains", Ganesa),
+                "A round dome with a central pit, amid rugged hills", Ganesa),
             ("MaydaCliffs", "Mayda Cliffs",
                 "Sheer sea cliffs with rock stacks standing offshore", OnMayda(MaydaCliffsU, 0.92f)),
             ("MaydaRias", "Mayda Rias",
@@ -2452,7 +2528,7 @@ public static partial class Generator
             ("LigeiaDeep", "Ligeia Deep",
                 "A deep drowned trough on the floor of Ligeia Mare", ligeiaDeep),
             ("SikunRemnants", "Sikun Remnants",
-                "Lone mesas standing where the maze has worn away", remnant),
+                "Lone buttes left standing as the plateau wore back", remnant),
         };
 
         var pois = new List<Poi>();
@@ -2541,7 +2617,10 @@ public static partial class Generator
         return list;
     }
 
-    /// Levels a disc of the given radius to the median height of its centre, blending out at the edge.
+    /// Levels a disc to the median height of its centre. The flat core reaches 0.6 of the radius (at least 24 m);
+    /// past it the ground is cut or filled to at most PadBankSlope, so the bank runs out into the hillside wherever
+    /// it meets it. On a flank that makes a bench cut into the slope with a talus bank below, not a disc standing
+    /// on walls: a fixed-width blend left Doom Mons Flank's pad on 18 m walls at 60 degrees.
     static void Pad(float[,] h, float wx, float wz, float radius)
     {
         int cx = (int)wx + Half, cz = (int)wz + Half, r = (int)radius;
@@ -2551,14 +2630,25 @@ public static partial class Generator
                 if (dx * dx + dz * dz <= r * r / 4) core.Add(h[cx + dx, cz + dz]);
         core.Sort();
         float target = core[core.Count / 2];
-        for (int dx = -r; dx <= r; dx++)
-            for (int dz = -r; dz <= r; dz++)
+        float flat = Math.Max(radius * 0.6f, 24), bank = MathF.Tan(PadBankSlope * MathF.PI / 180f);
+        const int reach = 160; // far enough for any bank to meet the ground; checked below
+        for (int dx = -reach; dx <= reach; dx++)
+            for (int dz = -reach; dz <= reach; dz++)
             {
                 float d = MathF.Sqrt(dx * dx + dz * dz);
-                if (d > radius) continue;
-                h[cx + dx, cz + dz] = Lerp(h[cx + dx, cz + dz], target, Smoothstep(radius, Math.Max(radius * 0.6f, 24), d));
+                if (d > reach) continue;
+                int x = cx + dx, z = cz + dz;
+                // The bank steepens over its first 8 m, so the pad's edge is a rounded lip rather than a crease.
+                float e = MathF.Max(0, d - flat), rise = bank * (e < 8 ? e * e / 16 : e - 4);
+                float v = Math.Clamp(h[x, z], target - rise, target + rise);
+                if (d > reach - 2 && MathF.Abs(v - h[x, z]) > 0.01f)
+                    throw new InvalidOperationException($"spawn pad bank at ({wx},{wz}) does not meet the ground within {reach} m");
+                h[x, z] = v;
             }
     }
+
+    /// Steepest cut or fill round a spawn pad, in degrees: talus, well under the 55 degree cap.
+    const float PadBankSlope = 40;
 
     static List<Spawn> FindSpawns(float[,] h, Image mission, List<SpawnSite> sites)
     {
@@ -2689,7 +2779,7 @@ public static partial class Generator
                     img[x, y, c] = mini[x, y, c] * 0.7f + named[x, y, c] * 0.3f;
             }
         // Doubled map with numbered markers (spawns S1.., POIs 1..) and a legend panel on the right.
-        const int scale = 2, mapPx = 512 * scale, panelW = 470, line = 19;
+        const int scale = 2, mapPx = 512 * scale, panelW = 470, line = 18;
         var outImg = new Image(mapPx + panelW, mapPx, 3);
         for (int y = 0; y < mapPx; y++)
             for (int x = 0; x < mapPx + panelW; x++)
@@ -2738,6 +2828,24 @@ public static partial class Generator
         ly += 12;
         Heading("POINTS OF INTEREST");
         for (int i = 0; i < pois.Count; i++) Entry($"{i + 1}", pois[i].Name, poiCol);
+        ly += 12;
+        // the map is tinted by the named region colour; a swatch of each tint, over the mean ground colour
+        var ground = new float[3];
+        for (int y = 0; y < 512; y++)
+            for (int x = 0; x < 512; x++)
+                for (int c = 0; c < 3; c++) ground[c] += mini[x, y, c] / (512 * 512);
+        void Swatch(NamedRegion r, string name)
+        {
+            float[] col = { r.R / 255f, r.G / 255f, r.B / 255f };
+            for (int y = ly; y < ly + 14; y++)
+                for (int x = lx0; x < lx0 + 32; x++)
+                    for (int c = 0; c < 3; c++) outImg[x, y, c] = ground[c] * 0.7f + col[c] * 0.3f;
+            PixelFont.Draw(outImg, lx0 + 48, ly, Fit(name), 2, white);
+            ly += line;
+        }
+        Heading("NAMED REGIONS");
+        foreach (var r in NamedRegions) Swatch(r, r.Name);
+        Swatch(Outlands[0], "OUTLANDS (GREYS)");
         ly += 12;
         PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
         return outImg;

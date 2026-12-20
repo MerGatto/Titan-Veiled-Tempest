@@ -89,6 +89,25 @@ namespace TitanVT
             return a + (b - a) * t + (d - b) * s;
         }
 
+        /// Highest surface (m) anywhere over the world rectangle (minX..maxX, minZ..maxZ), or NaN where it has
+        /// no sea. At never reads higher there: it only blends the levels of the vertices around a point, and
+        /// this looks at every vertex any point of the rectangle uses.
+        public float MaxLevelIn(float minX, float minZ, float maxX, float maxZ)
+        {
+            int last = Size - 1;
+            int x0 = Clamp((int)Math.Floor((minX - OriginX) / Cell), 0, last), x1 = Clamp((int)Math.Ceiling((maxX - OriginX) / Cell), 0, last);
+            int z0 = Clamp((int)Math.Floor((minZ - OriginZ) / Cell), 0, last), z1 = Clamp((int)Math.Ceiling((maxZ - OriginZ) / Cell), 0, last);
+            if (maxX < OriginX || maxZ < OriginZ || minX > OriginX + last * Cell || minZ > OriginZ + last * Cell) return float.NaN;
+            float max = float.NaN;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float level = _levels[z * Size + x];
+                    if (!float.IsNaN(level) && !(level <= max)) max = level;
+                }
+            return max;
+        }
+
         /// Lowest original ground (m) in the 2 m column over world (x, z), or -infinity if not known. Digging only
         /// lowers the ground, so ground at or above the sea level there means the column is bank, not sea: the
         /// level field runs flat for up to one vertex spacing onto the shore.

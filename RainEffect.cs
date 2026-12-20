@@ -62,6 +62,8 @@ namespace TitanVT
         // and windows) and drops that strayed into any room are removed.
         private bool _sheltered;
         private ParticleSystem.Particle[] _particles;
+        // Frames in a row the drops have been drawn (their renderer bounds are current).
+        private int _shownFrames;
         private ParticleSystem.EmitParams _splashEmit = new ParticleSystem.EmitParams { applyShapeToPosition = true };
 
         private void Update()
@@ -114,6 +116,7 @@ namespace TitanVT
             bool submerged = MethaneTint.Submerged(camera.transform.position);
             _rainRenderer.enabled = !submerged;
             _splashRenderer.enabled = !submerged;
+            _shownFrames = submerged ? 0 : _shownFrames + 1;
             if (submerged)
                 SetOverlayEnabled(false);
             else
@@ -281,32 +284,94 @@ namespace TitanVT
         private void CullDrops(RoomController rooms, bool sea)
         {
             int count = _rain.particleCount;
-            if ((rooms == null && !sea) || count == 0)
+            if (count == 0)
+                return;
+            // Only the sea under the drops matters: the highest surface below where they are now (the bounds
+            // are from the last simulation step, so pad them by more than a drop falls in a frame). Off the sea,
+            // and outdoors, the drops are not read back at all.
+            float seaTop = float.NaN;
+            if (sea)
+            {
+                Bounds drops = _rainRenderer.bounds;
+                drops.Expand(2f * DropBoundsPadding);
+                // A hidden renderer may not keep its bounds up to date: until it has been drawn for a frame
+                // again, check every drop against the sea.
+                bool boundsValid = _shownFrames >= 2;
+                seaTop = boundsValid ? SeaLevel.MaxLevelIn(drops) : float.PositiveInfinity;
+                if (boundsValid && drops.min.y >= seaTop)
+                    seaTop = float.NaN;
+            }
+            bool checkSea = !float.IsNaN(seaTop);
+            if (rooms == null && !checkSea)
                 return;
             if (_particles == null || _particles.Length < _rain.main.maxParticles)
                 _particles = new ParticleSystem.Particle[_rain.main.maxParticles];
             count = _rain.GetParticles(_particles, count);
 
+            float now = Time.time;
             bool changed = false;
             for (int i = 0; i < count; i++)
             {
                 Vector3 position = _particles[i].position;
                 // SeaLevel.At, not WetAt: it runs flat a little onto the shore, but there the ground stops the
                 // drop first, and it skips the ground lookup for each of thousands of drops.
-                float level = sea ? SeaLevel.At(position) : float.NaN;
+                float level = checkSea && position.y < seaTop ? SeaLevel.At(position) : float.NaN;
                 if (position.y < level)
                 {
                     position.y = level;
                     _splashEmit.position = position;
                     _splash.Emit(_splashEmit, Random.Range(1, 4));
                 }
-                else if (rooms == null || rooms.GetRoom(position) == null)
+                else if (rooms == null || !_roomCells.InRoom(rooms, position, now))
                     continue;
                 _particles[i].remainingLifetime = -1f;
                 changed = true;
             }
             if (changed)
                 _rain.SetParticles(_particles, count);
+        }
+
+        /// Metres the drop bounds are padded by on every side: well over a frame's fall at FallSpeed.
+        private const float DropBoundsPadding = 2f;
+
+        private readonly RoomCellCache _roomCells = new RoomCellCache();
+
+        /// Which 2 m cells near the camera are in a room, for the thousands of drops tested each frame while
+        /// sheltered: each cell is looked up in the game's room table once per RefreshSeconds, not once per drop
+        /// per frame. A room that is built or opened shows in the rain within that time.
+        /// Cells are the game's (WorldGrid: round((p - 1) / 2) per axis), kept in a ring around the camera
+        /// indexed by cell; an entry from another cell or out of date is looked up again.
+        private sealed class RoomCellCache
+        {
+            private const float RefreshSeconds = 0.5f;
+            private const int SizeXZ = 32, SizeY = 16;   // 64 x 32 x 64 m: all of the falling rain
+
+            private readonly long[] _keys = new long[SizeXZ * SizeY * SizeXZ];
+            private readonly float[] _expires = new float[SizeXZ * SizeY * SizeXZ];
+            private readonly bool[] _inRoom = new bool[SizeXZ * SizeY * SizeXZ];
+            private RoomController _rooms;
+
+            public bool InRoom(RoomController rooms, Vector3 position, float now)
+            {
+                if (!ReferenceEquals(rooms, _rooms))
+                {
+                    // Another world: forget every cell.
+                    _rooms = rooms;
+                    System.Array.Clear(_expires, 0, _expires.Length);
+                }
+                int x = Mathf.RoundToInt((position.x - 1f) * 0.5f);
+                int y = Mathf.RoundToInt((position.y - 1f) * 0.5f);
+                int z = Mathf.RoundToInt((position.z - 1f) * 0.5f);
+                long key = ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (long)(z & 0x1FFFFF);
+                int index = ((x & (SizeXZ - 1)) * SizeY + (y & (SizeY - 1))) * SizeXZ + (z & (SizeXZ - 1));
+                if (_keys[index] == key && _expires[index] > now)
+                    return _inRoom[index];
+                bool inRoom = rooms.GetRoom(position) != null;
+                _keys[index] = key;
+                _expires[index] = now + RefreshSeconds;
+                _inRoom[index] = inRoom;
+                return inRoom;
+            }
         }
 
         // --- Construction ---------------------------------------------------

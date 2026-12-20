@@ -69,6 +69,15 @@ namespace TitanVT
             return sea == null || !Active ? float.NaN : sea.At(position.x, position.z);
         }
 
+        /// Highest surface (m) over a world-space box's x/z footprint, or NaN where there is no sea (see SeaGrid.MaxLevelIn).
+        public static float MaxLevelIn(Bounds bounds)
+        {
+            var sea = _sea;
+            if (sea == null || !Active) return float.NaN;
+            Vector3 min = bounds.min, max = bounds.max;
+            return sea.MaxLevelIn(min.x, min.z, max.x, max.z);
+        }
+
         /// Lowest original ground (m) in the 2 m column over a point (the game's atmosphere cells), or -infinity if
         /// not known (see SeaGrid.Ground). Safe from worker threads.
         public static float Ground(Vector3 position)
