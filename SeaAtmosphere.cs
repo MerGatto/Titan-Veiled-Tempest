@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
@@ -271,7 +272,16 @@ namespace TitanVT
         /// Whether an atmosphere is sea: a local sea cell, or one of the shared ones untouched sea cells read
         /// (slot 0 of _readOnly is unused, hence > 0).
         public static bool IsSea(Atmosphere atmosphere) =>
-            SeaCellFill(atmosphere) > 0f || (Enabled && Array.IndexOf(_readOnly, atmosphere) > 0);
+            SeaCellFill(atmosphere) > 0f || IsSeaReadOnly(atmosphere);
+
+        /// Whether an atmosphere is one of the shared ones untouched sea cells read.
+        public static bool IsSeaReadOnly(Atmosphere atmosphere) =>
+            Enabled && atmosphere != null && atmosphere.Mode == AtmosphereHelper.AtmosphereMode.Global
+            && Array.IndexOf(_readOnly, atmosphere) > 0;
+
+        /// `share` of the gas an untouched sea cell holds: its nitrogen pocket, at the sea's temperature.
+        public static GasMixture SeaGas(Atmosphere readOnly, double share) =>
+            SeaMatter(MoleQuantity.Zero, readOnly.GasMixture.Nitrogen.Quantity * share);
 
         /// Whether liquid would move from one sea cell to another. The game moves liquid between neighbouring
         /// cells every tick (down into the cell below, and level with the cells beside), but Settle already sets
@@ -395,6 +405,81 @@ namespace TitanVT
     public static class AtmosphereHelper_DrainLiquids_Patch
     {
         public static bool Prefix(Atmosphere fromAtmos, Atmosphere toAtmos) => !SeaAtmosphere.SeaToSea(fromAtmos, toAtmos);
+    }
+
+    /// A local cell mixing with an untouched sea neighbour takes the sea's gas, not the planet's air. The game takes
+    /// a global neighbour's share as a full cell of planet air (TakeGlobalMoles): ~1100 mol meant for 8000 L of gas.
+    /// A sea cell's gas is a 40 L pocket, so every tick it was crammed with tens of mol more than it holds, up to
+    /// ~1 MPa. It then never matched the sea (Atmosphere.IsCloseToGlobal): the game never retired it, and cloned its
+    /// untouched neighbours, which did the same. Touched sea spread through the sea and stayed (13k+ cells).
+    [HarmonyPatch(typeof(Atmosphere), "TakeAtmospherePortion")]
+    [UsedImplicitly]
+    public static class Atmosphere_TakeAtmospherePortion_Patch
+    {
+        static readonly AccessTools.FieldRef<Atmosphere, VolumeLitres> MixVolume =
+            AccessTools.FieldRefAccess<Atmosphere, VolumeLitres>("_totalMixInWorldVolume");
+        static readonly AccessTools.FieldRef<Atmosphere, GasMixture> MixGas =
+            AccessTools.FieldRefAccess<Atmosphere, GasMixture>("_totalMixInWorldGasMix");
+
+        public static bool Prefix(Atmosphere __instance, Atmosphere atmosphere, double takeScalar, VolumeLitres gasVolume)
+        {
+            if (!SeaAtmosphere.IsSeaReadOnly(atmosphere)) return true;
+            MixVolume(__instance) += gasVolume;
+            MixGas(__instance).Add(SeaAtmosphere.SeaGas(atmosphere, takeScalar));
+            return false;
+        }
+    }
+
+    /// The other half of mixing with an untouched sea neighbour: what the mix gives it goes back into the sea, not
+    /// into the planet's air (GiveToGlobal). The sea gave it (see the TakeAtmospherePortion patch); the planet's
+    /// budget would otherwise slowly fill with the sea's nitrogen.
+    [HarmonyPatch(typeof(Atmosphere), "GiveAtmospheresMixInWorld")]
+    [UsedImplicitly]
+    public static class Atmosphere_GiveAtmospheresMixInWorld_Patch
+    {
+        /// The neighbour the loop is giving to now (the one it just asked IsGlobalAtmosphere). Per worker thread.
+        [ThreadStatic] static Atmosphere _target;
+
+        static Atmosphere Note(Atmosphere atmosphere)
+        {
+            _target = atmosphere;
+            return atmosphere;
+        }
+
+        static void Give(GasMixture gas)
+        {
+            if (SeaAtmosphere.IsSeaReadOnly(_target)) return;
+            PlanetaryAtmosphereSimulation.GiveToGlobal(gas);
+        }
+
+        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var isGlobal = AccessTools.PropertyGetter(typeof(Atmosphere), nameof(Atmosphere.IsGlobalAtmosphere));
+            var giveToGlobal = AccessTools.Method(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.GiveToGlobal));
+            var note = AccessTools.Method(typeof(Atmosphere_GiveAtmospheresMixInWorld_Patch), nameof(Note));
+            var give = AccessTools.Method(typeof(Atmosphere_GiveAtmospheresMixInWorld_Patch), nameof(Give));
+            var codes = new List<CodeInstruction>(instructions);
+            int noted = 0, replaced = 0;
+            for (int i = 0; i < codes.Count; i++)
+            {
+                if (codes[i].Calls(isGlobal))
+                {
+                    var call = new CodeInstruction(OpCodes.Call, note);
+                    codes[i].MoveLabelsTo(call);
+                    codes.Insert(i++, call);
+                    noted++;
+                }
+                else if (codes[i].Calls(giveToGlobal))
+                {
+                    codes[i].opcode = OpCodes.Call;
+                    codes[i].operand = give;
+                    replaced++;
+                }
+            }
+            if (noted != 1 || replaced != 1)
+                throw new InvalidOperationException($"GiveAtmospheresMixInWorld changed ({noted} IsGlobalAtmosphere, {replaced} GiveToGlobal)");
+            return codes;
+        }
     }
 
     /// A cell's wind pushes everything in it, the player included. It is written by the cell's own mix and also
