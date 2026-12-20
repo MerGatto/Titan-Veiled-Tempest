@@ -474,7 +474,8 @@ public static partial class Generator
 
         Log("textures");
         Png.Write(Path.Combine(textures, "titan_minimap.png"), Minimap(height));
-        Png.Write(Path.Combine(textures, "titan_colormap.png"), Colormap(noise, height, sand));
+        var colormap = Colormap(noise, height, sand);
+        Png.Write(Path.Combine(textures, "titan_colormap.png"), colormap);
         Png.Write(Path.Combine(textures, "titan_normal.png"), NormalMap(height));
 
         Log("regions");
@@ -521,6 +522,8 @@ public static partial class Generator
 
         ExportForGameImporter(raw, types, preview);
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
+        Png.Write(Path.Combine(preview, "colormap_mohini.png"), ColormapCrop(colormap, 900, 150, 640));
+        Png.Write(Path.Combine(preview, "colormap_tui.png"), ColormapCrop(colormap, -1650, -100, 380));
         Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
         Png.Write(Path.Combine(preview, "named_regions.png"), NamedRegionPreview(height, water, named, spawns));
         // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
@@ -1256,22 +1259,37 @@ public static partial class Generator
         return h + dome;
     }
 
-    static float ApplyFlow(Noise n, Flow f, float h, float wx, float wz)
+    /// Footprint of a flow at (wx, wz): 0 outside, 1 on its body, with the lobed margin in between.
+    static float FlowMask(Noise n, Flow f, float wx, float wz, out float along, out float across, out float prog, out float w)
     {
+        along = across = prog = w = 0;
         float dx = wx - f.X, dz = wz - f.Z;
         float reach = f.Length + f.HalfWidth * 1.6f;
-        if (dx * dx + dz * dz > reach * reach) return h;
+        if (dx * dx + dz * dz > reach * reach) return 0;
         float a = f.AngleDeg * MathF.PI / 180f, ca = MathF.Cos(a), sa = MathF.Sin(a);
-        float along = dx * ca + dz * sa;
-        float across = -dx * sa + dz * ca + 0.25f * f.HalfWidth * n.Perlin(along / 150f + f.Id * 9, f.Id * 1.7f);
-        if (along < 0) return h;
-        float prog = along / f.Length;
-        float w = f.HalfWidth * (0.35f + 0.65f * Smoothstep(0, 0.6f, prog));
+        along = dx * ca + dz * sa;
+        across = -dx * sa + dz * ca + 0.25f * f.HalfWidth * n.Perlin(along / 150f + f.Id * 9, f.Id * 1.7f);
+        if (along < 0) return 0;
+        prog = along / f.Length;
+        w = f.HalfWidth * (0.35f + 0.65f * Smoothstep(0, 0.6f, prog));
         float tip = f.Length - w;
         float m = along > tip ? MathF.Sqrt(Sq((along - tip) / w) + Sq(across / w)) : MathF.Abs(across) / w;
         // Lobed margins, raggedest at the front where the flow broke out in toes
         m /= 1 + (0.15f + 0.2f * prog) * n.Fbm(along / 60f + f.Id * 3, across / 60f, 3);
-        float mask = Smoothstep(1.0f, 0.75f, m) * Smoothstep(0, 0.25f, prog);
+        return Smoothstep(1.0f, 0.75f, m) * Smoothstep(0, 0.25f, prog);
+    }
+
+    /// How much of (wx, wz) is covered by frozen slush from any cryovolcanic flow, 0..1.
+    static float SlushCover(Noise n, float wx, float wz)
+    {
+        float c = 0;
+        foreach (var f in Flows) c = MathF.Max(c, FlowMask(n, f, wx, wz, out _, out _, out _, out _));
+        return c;
+    }
+
+    static float ApplyFlow(Noise n, Flow f, float h, float wx, float wz)
+    {
+        float mask = FlowMask(n, f, wx, wz, out float along, out float across, out float prog, out float w);
         if (mask <= 0) return h;
         // Thin near the vent, thick at the front; curved pressure ridges, convex downstream
         float thick = f.Thickness * (0.35f + 0.9f * Smoothstep(0.1f, 0.9f, prog)) * (0.85f + 0.15f * n.Fbm(wx / 80f, wz / 80f, 2));
@@ -1742,7 +1760,7 @@ public static partial class Generator
     // ------------------------------------------------------------------ surface
 
     /// Surface band node type per column: Crust (rock detail set) on slopes, Dirt (ground detail set)
-    /// on sand and lakebeds, both in between. Macro is always set so the macro textures apply.
+    /// on sand, lakebeds and slush flows, both in between. Macro is always set so the macro textures apply.
     /// Ground under liquid always has Crust as well: the game gives a 32 m vein cluster its surface ore sets
     /// (Surface Value="true", the sea floor and river bed deposits among them) only where some voxel in it has
     /// the Crust flag, so a sea floor of Dirt alone got no surface ore, and the deeper the floor, the fewer
@@ -1754,7 +1772,9 @@ public static partial class Generator
         {
             for (int z = 0; z < N; z++)
             {
-                float rock = Slope(h, x, z) * 1.6f + 0.35f * n.Fbm((x - Half) / 250f, (z - Half) / 250f, 3) - sand[x, z] * 0.8f;
+                // Slush flows are smooth ice like the sand set; only their steep fronts and ridges stay rock.
+                float rock = Slope(h, x, z) * 1.6f + 0.35f * n.Fbm((x - Half) / 250f, (z - Half) / 250f, 3) - sand[x, z] * 0.8f
+                    - SlushCover(n, x - Half, z - Half) * 0.6f;
                 t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
                 if (Water.SurfaceAt(water, x - Half, z - Half) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
             }
@@ -1791,7 +1811,8 @@ public static partial class Generator
 
     /// Macro albedo, 1 m per pixel, in the same dark 0..0.125 range as the tuned Europa-based map:
     /// brighter on sand and lakebeds, darker on rock. Each terrain class gets a hue around that brightness:
-    /// warm grey rock, tan plains, darker red-brown dune sand, pale yellowish evaporite on lakebeds.
+    /// warm grey rock, tan plains, darker red-brown dune sand, pale yellowish evaporite on lakebeds,
+    /// pale grey ice on the cryovolcanic slush flows.
     /// Dithered, because the whole map only spans 32 of the 256 levels.
     static Image Colormap(Noise n, float[,] h, float[,] sand)
     {
@@ -1824,12 +1845,39 @@ public static partial class Generator
                 float drift = 0.06f * n.Fbm(wx / 700f + 31, wz / 700f - 17, 3);
                 tr *= 1 + drift; tb *= 1 - drift;
 
+                // Frozen slush from the cryovolcanoes: paler, greyer water ice, mottled, fading out at the lobed
+                // margins. Steep fronts and pressure ridges keep some of the rock colour.
+                float slush = SlushCover(n, wx, wz) * (1 - 0.4f * rock);
+                if (slush > 0)
+                {
+                    float vs = 0.128f + 0.008f * n.Fbm(wx / 45f + 7, wz / 45f - 11, 3); // near the map's 0.14 ceiling, so it shows in game
+                    v = Lerp(v, vs, slush);
+                    tr = Lerp(tr, 1.00f, slush);
+                    tg = Lerp(tg, 1.00f, slush);
+                    tb = Lerp(tb, 1.03f, slush);
+                }
+
                 float dither = (DitherHash(px, py) - 0.5f) / 255f;
                 img[px, py, 0] = Math.Clamp(v * tr + dither, 0, 0.14f);
                 img[px, py, 1] = Math.Clamp(v * tg + dither, 0, 0.14f);
                 img[px, py, 2] = Math.Clamp(v * tb + dither, 0, 0.14f);
             }
         });
+        return img;
+    }
+
+    /// Square of the macro colormap around world (cx, cz), brightened 7x so its dark 0..0.14 range is visible.
+    static Image ColormapCrop(Image map, float cx, float cz, int half)
+    {
+        int size = map.Width, scale = N / size;
+        var img = new Image(2 * half / scale, 2 * half / scale, 3);
+        for (int py = 0; py < img.Height; py++)
+            for (int px = 0; px < img.Width; px++)
+            {
+                int mx = Math.Clamp((int)((cx - half + Half) / scale) + px, 0, size - 1);
+                int my = Math.Clamp(size - 1 - (int)((cz + half + Half) / scale) + py, 0, size - 1);
+                for (int c = 0; c < 3; c++) img[px, py, c] = Math.Min(1, map[mx, my, c] * 7);
+            }
         return img;
     }
 
