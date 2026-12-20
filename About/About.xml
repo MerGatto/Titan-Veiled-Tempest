@@ -96,7 +96,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [/list]
 
 [b]StationeersLaunchPad is now required:[/b] the weather and the methane seas depend on it.
-[b]This is a new Workshop item.[/b] The original Titan: Veiled Tempest item stays as it was, for the saves made with it. Start a new world here: old saves don't carry over to the new map.
+[b]Start a new world[/b] to play the new map. Older saves were made on the old terrain and won't match it.
 </ChangeLog>
   <Tags>
     <Tag>World Settings</Tag>
@@ -104,4 +104,5 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
     <Tag>Start Conditions</Tag>
     <Tag>StationeersLaunchPad</Tag>
   </Tags>
+  <WorkshopHandle>3418110764</WorkshopHandle>
 </ModMetadata>
