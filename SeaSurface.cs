@@ -44,12 +44,14 @@ namespace TitanVT
         const float SwapTime = 1.5f, TurnAbove = 10f;
         /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
         /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
-        /// points at the sun; searched in GlintStep m steps out to GlintReach m) and ask the game's voxel terrain
-        /// whether ground blocks the sun from GlintLift m above it, as solar panels do. Then the sea's layer is
+        /// points at the sun; searched in GlintStep m steps out to GlintReach m) and walk the game's voxel terrain
+        /// toward the sun from GlintLift m above it, out to SunReach m or TerrainTop m high, for ground (density
+        /// above Solid, as the game tests voxels). If it is blocked, the sea's layer is
         /// taken out of the sun light's culling mask: no sun glint (and no sun on the near-black albedo), sky
         /// reflections stay. The Standard shader's _SPECULARHIGHLIGHTS_OFF keyword did nothing in game (deferred
         /// lighting computes the sun's specular in its own pass, or the variant is not in the build).
         const float SunCheckEvery = 0.1f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
+        const float SunStep = 2f, SunReach = 4000f, TerrainTop = 1000f, Solid = 127f / 255f;
 
         Material _material;
         /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
@@ -62,7 +64,7 @@ namespace TitanVT
         Vector2 _broadOffset, _fineOffset;
         /// Seconds to the next sun check, and whether the sun's highlight is off now.
         float _sunCheckIn;
-        bool _sunBlocked;
+        Glint _glint = Glint.Clear;
         /// The sea's layer: Unity's built-in Water layer, which the game leaves unused, so the sun can skip the
         /// sea alone. CheckSun makes sure the main camera draws it. -1 while not chosen; 0 (Default) when there
         /// is no such layer, and then the glint stays.
@@ -177,11 +179,12 @@ namespace TitanVT
             _sunCheckIn = SunCheckEvery;
             var sun = OrbitalSimulation.WorldSun;
             if (sun == null) return;
-            bool blocked = SunBlockedAtGlint();
-            if (blocked != _sunBlocked)
+            var glint = SunAtGlint();
+            bool blocked = glint == Glint.Blocked;
+            if (glint != _glint)
             {
-                _sunBlocked = blocked;
-                Debug.Log("[TitanVT] sea sun glint " + (blocked ? "hidden: terrain blocks the sun" : "shown"));
+                _glint = glint;
+                Debug.Log("[TitanVT] sea sun glint: " + glint);
             }
             // Every check, not only on a change: the game sets the sun's mask anew when a world loads.
             int mask = blocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
@@ -210,14 +213,12 @@ namespace TitanVT
             return true;
         }
 
-        /// True when terrain hides the sun from the spot where it glints on the sea. False when unsure (no
-        /// terrain, sun down, no sea along the mirrored view).
-        static bool SunBlockedAtGlint()
+        /// Whether terrain hides the sun from the spot where it glints on the sea, or why that is not known.
+        static Glint SunAtGlint()
         {
-            var terrain = VoxelTerrain.Instance;
-            if (terrain == null || VoxelTerrain.Octree == null) return false;
+            if (VoxelTerrain.Octree == null) return Glint.NoTerrain;
             var sun = OrbitalSimulation.WorldSunVector;
-            if (sun.y <= 0f) return false;
+            if (sun.y <= 0f) return Glint.SunDown;
             sun.Normalize();
 
             // The mirrored view: down at the sun's elevation, toward the sun. TerrainCurvature is fresh (Bend).
@@ -238,10 +239,31 @@ namespace TitanVT
                     continue;
                 }
                 flat.y += GlintLift;
-                return terrain.OctreeRaycast(flat, sun);
+                return Blocked(flat, sun, from) ? Glint.Blocked : Glint.Clear;
+            }
+            return Glint.NoSea;
+        }
+
+        /// Walks from start toward the sun as the camera sees it: distant ground is drawn bent down, so each
+        /// sample sits at the ray's height plus the drop there. Steps grow with distance (SunStep m near, about
+        /// 1 % of the distance far). The game's own OctreeRaycast gives up after 500 octree nodes, which a ray
+        /// skimming low over the ground uses up long before a distant hill.
+        static bool Blocked(Vector3 start, Vector3 sun, Vector3 from)
+        {
+            float startY = start.y - TerrainCurvature.Drop(start, from);
+            var octree = VoxelTerrain.Octree;
+            for (float t = SunStep; t <= SunReach; t += Mathf.Max(SunStep, t * 0.01f))
+            {
+                var p = start + sun * t;
+                p.y = startY + sun.y * t + TerrainCurvature.Drop(p, from);
+                if (p.y > TerrainTop) return false;
+                if (octree.OutsideBounds(VoxelTerrain.WorldToOctreeSpace(p, VoxelConstants.OriginOffsetInt))) return false;
+                if (VoxelTerrain.GetDensityWorldSpace(p) > Solid) return true;
             }
             return false;
         }
+
+        enum Glint { Clear, Blocked, NoSea, SunDown, NoTerrain }
 
         /// The weather's wind, 0..1 of FullWind, while an event is running; 0 between events.
         static float WeatherWind()
