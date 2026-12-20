@@ -2058,7 +2058,7 @@ public static partial class Generator
             ("WinnipegPits", "Winnipeg Lacus",
                 "Crater lakes, maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
-                "Deepest point of Kraken Mare, 35 m under methane", deep),
+                "Deepest point of Kraken Mare, far under the methane", deep),
             ("ThroatOfKraken", "Throat of Kraken",
                 "Shallow strait joining Kraken's two basins", throat),
             ("MaydaInsula", "Mayda Insula",
@@ -2090,7 +2090,7 @@ public static partial class Generator
             ("MaydaRias", "Mayda Rias",
                 "River valleys drowned by the rising sea", OnMayda(0.3f, -0.95f)),
             ("LigeiaDeep", "Ligeia Deep",
-                "A drowned trough, 25 m down through clear methane", ligeiaDeep),
+                "A drowned trough, its floor glimpsed through clear methane", ligeiaDeep),
             ("SikunRemnants", "Sikun Remnants",
                 "Lone mesas where the maze has worn away", remnant),
         };
