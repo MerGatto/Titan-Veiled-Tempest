@@ -680,8 +680,7 @@ public static partial class Generator
         // Belet: linear dunes of hydrocarbon grains over a flat plain, crests running roughly east-west. Short
         // and criss-crossed in the west, long with wide flat interdunes in the east (Dragonfly's fields), one
         // megadune at Belet Crest. The Sikun maze stands clear of it.
-        float eb = Belet.Metric(n, wpx, wpz);
-        float md = Smoothstep(1.0f, 0.65f, eb) * (1 - sw);
+        float md = DuneCover(n, wpx, wpz);
         if (md > 0)
         {
             h = Lerp(h, 74 + 3 * n.Fbm(wx / 700f, wz / 700f, 3), md * 0.85f);
@@ -1279,6 +1278,14 @@ public static partial class Generator
         return Smoothstep(1.0f, 0.75f, m) * Smoothstep(0, 0.25f, prog);
     }
 
+    /// How much of the Belet dune field covers a point, 0..1, in BaseHeight's warped coordinates (wpx, wpz).
+    /// The Sikun maze in the south-west stands clear of it.
+    static float DuneCover(Noise n, float wpx, float wpz)
+    {
+        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
+        return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * (1 - sw);
+    }
+
     /// How much of (wx, wz) is covered by frozen slush from any cryovolcanic flow, 0..1.
     static float SlushCover(Noise n, float wx, float wz)
     {
@@ -1772,11 +1779,18 @@ public static partial class Generator
         {
             for (int z = 0; z < N; z++)
             {
+                float wx = x - Half, wz = z - Half;
+                // In the dune field the slope counts for less, so dune flanks keep the sand set and only the
+                // steepest megadune faces turn mixed. Sand elsewhere (dry seabeds) keeps
+                // its rocky terrace scarps. Capped by sand so a sea or island drawn over the dunes wins.
+                float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
+                float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
+                float dune = MathF.Min(sand[x, z], DuneCover(n, wpx, wpz));
                 // Slush flows are smooth ice like the sand set; only their steep fronts and ridges stay rock.
-                float rock = Slope(h, x, z) * 1.6f + 0.35f * n.Fbm((x - Half) / 250f, (z - Half) / 250f, 3) - sand[x, z] * 0.8f
-                    - SlushCover(n, x - Half, z - Half) * 0.6f;
+                float rock = Slope(h, x, z) * 1.6f * (1 - 0.6f * dune) + 0.35f * n.Fbm(wx / 250f, wz / 250f, 3) - sand[x, z] * 0.8f
+                    - SlushCover(n, wx, wz) * 0.6f;
                 t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
-                if (Water.SurfaceAt(water, x - Half, z - Half) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
+                if (Water.SurfaceAt(water, wx, wz) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
             }
         });
         return t;
