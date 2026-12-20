@@ -96,10 +96,10 @@
         <Description Key="TitanVTSpawnDragonflyFieldsDescription"/>
         <Position x="880" y="-1170"/>
       </StartLocation>
-      <StartLocation Id="TitanVTSpawnHuygensRest">
-        <Name Key="TitanVTSpawnHuygensRestName"/>
-        <Description Key="TitanVTSpawnHuygensRestDescription"/>
-        <Position x="380" y="-180"/>
+      <StartLocation Id="TitanVTSpawnDoomFlank">
+        <Name Key="TitanVTSpawnDoomFlankName"/>
+        <Description Key="TitanVTSpawnDoomFlankDescription"/>
+        <Position x="275" y="395"/>
       </StartLocation>
 
       <RegionSet Id="TitanVTPlayableBounds">

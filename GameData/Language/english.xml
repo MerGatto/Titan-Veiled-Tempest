@@ -69,12 +69,12 @@
         <Value>Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, within reach of Selk and Soi craters.</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnHuygensRestName</Key>
-        <Value>Huygens Rest</Value>
+        <Key>TitanVTSpawnDoomFlankName</Key>
+        <Value>Doom Mons Flank</Value>
       </Record>
       <Record>
-        <Key>TitanVTSpawnHuygensRestDescription</Key>
-        <Value>The cobble-strewn floodplain where the Huygens probe came to rest, with Soi Crater to the east.</Value>
+        <Key>TitanVTSpawnDoomFlankDescription</Key>
+        <Value>A bench on the west flank of Doom Mons between frozen slush flows, the summit caldera above and the Winnipeg pits below.</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionMithrimMontesName</Key>

@@ -2514,8 +2514,10 @@ public static partial class Generator
         new("DragonflyFields", "Dragonfly Fields",
             "Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, within reach of Selk and Soi craters.",
             880, -1170, 40),
-        new("HuygensRest", "Huygens Rest",
-            "The cobble-strewn floodplain where the Huygens probe came to rest, with Soi Crater to the east.", 380, -180, 40),
+        // West flank of Doom Mons, past the end of its short 192-degree lobe and between the long 160 and 218 lobes.
+        new("DoomFlank", "Doom Mons Flank",
+            "A bench on the west flank of Doom Mons between frozen slush flows, the summit caldera above and the Winnipeg pits below.",
+            275, 395, 36),
     };
 
     static List<SpawnSite> ResolveSpawnSites(float[,] raw)
