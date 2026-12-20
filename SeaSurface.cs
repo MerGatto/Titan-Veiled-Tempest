@@ -63,10 +63,12 @@ namespace TitanVT
         /// Seconds to the next sun check, and whether the sun's highlight is off now.
         float _sunCheckIn;
         bool _sunBlocked;
-        /// The sea's own layer: the lowest layer the game leaves unnamed (unused; the rain takes the highest).
+        /// The sea's own layer: the lowest layer the game leaves unnamed (unused; the rain takes the highest), or
+        /// a borrowed one (ChooseLayer).
         /// The main camera skips unused layers, so CheckSun adds it to the camera's mask. -1 while not chosen;
-        /// 0 (Default) when there is no free layer besides the rain's, and then the glint stays.
+        /// 0 (Default) when there is no layer to take, and then the glint stays.
         int _seaLayer = -1;
+        const string BorrowedLayer = "CharacterCreation";
 
         static SeaSurface _instance;
         MeshFilter _filter, _underFilter;
@@ -199,13 +201,21 @@ namespace TitanVT
                 if (lowest < 0) lowest = layer;
                 highest = layer;
             }
-            // The main camera skips the unused layers (3 in Stationeers); CheckSun adds the sea's back.
-            _seaLayer = lowest >= 0 && lowest != highest ? lowest : 0;
+            // The rain takes the highest unnamed layer; with no second one, borrow CharacterCreation, which only
+            // the character-creation model uses (as the rain does when it finds none). The main camera skips
+            // these layers; CheckSun adds the sea's back.
+            int borrowed = LayerMask.NameToLayer(BorrowedLayer);
+            _seaLayer = lowest >= 0 && lowest != highest ? lowest : borrowed > 0 && lowest >= 0 ? borrowed : 0;
             gameObject.layer = _seaLayer;
             _underFilter.gameObject.layer = _seaLayer;
-            Debug.Log(_seaLayer == 0
-                ? "[TitanVT] no free layer for the sea, its sun glint shows even behind hills"
-                : $"[TitanVT] sea on layer {_seaLayer}; camera renders {camera.actualRenderingPath}, sun mask 0x{OrbitalSimulation.WorldSun?.cullingMask ?? 0:X8}");
+            if (_seaLayer == 0)
+            {
+                var names = new string[32];
+                for (int layer = 0; layer < 32; layer++) names[layer] = layer + ":" + LayerMask.LayerToName(layer);
+                Debug.Log("[TitanVT] no free layer for the sea, its sun glint shows even behind hills. Layers: " + string.Join(", ", names));
+            }
+            else Debug.Log($"[TitanVT] sea on layer {_seaLayer} ('{LayerMask.LayerToName(_seaLayer)}'); camera renders " +
+                           $"{camera.actualRenderingPath}, mask 0x{camera.cullingMask:X8}, sun mask 0x{OrbitalSimulation.WorldSun?.cullingMask ?? 0:X8}");
             return true;
         }
 
