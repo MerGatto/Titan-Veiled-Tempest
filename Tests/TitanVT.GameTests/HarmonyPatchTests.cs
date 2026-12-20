@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,6 +9,8 @@ using System.Reflection;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.Inventory;
 using Assets.Scripts.Objects.Entities;
+using Assets.Scripts.Objects;
+using Assets.Scripts.Sound;
 using Weather;
 using Xunit;
 
@@ -169,7 +171,22 @@ public class HarmonyPatchTests
         new object[] { typeof(MovementController), MovementController_PhysicsUpdate_SwimPatch.IsGroundField, typeof(bool), false },
         new object[] { typeof(MovementController), MovementController_PhysicsUpdate_SwimPatch.NearGroundField, typeof(bool), false },
         new object[] { typeof(Jetpack), Jetpack_CalculateHeightEfficiency_Patch.HeightEfficiencyField, typeof(float), false },
+        new object[] { typeof(AtmosphericAudioHandler), AtmosphericAudioHandler_ManageWindAudio_Patch.StormField, typeof(StaticAudioSource), false },
+        new object[] { typeof(AtmosphericAudioHandler), AtmosphericAudioHandler_ManageWindAudio_Patch.StormShelteredField, typeof(StaticAudioSource), false },
     };
+
+    /// The submerged-radiator patch writes these through their private setters (by nameof, so only the setters
+    /// can go missing). Checked by plain reflection: AccessTools does not initialise on .NET 8.
+    [Theory]
+    [InlineData(nameof(RadiatorRotatable.SolarVisibility))]
+    [InlineData(nameof(RadiatorRotatable.HeatingEfficiency))]
+    public void RadiatorSetterExists(string property)
+    {
+        var info = typeof(RadiatorRotatable).GetProperty(property, BindingFlags.Public | BindingFlags.Instance);
+        Assert.True(info != null, $"RadiatorRotatable.{property} is gone");
+        Assert.Equal(typeof(float), info.PropertyType);
+        Assert.True(info.GetSetMethod(true) != null, $"RadiatorRotatable.{property} has no setter");
+    }
 
     /// No string literal naming a field is left in the mod's reflection calls: they all go through the
     /// constants above.

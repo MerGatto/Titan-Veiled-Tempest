@@ -1,8 +1,9 @@
-using Assets.Scripts.Objects;
+﻿using Assets.Scripts.Objects;
 using HarmonyLib;
 using JetBrains.Annotations;
 using Objects;
 using Objects.Electrical;
+using System;
 using UnityEngine;
 
 namespace TitanVT
@@ -77,6 +78,33 @@ namespace TitanVT
         public static void Postfix(SolarPanelArm __instance, ref float __result)
         {
             if (__result > 0f && __instance.Cells != null && SeaAtmosphere.IsUnder(__instance.Cells.position)) __result = 0f;
+        }
+    }
+    /// The same for a rotatable radiator: its sun rays find no collider on the sea surface either, so one wholly
+    /// under the sea kept its full solar heating. Its visibility and heating are only recalculated on the frames
+    /// the method reports true.
+    [HarmonyPatch(typeof(RadiatorRotatable), nameof(RadiatorRotatable.CalculateSolarEfficiency))]
+    [UsedImplicitly]
+    public static class RadiatorRotatable_CalculateSolarEfficiency_Patch
+    {
+        // Both properties have private setters (checked by Tests/TitanVT.GameTests).
+        internal static readonly Action<RadiatorRotatable, float> SolarVisibilitySetter = Setter(nameof(RadiatorRotatable.SolarVisibility));
+        internal static readonly Action<RadiatorRotatable, float> HeatingEfficiencySetter = Setter(nameof(RadiatorRotatable.HeatingEfficiency));
+
+        static Action<RadiatorRotatable, float> Setter(string property)
+        {
+            var setter = AccessTools.PropertySetter(typeof(RadiatorRotatable), property);
+            if (setter != null)
+                return AccessTools.MethodDelegate<Action<RadiatorRotatable, float>>(setter);
+            Debug.LogWarning($"[TitanVT] submerged radiators: no setter for RadiatorRotatable.{property}");
+            return null;
+        }
+
+        public static void Postfix(RadiatorRotatable __instance, bool __result)
+        {
+            if (!__result || !SeaStormShelter.Submerged(__instance)) return;
+            SolarVisibilitySetter?.Invoke(__instance, 0f);
+            HeatingEfficiencySetter?.Invoke(__instance, 0f);
         }
     }
 }
