@@ -1,7 +1,6 @@
 .vs/
 .cr/
 obj/
-ToxicTitan.VS.props
 bin/
 Tools/TerrainGen/preview/
 .claude/worktrees/
