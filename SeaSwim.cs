@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
@@ -86,6 +89,62 @@ namespace TitanVT
 
             if (accel != Vector3.zero)
                 body.AddForce(accel, ForceMode.Acceleration);
+        }
+    }
+
+    /// Walking in the sea is slower: the suit's speed multiplier is capped at WadeSpeed once the liquid is
+    /// chest deep, so a space suit (1.25) drops to 0.75 and a hazard suit (0.6) is not slowed further. The cap
+    /// eases in from the feet so stepping off the shore is not a sudden brake. Liquid methane is about half as
+    /// dense as water and thinner, hence a milder penalty than wading through water would be.
+    [HarmonyPatch(typeof(MovementController), MovementHandler)]
+    [UsedImplicitly]
+    public static class MovementController_MovementHandler_WadePatch
+    {
+        /// The private method that walks the player, read by name (checked by Tests/TitanVT.GameTests).
+        internal const string MovementHandler = "MovementHandler";
+        /// The suit getter whose result the walk speed is multiplied by.
+        internal const string SpeedGetter = "get_MovementSpeedMultiplier";
+        /// Fastest speed multiplier when chest deep.
+        const float WadeSpeed = 0.75f;
+        /// Depth of the feet below the surface (m) at which the cap is fully on.
+        const float FullDepth = 1.2f;
+
+        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var cap = AccessTools.Method(typeof(MovementController_MovementHandler_WadePatch), nameof(Cap));
+            bool afterGetter = false, done = false;
+            foreach (var code in instructions)
+            {
+                yield return code;
+                if (done) continue;
+                if (code.operand is MethodInfo m && m.Name == SpeedGetter)
+                    afterGetter = true;
+                // `Suit?.MovementSpeedMultiplier ?? 1f` goes through a float? temporary and ends in one float
+                // store: cap the value stored there.
+                else if (afterGetter && code.IsStloc() && code.operand is LocalBuilder local && local.LocalType == typeof(float))
+                {
+                    yield return LoadFrom(code);
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return new CodeInstruction(OpCodes.Call, cap);
+                    yield return new CodeInstruction(code.opcode, code.operand);
+                    done = true;
+                }
+            }
+            if (!done) Debug.LogWarning("[TitanVT] wading: suit speed not found in MovementController.MovementHandler, no underwater slowdown");
+        }
+
+        static CodeInstruction LoadFrom(CodeInstruction store) =>
+            new CodeInstruction(store.opcode == OpCodes.Stloc_S ? OpCodes.Ldloc_S : OpCodes.Ldloc, store.operand);
+
+        public static float Cap(float suitMultiplier, MovementController controller)
+        {
+            if (!SeaAtmosphere.Enabled) return suitMultiplier;
+            var human = controller.parentEntity;
+            if (human == null || human.Room != null) return suitMultiplier;
+            float depth = SeaLevel.Depth(human.Position);
+            if (depth <= 0f) return suitMultiplier;
+            float cap = Mathf.Lerp(1f, WadeSpeed, depth / FullDepth);
+            return Mathf.Min(suitMultiplier, cap);
         }
     }
 
