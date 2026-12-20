@@ -207,7 +207,7 @@ public static partial class Generator
     // a breach in the south-west rim (the real Elivagar runs off Menrva too). Mithrim's mountains back onto its
     // north-west rim.
     static readonly (float x, float z) Menrva = (-180, 1080);
-    const float MenrvaR = 400, MenrvaFloor = 120, MenrvaBreachDeg = 235;
+    const float MenrvaR = 400, MenrvaFloor = 78, MenrvaBreachDeg = 235;
 
     static readonly (float x, float z) HuygensAt = (380, -20);
 
@@ -219,8 +219,8 @@ public static partial class Generator
         new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f), (-820f, 160f) }, Liquid: 3, Sea: KrakenSea),
         new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) }, Liquid: 2, Into: 0),
         new(20, 18, new[] { (-2040f, 700f), (-1700f, 620f), (-1450f, 430f), (-1200f, 300f), (-960f, 260f) }, Liquid: 2, Into: 0),
-        // Elivagar Flumina: a braided river out of Menrva through its rim breach, feeding the same delta (dry, like the real one)
-        new(3.5f, 9, new[] { (-318f, 883f), (-410f, 752f), (-480f, 600f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
+        // Elivagar Flumina: a braided river rising just outside Menrva's rim breach, feeding the same delta (dry, like the real one)
+        new(3.5f, 9, new[] { (-467f, 670f), (-520f, 520f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
         // Down from Xanadu into Ligeia
         new(12, 18, new[] { (1780f, 560f), (1600f, 690f), (1460f, 800f), (1340f, 900f) }, Liquid: 2, Sea: LigeiaSea),
     };
@@ -1137,14 +1137,14 @@ public static partial class Generator
         float floor = MenrvaFloor + 8 * n.Fbm(wx / 220f + 8, wz / 220f, 3) + 4 * n.Fbm(wx / 60f - 3, wz / 60f + 7, 3)
                     + 6 * MathF.Max(0, n.Ridged(wx / 110f + 15, wz / 110f - 4, 3) - 0.35f)
                     - 6 * MathF.Exp(-Sq((r - 0.8f) / 0.1f));
-        h = Lerp(h, floor, Smoothstep(1.0f, 0.82f, r));
+        h = Lerp(h, floor, Smoothstep(1.0f, 0.8f, r));
         // Through the breach the floor runs out onto the plain.
         float outside = Smoothstep(0.9f, 1.4f, r);
         h = Lerp(h, Lerp(floor, h, outside), breach * Smoothstep(1.7f, 1.2f, r));
 
         // The rim: worn into arcs with low gaps between them.
-        float worn = 0.4f + 0.6f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.2f + 1, sa * 2.2f + 2.3f));
-        float rimH = 40 * worn * (1 - 0.95f * breach) * (0.7f + 0.6f * n.Ridged(wx / 90f + 2, wz / 90f - 5, 3));
+        float worn = 0.55f + 0.45f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.2f + 1, sa * 2.2f + 2.3f));
+        float rimH = 50 * worn * (1 - 0.95f * breach) * (0.7f + 0.6f * n.Ridged(wx / 90f + 2, wz / 90f - 5, 3));
         float profile = r < 1 ? MathF.Exp(-Sq((r - 1) / 0.07f)) : MathF.Exp(-(r - 1) / 0.22f) * Smoothstep(1.75f, 1.45f, r);
         h += rimH * profile;
         // The outer ring: a low, broken scarp.
