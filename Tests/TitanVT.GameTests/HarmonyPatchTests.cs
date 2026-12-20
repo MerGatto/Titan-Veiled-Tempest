@@ -198,6 +198,8 @@ public class HarmonyPatchTests
         new object[] { typeof(Jetpack), Jetpack_CalculateHeightEfficiency_Patch.HeightEfficiencyField, typeof(float), false },
         new object[] { typeof(AtmosphericAudioHandler), AtmosphericAudioHandler_ManageWindAudio_Patch.StormField, typeof(StaticAudioSource), false },
         new object[] { typeof(AtmosphericAudioHandler), AtmosphericAudioHandler_ManageWindAudio_Patch.StormShelteredField, typeof(StaticAudioSource), false },
+        new object[] { typeof(Atmosphere), Atmosphere_TakeAtmospherePortion_Patch.MixVolumeField, typeof(VolumeLitres), false },
+        new object[] { typeof(Atmosphere), Atmosphere_TakeAtmospherePortion_Patch.MixGasField, typeof(GasMixture), false },
     };
 
     /// The submerged-radiator patch writes these through their private setters (by nameof, so only the setters
