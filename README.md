@@ -32,8 +32,8 @@ Titan has its own terrain, modelled on features of the real moon:
 - **Winnipeg Lacus** - a cluster of raised-rim blast pits, each holding a small, deep methane lake.
 - **Belet Dune Sea** - long east-west dunes over a flat sand plain.
 - **Mithrim Montes** - a ridged mountain chain in the north-west, drained by the **Vid Flumina**: gorges whose lower reaches are drowned by Kraken Mare, flat arms of liquid methane winding into the mountains.
-- **Hotei Plateau** - a raised upland with a ragged escarpment.
-- **Sotra Patera** - an old cryovolcano with a summit caldera.
+- **Menrva** - the largest crater on Titan, an old basin worn down to a broken rim and a ring of hills, drained by the braided **Elivagar Flumina**.
+- **Doom Mons** - a cryovolcano with a summit caldera and frozen flows down its flanks, and beside it **Sotra Patera**, the deepest pit on Titan.
 - **Selk** and **Ksa Craters**, the rugged **Xanadu Highlands** and the **Sikun Labyrinthus**, a plateau dissolved into a maze of canyons.
 
 There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Huygens Rest), plus new named regions, points of interest and deep mining regions.
