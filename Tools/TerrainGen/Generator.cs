@@ -421,6 +421,8 @@ public static partial class Generator
             {
                 float r = Dist(x - Half, z - Half, Menrva.x, Menrva.z) / MenrvaR;
                 vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
+                // So do the canyon walls of the Sikun maze.
+                vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.05f, 0.3f, SikunMaskAt(noise, x - Half, z - Half)));
             }
         });
         var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
@@ -516,6 +518,8 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_doom_mons.png"), Relief(height, DoomMons.x, DoomMons.z, 900, 900));
         Png.Write(Path.Combine(preview, "relief_menrva.png"), Relief(height, Menrva.x, Menrva.z, 1100, 1100));
         Png.Write(Path.Combine(preview, "relief_sotra_patera.png"), Relief(height, SotraPit.Cx, SotraPit.Cz, 400, 400));
+        Png.Write(Path.Combine(preview, "relief_sikun.png"), Relief(height, -1150, -1350, 1100, 1100));
+        Png.Write(Path.Combine(preview, "relief_sikun_close.png"), Relief(height, -1400, -1300, 400, 800));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
@@ -628,24 +632,49 @@ public static partial class Generator
             h -= 1.6f * k * Smoothstep(0.78f, 0.95f, n.Ridged(qx / 320f + 9, qz / 70f + 3, 3));
         }
 
-        // Sikun Labyrinthus: a raised plateau dissected into a maze of steep-walled canyons, the
-        // canyons widening toward the margins until only isolated remnants are left.
-        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
+        // Sikun Labyrinthus: a flat-topped plateau cut by a connected maze of steep-walled, flat-floored canyons
+        // along the borders of irregular blocks. The canyons widen toward the margins until only lone mesas remain.
+        float sw = SikunMask(n, wpx, wpz);
         if (sw > 0)
         {
-            float lx = wx + 60 * n.Fbm(wx / 300f + 3, wz / 300f, 3), lz = wz + 60 * n.Fbm(wx / 300f, wz / 300f + 8, 3);
-            // Branching canyon network (ridged-noise crest lines), wider toward the margins ...
-            float thr = Lerp(0.4f, 0.6f, sw);
-            float valley = Smoothstep(thr, thr + 0.2f, n.Ridged(lx / 380f + 5, lz / 380f, 3));
-            // ... joined in patches by a polygonal set where the canyons follow fracture lines.
-            var (f1, f2, _) = n.Worley(lx / 210f + 31, lz / 210f - 17);
-            float poly = Smoothstep(0.0f, 0.35f, n.Perlin(lx / 600f + 2, lz / 600f - 6));
-            valley = MathF.Max(valley, poly * Smoothstep(0.17f, 0.06f, f2 - f1));
-            float top = 34 + 5 * n.Fbm(wx / 400f, wz / 400f, 3);
+            // Warp the cells so the canyons wind instead of running ruler-straight.
+            float lx = wx + 45 * n.Fbm(wx / 320f + 3, wz / 320f, 3) + 9 * n.Fbm(wx / 60f + 5, wz / 60f, 2);
+            float lz = wz + 45 * n.Fbm(wx / 320f, wz / 320f + 8, 3) + 9 * n.Fbm(wx / 60f, wz / 60f + 5, 2);
+            // Main canyons: every border of the large blocks, so the maze stays connected.
+            const float big = 230, small = 170;
+            var (e1, bid, _) = n.WorleyEdge(lx / big + 31, lz / big - 17);
+            float d1 = e1 * big;
+            float wide = Smoothstep(0.8f, 0.12f, sw);
+            float hw1 = 20 + 5 * n.Fbm(lx / 150f, lz / 150f + 3, 2) + 120 * wide * wide * (0.7f + 0.6f * (bid % 7) / 6f);
+            // Side canyons split about two blocks in three, some of their walls left standing so the maze has dead ends.
+            // Their floors hang 25 m or so above the main canyons, so the blocks are cut into lower benches, not knife edges.
+            float d2 = float.MaxValue, hw2 = 0;
+            if (bid % 3 != 0)
+            {
+                var (e2, sid, sacross) = n.WorleyEdge(lx / small - 5, lz / small + 23);
+                if ((uint)(sid ^ sacross) % 3 != 0)
+                {
+                    d2 = e2 * small;
+                    hw2 = (5 + 2 * n.Fbm(lx / 90f + 7, lz / 90f, 2)) * (1 + wide);
+                }
+            }
+            // Fraction of the way up the wall: a talus apron at the foot, then a cliff to the rim.
+            float Wall(float d, float hw) => 0.25f * Smoothstep(hw - 7, hw + 2, d) + 0.75f * Smoothstep(hw + 2, hw + 9, d);
+            float up = MathF.Min(Wall(d1, hw1), d2 < float.MaxValue ? 0.5f + 0.5f * Wall(d2, hw2) : 1);
+
+            // Level sandy floors in the maze, easing back into the open ground toward its edges.
+            float datum = swell + 6 + 2.5f * n.Fbm(wx / 170f + 9, wz / 170f, 3);
+            float floor = Lerp(h, datum, Smoothstep(0, 0.6f, sw));
+            // Each block keeps its own height, so neighbouring mesas step up and down a few metres.
+            float depth = 50 + 8 * n.Fbm(wx / 500f - 4, wz / 500f, 3) - 8 * wide + 3 * (bid % 5 - 2);
+            float top = datum + depth + 1.5f * n.Fbm(wx / 90f, wz / 90f + 2, 3);
             // Dissolution sinkholes on the mesa tops
             var (p1, _, pid) = n.Worley(wx / 75f - 9, wz / 75f + 4);
-            float sink = pid % 6 == 0 ? (5 + pid % 7) * Smoothstep(0.12f + 0.03f * (pid % 5), 0.05f, p1) : 0;
-            h += sw * (top - sink) * (1 - valley);
+            float sink = pid % 6 == 0 ? (4 + pid % 5) * Smoothstep(0.12f + 0.03f * (pid % 5), 0.05f, p1) : 0;
+            float local = Lerp(floor, top - sink * up, up);
+            h = local;
+            // Dark sand drifts along the canyon floors.
+            sand = MathF.Max(sand, 0.55f * sw * (1 - Smoothstep(0, 0.3f, up)));
         }
 
         // Xanadu: rugged uplands along the east, broken into stepped cliffs and tors.
@@ -1283,9 +1312,18 @@ public static partial class Generator
     /// The Sikun maze in the south-west stands clear of it.
     static float DuneCover(Noise n, float wpx, float wpz)
     {
-        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
+        float sw = SikunMask(n, wpx, wpz);
         return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * (1 - sw);
     }
+
+    /// How far into Sikun Labyrinthus a point is, 0 outside to 1 deep in the maze, in BaseHeight's warped coordinates.
+    /// Its edges wander, so the plateau does not end in a ruled line.
+    static float SikunMask(Noise n, float wpx, float wpz) =>
+        Smoothstep(-380, -800, wpx + 170 * n.Fbm(wpz / 420f + 17, 4.2f, 3)) * Smoothstep(-760, -1100, wpz + 170 * n.Fbm(wpx / 420f - 9, 7.7f, 3));
+
+    /// The same at a world point, for passes that work on the height grid.
+    static float SikunMaskAt(Noise n, float wx, float wz) =>
+        SikunMask(n, wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3), wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3));
 
     /// How much of (wx, wz) is covered by frozen slush from any cryovolcanic flow, 0..1.
     static float SlushCover(Noise n, float wx, float wz)
@@ -2139,7 +2177,7 @@ public static partial class Generator
         if ((NearChannel(0, 140, 1) || NearChannel(1, 130, 1) || NearChannel(2, 130)) && Dist(wx, wz, roof.Item1, roof.Item2) > 250)
             return R("VidFlumina");
         // Labyrinth over dunes (the maze stands clear of them), then the dune sea
-        if (Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz) > 0.4f) return R("SikunLabyrinthus");
+        if (SikunMask(n, wpx, wpz) > 0.4f) return R("SikunLabyrinthus");
         if (Belet.Metric(n, wpx, wpz) < 1.0f) return R("BeletDuneSea");
         // Uplands
         if (SegmentDist(wpx, wpz, MithrimA, MithrimB) < 420) return R("MithrimMontes");
