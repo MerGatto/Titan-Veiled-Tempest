@@ -524,6 +524,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "colormap_mohini.png"), ColormapCrop(colormap, 900, 150, 640));
         Png.Write(Path.Combine(preview, "colormap_tui.png"), ColormapCrop(colormap, -1650, -100, 380));
+        Png.Write(Path.Combine(preview, "colormap_belet.png"), ColormapCrop(colormap, MegaDune.x, MegaDune.z, 400));
         Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
         Png.Write(Path.Combine(preview, "named_regions.png"), NamedRegionPreview(height, water, named, spawns));
         // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
@@ -680,8 +681,7 @@ public static partial class Generator
         // Belet: linear dunes of hydrocarbon grains over a flat plain, crests running roughly east-west. Short
         // and criss-crossed in the west, long with wide flat interdunes in the east (Dragonfly's fields), one
         // megadune at Belet Crest. The Sikun maze stands clear of it.
-        float eb = Belet.Metric(n, wpx, wpz);
-        float md = Smoothstep(1.0f, 0.65f, eb) * (1 - sw);
+        float md = DuneCover(n, wpx, wpz);
         if (md > 0)
         {
             h = Lerp(h, 74 + 3 * n.Fbm(wx / 700f, wz / 700f, 3), md * 0.85f);
@@ -1279,6 +1279,14 @@ public static partial class Generator
         return Smoothstep(1.0f, 0.75f, m) * Smoothstep(0, 0.25f, prog);
     }
 
+    /// How much of the Belet dune field covers a point, 0..1, in BaseHeight's warped coordinates (wpx, wpz).
+    /// The Sikun maze in the south-west stands clear of it.
+    static float DuneCover(Noise n, float wpx, float wpz)
+    {
+        float sw = Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz);
+        return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * (1 - sw);
+    }
+
     /// How much of (wx, wz) is covered by frozen slush from any cryovolcanic flow, 0..1.
     static float SlushCover(Noise n, float wx, float wz)
     {
@@ -1750,6 +1758,18 @@ public static partial class Generator
         if (min < 8) throw new InvalidOperationException("terrain dips below the importer minimum of 8 m");
     }
 
+    /// Slope as the surface classes (detail set and colormap) see it. In the Belet dune field it counts for
+    /// less, so dune flanks stay sand and only the steepest megadune faces turn rocky; sand elsewhere (dry
+    /// seabeds) keeps its rocky terrace scarps. Capped by sand so a sea or island drawn over the dunes wins.
+    static float SurfaceSlope(Noise n, float[,] h, float[,] sand, int x, int z)
+    {
+        float wx = x - Half, wz = z - Half;
+        float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
+        float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
+        float dune = MathF.Min(sand[x, z], DuneCover(n, wpx, wpz));
+        return Slope(h, x, z) * (1 - 0.6f * dune);
+    }
+
     static float Slope(float[,] h, int x, int z)
     {
         int x0 = Math.Max(0, x - 1), x1 = Math.Min(N - 1, x + 1), z0 = Math.Max(0, z - 1), z1 = Math.Min(N - 1, z + 1);
@@ -1759,12 +1779,14 @@ public static partial class Generator
 
     // ------------------------------------------------------------------ surface
 
-    /// Surface band node type per column: Crust (rock detail set) on slopes, Dirt (ground detail set)
-    /// on sand, lakebeds and slush flows, both in between. Macro is always set so the macro textures apply.
+    /// Surface band node type per column: Dirt (GroupOne, the rock detail set) on slopes, Crust (GroupTwo, the
+    /// sand set) on sand, lakebeds, slush flows and open ground, both in between. That is the vanilla pairing:
+    /// the mesh packer turns Crust into vertex colour z = 0 and Dirt into z = 1, and the shader draws z = 0 with
+    /// GroupTwo, so Europa's and Mars's flat ground is Crust (snow, Mars detail) and their cliffs are Dirt
+    /// (ChunkyRock, DarkPointyRock). Macro is always set so the macro textures apply.
     /// Ground under liquid always has Crust as well: the game gives a 32 m vein cluster its surface ore sets
     /// (Surface Value="true", the sea floor and river bed deposits among them) only where some voxel in it has
-    /// the Crust flag, so a sea floor of Dirt alone got no surface ore, and the deeper the floor, the fewer
-    /// cubes caught a Crust slope.
+    /// the Crust flag, so a rocky sea floor of Dirt alone would get no surface ore.
     static byte[,] SurfaceTypes(Noise n, float[,] h, float[,] sand, float[,] water)
     {
         var t = new byte[N, N];
@@ -1772,11 +1794,14 @@ public static partial class Generator
         {
             for (int z = 0; z < N; z++)
             {
+                float wx = x - Half, wz = z - Half;
                 // Slush flows are smooth ice like the sand set; only their steep fronts and ridges stay rock.
-                float rock = Slope(h, x, z) * 1.6f + 0.35f * n.Fbm((x - Half) / 250f, (z - Half) / 250f, 3) - sand[x, z] * 0.8f
-                    - SlushCover(n, x - Half, z - Half) * 0.6f;
-                t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
-                if (Water.SurfaceAt(water, x - Half, z - Half) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
+                float rock = SurfaceSlope(n, h, sand, x, z) * 1.6f + 0.35f * n.Fbm(wx / 250f, wz / 250f, 3) - sand[x, z] * 0.8f
+                    - SlushCover(n, wx, wz) * 0.6f;
+                t[x, z] = rock > 0.55f ? (byte)(Voxel.TypeDirt | Voxel.TypeMacro)
+                    : rock > 0.25f ? (byte)(Voxel.TypeCrust | Voxel.TypeDirt | Voxel.TypeMacro)
+                    : (byte)(Voxel.TypeCrust | Voxel.TypeMacro);
+                if (Water.SurfaceAt(water, wx, wz) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
             }
         });
         return t;
@@ -1825,7 +1850,7 @@ public static partial class Generator
             {
                 int x = px * step, z = (size - 1 - py) * step;
                 float wx = x - Half, wz = z - Half;
-                float flat = 1 - Smoothstep(0.15f, 0.8f, Slope(h, x, z));
+                float flat = 1 - Smoothstep(0.15f, 0.8f, SurfaceSlope(n, h, sand, x, z));
                 float v = 0.035f + 0.09f * Math.Clamp(0.5f * flat + 0.6f * sand[x, z], 0, 1);
                 v += 0.008f * n.Fbm(wx / 120f, wz / 120f, 3);
 
