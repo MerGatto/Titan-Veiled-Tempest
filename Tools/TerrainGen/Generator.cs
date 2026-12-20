@@ -414,13 +414,14 @@ public static partial class Generator
         Log("rock faces");
         var vid = new float[N, N];
         foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2)) Stamp(vid, c.Pts, 1, 130, 0.6f);
-        // Menrva's inner walls take the same faces.
+        // Menrva's inner walls and the Sikun valleys take the same faces.
         Parallel.For(0, N, x =>
         {
             for (int z = 0; z < N; z++)
             {
                 float r = Dist(x - Half, z - Half, Menrva.x, Menrva.z) / MenrvaR;
                 vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
+                vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.05f, 0.3f, SikunMaskAt(noise, x - Half, z - Half)));
             }
         });
         var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
@@ -644,12 +645,22 @@ public static partial class Generator
             float datum = swell + 6 + 2.5f * n.Fbm(wx / 170f + 9, wz / 170f, 3);
             float floor = Lerp(h, datum, Smoothstep(0, 0.6f, sw));
             float depth = (44 + 8 * n.Fbm(wx / 500f - 4, wz / 500f, 3)) * Smoothstep(0.03f, 0.4f, sw);
-            var (cut, vfloor) = SikunNet(n).At(lx, lz, wide, depth + 3);
+            // Ragged walls: spurs and alcoves tens of metres across, gullies a few metres across cut into them.
+            float jag = 9 * n.Fbm(wx / 34f + 2, wz / 34f - 6, 3) + 4 * (n.Ridged(wx / 11f - 3, wz / 11f + 8, 2) - 0.45f);
+            var (cut, vfloor) = SikunNet(n).At(lx, lz, wide, depth + 3, jag);
             float top = floor + depth + 3 * n.Fbm(wx / 120f, wz / 120f + 2, 3);
+            // Weathered bedrock on the plateau: uneven slabs, shallow runnels and scattered rocky knobs.
+            top += 2.4f * n.Fbm(wx / 38f, wz / 38f - 4, 4) + 1.8f * (n.Ridged(wx / 14f + 6, wz / 14f - 9, 3) - 0.45f);
+            var (k1, _, kid) = n.Worley(wx / 40f + 17, wz / 40f - 3);
+            if (kid % 4 == 0) top += (2 + (kid >> 2) % 4) * Smoothstep(0.45f, 0.1f, k1 * (1 + 0.4f * n.Fbm(wx / 9f, wz / 9f, 2)));
             // Dissolution sinkholes on the plateau
             var (p1, _, pid) = n.Worley(wx / 75f - 9, wz / 75f + 4);
             float sink = pid % 6 == 0 ? (4 + pid % 5) * Smoothstep(0.12f + 0.03f * (pid % 5), 0.05f, p1) : 0;
             h = top - (depth + 3) * cut - sink * (1 - cut);
+            // Rubble on the valley floors, and lumpy debris aprons heaped against the foot of the walls.
+            float rubble = 1.8f * n.Fbm(wx / 15f - 7, wz / 15f + 1, 3) + 1.4f * (n.Ridged(wx / 6f + 4, wz / 6f - 2, 2) - 0.45f);
+            float apron = (1 - vfloor) * Smoothstep(0.25f, 0.6f, cut) * MathF.Max(0, 3 + 6 * n.Fbm(wx / 19f + 11, wz / 19f, 3));
+            h += Smoothstep(0.2f, 0.5f, cut) * rubble + apron;
             // Dark sand drifts along the valley floors.
             sand = MathF.Max(sand, 0.55f * sw * vfloor * Smoothstep(0.3f, 0.6f, cut));
         }

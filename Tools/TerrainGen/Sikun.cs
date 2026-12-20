@@ -130,8 +130,9 @@ public static partial class Generator
 
         /// How deep the valleys cut at (x, z), 0 on the plateau to 1 on a trunk valley's floor, and how much of
         /// that is floor rather than wall. wide (0..1) opens the valleys up toward the plateau's edge; relief is the
-        /// plateau's height over the trunk floors (m), which sets how far the walls reach back.
-        public (float cut, float floor) At(float x, float z, float wide, float relief)
+        /// plateau's height over the trunk floors (m), which sets how far the walls reach back. jag (m) pushes the
+        /// walls in and out, for spurs and alcoves along them; the valley's middle stays where it is.
+        public (float cut, float floor) At(float x, float z, float wide, float relief, float jag)
         {
             int ci = (int)MathF.Round((x - X0) / G), cj = (int)MathF.Round((z - Z0) / G);
             float cut = 0, floor = 0;
@@ -150,6 +151,7 @@ public static partial class Generator
                     float dx = x - (px[k] + t * ax), dz = z - (pz[k] + t * az);
                     float d = MathF.Sqrt(dx * dx + dz * dz);
                     float f = Lerp(flow[k], flow[r], t);
+                    d = MathF.Max(0, d + jag * Smoothstep(0, 12, d));
                     // Valley heads taper to a point.
                     float taper = head[k] ? Smoothstep(-0.2f, 0.9f, t) : 1;
                     float hw = MathF.Min(1.5f + 1.3f * MathF.Sqrt(f), 30) * (1 + 1.4f * wide) * taper;
