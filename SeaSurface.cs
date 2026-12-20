@@ -45,10 +45,11 @@ namespace TitanVT
         /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
         /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
         /// points at the sun; searched in GlintStep m steps out to GlintReach m) and ask the game's voxel terrain
-        /// whether ground blocks the sun from GlintLift m above it, as solar panels do. Then the sun's highlight
-        /// is switched off; sky reflections stay.
+        /// whether ground blocks the sun from GlintLift m above it, as solar panels do. Then the sea's layer is
+        /// taken out of the sun light's culling mask: no sun glint (and no sun on the near-black albedo), sky
+        /// reflections stay. The Standard shader's _SPECULARHIGHLIGHTS_OFF keyword did nothing in game (deferred
+        /// lighting computes the sun's specular in its own pass, or the variant is not in the build).
         const float SunCheckEvery = 0.1f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
-        const string NoSunHighlight = "_SPECULARHIGHLIGHTS_OFF";
 
         Material _material;
         /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
@@ -62,6 +63,9 @@ namespace TitanVT
         /// Seconds to the next sun check, and whether the sun's highlight is off now.
         float _sunCheckIn;
         bool _sunBlocked;
+        /// The sea's own layer: the lowest layer the game leaves unnamed (unused; the rain takes the highest).
+        /// -1 while not chosen; 0 (Default) when there is none the main camera draws, and then the glint stays.
+        int _seaLayer = -1;
 
         static SeaSurface _instance;
         MeshFilter _filter, _underFilter;
@@ -162,12 +166,40 @@ namespace TitanVT
         {
             if ((_sunCheckIn -= dt) > 0f) return;
             _sunCheckIn = SunCheckEvery;
+            if (_seaLayer < 0 && !ChooseLayer()) return;
+            var sun = OrbitalSimulation.WorldSun;
+            if (_seaLayer == 0 || sun == null) return;
             bool blocked = SunBlockedAtGlint();
-            if (blocked == _sunBlocked) return;
-            _sunBlocked = blocked;
-            if (blocked) _material.EnableKeyword(NoSunHighlight);
-            else _material.DisableKeyword(NoSunHighlight);
-            if (_material.HasProperty("_SpecularHighlights")) _material.SetFloat("_SpecularHighlights", blocked ? 0f : 1f);
+            if (blocked != _sunBlocked)
+            {
+                _sunBlocked = blocked;
+                Debug.Log("[TitanVT] sea sun glint " + (blocked ? "hidden: terrain blocks the sun" : "shown"));
+            }
+            // Every check, not only on a change: the game sets the sun's mask anew when a world loads.
+            int bit = 1 << _seaLayer;
+            int mask = blocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
+            if (mask != sun.cullingMask) sun.cullingMask = mask;
+        }
+
+        /// Puts the sea on its own layer once the main camera exists; false while it does not.
+        bool ChooseLayer()
+        {
+            var camera = Camera.main;
+            if (camera == null) return false;
+            int lowest = -1, highest = -1;
+            for (int layer = 0; layer < 32; layer++)
+            {
+                if (!string.IsNullOrEmpty(LayerMask.LayerToName(layer))) continue;
+                if (lowest < 0) lowest = layer;
+                highest = layer;
+            }
+            _seaLayer = lowest >= 0 && lowest != highest && (camera.cullingMask & (1 << lowest)) != 0 ? lowest : 0;
+            gameObject.layer = _seaLayer;
+            _underFilter.gameObject.layer = _seaLayer;
+            Debug.Log(_seaLayer == 0
+                ? "[TitanVT] no free layer for the sea, its sun glint shows even behind hills"
+                : $"[TitanVT] sea on layer {_seaLayer}; camera renders {camera.actualRenderingPath}, sun mask 0x{OrbitalSimulation.WorldSun?.cullingMask ?? 0:X8}");
+            return true;
         }
 
         /// True when terrain hides the sun from the spot where it glints on the sea. False when unsure (no
@@ -314,8 +346,8 @@ namespace TitanVT
             bounds.Encapsulate(bounds.min - new Vector3(0f, 3000f, 0f));
             _renderer.localBounds = bounds;
             _underRenderer.localBounds = bounds;
-            gameObject.layer = 0;
-            _underFilter.gameObject.layer = 0;
+            gameObject.layer = Mathf.Max(0, _seaLayer);
+            _underFilter.gameObject.layer = Mathf.Max(0, _seaLayer);
         }
 
         static void Replace(MeshFilter filter, Mesh mesh)
