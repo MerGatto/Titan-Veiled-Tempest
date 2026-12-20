@@ -68,7 +68,7 @@
         <Quantity Value="2"/>
       </Item>
       <Item Id="ItemCableCoilHeavy">
-        <Quantity Value="5"/>
+        <Quantity Value="50"/>
       </Item>
       <Spawn Id="PortableGeneratorPackage"/>
     </DynamicThing>
