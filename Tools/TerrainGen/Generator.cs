@@ -191,7 +191,7 @@ public static partial class Generator
         new("", 1100, 1600, 60, 7, 10, 0, 3),
         new("", -1750, -1700, 50, 6, 8, 0),
         // A younger crater punched into Menrva's east rim
-        new("", 206, 1184, 55, 6, 12, 0),
+        new("", 253, 1196, 55, 6, 12, 0),
     };
 
     // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each holding a lake, out on
@@ -410,10 +410,19 @@ public static partial class Generator
         Log("slope limit");
         LimitSlope(raw, tan55, Slopes(sotra, MathF.Tan(62 * MathF.PI / 180f)));
         // The limit leaves steep walls as smooth planes: cut rock into them, then limit again, letting the faces
-        // stand steeper (Vid gorges 70 degrees, Sotra Patera and Doom's caldera 75) so their beds keep risers.
+        // stand steeper (Vid gorges and Menrva's walls 70 degrees, Sotra Patera and Doom's caldera 75) so their beds keep risers.
         Log("rock faces");
         var vid = new float[N, N];
         foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2)) Stamp(vid, c.Pts, 1, 130, 0.6f);
+        // Menrva's inner walls take the same faces.
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                float r = Dist(x - Half, z - Half, Menrva.x, Menrva.z) / MenrvaR;
+                vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
+            }
+        });
         var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
         var pits = new float[N, N];
         Parallel.For(0, N, x =>
@@ -2294,7 +2303,7 @@ public static partial class Generator
         var breach = (Selk.Cx + Selk.R * 1.05f * MathF.Cos(breachA), Selk.Cz + Selk.R * 1.05f * MathF.Sin(breachA));
         // Menrva: the highest point of its rim, a massif of the inner ring, and the breach
         var rim = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.92f && d < MenrvaR * 1.08f
-            && Dist(x, z, 206, 1184) > 150, High);
+            && Dist(x, z, 253, 1196) > 150, High);
         var innerRing = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.35f && d < MenrvaR * 0.55f, High);
         float mbA = MenrvaBreachDeg * MathF.PI / 180f;
         var menrvaBreach = (Menrva.x + MenrvaR * MathF.Cos(mbA), Menrva.z + MenrvaR * MathF.Sin(mbA));
