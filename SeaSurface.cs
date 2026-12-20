@@ -64,7 +64,8 @@ namespace TitanVT
         float _sunCheckIn;
         bool _sunBlocked;
         /// The sea's own layer: the lowest layer the game leaves unnamed (unused; the rain takes the highest).
-        /// -1 while not chosen; 0 (Default) when there is none the main camera draws, and then the glint stays.
+        /// The main camera skips unused layers, so CheckSun adds it to the camera's mask. -1 while not chosen;
+        /// 0 (Default) when there is no free layer besides the rain's, and then the glint stays.
         int _seaLayer = -1;
 
         static SeaSurface _instance;
@@ -164,11 +165,17 @@ namespace TitanVT
 
         void CheckSun(float dt)
         {
+            if (_seaLayer < 0 && !ChooseLayer()) return;
+            if (_seaLayer == 0) return;
+            int bit = 1 << _seaLayer;
+            // Every frame, so the sea never drops out of view should the game reset the camera's mask.
+            var camera = Camera.main;
+            if (camera != null && (camera.cullingMask & bit) == 0) camera.cullingMask |= bit;
+
             if ((_sunCheckIn -= dt) > 0f) return;
             _sunCheckIn = SunCheckEvery;
-            if (_seaLayer < 0 && !ChooseLayer()) return;
             var sun = OrbitalSimulation.WorldSun;
-            if (_seaLayer == 0 || sun == null) return;
+            if (sun == null) return;
             bool blocked = SunBlockedAtGlint();
             if (blocked != _sunBlocked)
             {
@@ -176,7 +183,6 @@ namespace TitanVT
                 Debug.Log("[TitanVT] sea sun glint " + (blocked ? "hidden: terrain blocks the sun" : "shown"));
             }
             // Every check, not only on a change: the game sets the sun's mask anew when a world loads.
-            int bit = 1 << _seaLayer;
             int mask = blocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
             if (mask != sun.cullingMask) sun.cullingMask = mask;
         }
@@ -193,7 +199,8 @@ namespace TitanVT
                 if (lowest < 0) lowest = layer;
                 highest = layer;
             }
-            _seaLayer = lowest >= 0 && lowest != highest && (camera.cullingMask & (1 << lowest)) != 0 ? lowest : 0;
+            // The main camera skips the unused layers (3 in Stationeers); CheckSun adds the sea's back.
+            _seaLayer = lowest >= 0 && lowest != highest ? lowest : 0;
             gameObject.layer = _seaLayer;
             _underFilter.gameObject.layer = _seaLayer;
             Debug.Log(_seaLayer == 0
