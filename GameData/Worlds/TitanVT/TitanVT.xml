@@ -14,11 +14,11 @@
       <StartCondition Id="TitanVTBrutal" />
       <StartCondition Id="TerrainEdit"/>
 
-      <!--todo add helper hints?-->
-      <WorldObjective Id="ManufacturingBasics" />
-      <WorldObjective Id="Stations" />
+      <!-- Helper hints (F2): the Titan sets are in GameData/WorldObjectives.xml. -->
+      <WorldObjective Id="ManufacturingBasicsTitanVT" />
+      <WorldObjective Id="StationsTitanVT" />
       <WorldObjective Id="Trading" />
-      <WorldObjective Id="Concepts" />
+      <WorldObjective Id="ConceptsTitanVT" />
 
 
       <AmbienceSound>Europa2</AmbienceSound>

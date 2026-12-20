@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <!--
+      Helper hints (F2) for Titan. Built from the vanilla objectives in WorldObjectives.xml, swapping out
+      the ones that don't fit Titan's start kit and air:
+        - Power: the kit has wind turbines, no solid fuel generator or solar panel (Europa's goal, not Mars').
+        - Rooms: a sealed room fills with Titan air (nitrogen + methane), so vent it before adding oxygen
+          (Vulcan's order, with Titan wording).
+        - Concepts: methane in the air makes leaked oxygen a fire risk.
+      Objectives used here unchanged are the vanilla ones, referenced by id.
+  -->
+
+  <WorldObjective Id="ManufacturingBasicsTitanVT">
+    <Name Value="Manufacturing and Resources" />
+    <Objective Id="BasicPowerSetupTitanVT" />
+    <Objective Id="BuildAndPowerAutolathe" />
+    <Objective Id="SmeltIron" />
+    <Objective Id="FullManufacturing" />
+    <Objective Id="BuildStacker" />
+    <Objective Id="SmeltSteel" />
+    <Objective Id="TierTwoMachines" />
+    <Objective Id="TierTwoMachinesPart2" />
+    <Objective Id="BuildAdvancedFurnace" />
+    <Objective Id="RecyclerAndCentrifuge" />
+    <Objective Id="AdvancedMining" />
+  </WorldObjective>
+
+  <WorldObjective Id="StationsTitanVT">
+    <Name Value="Stations" />
+    <Objective Id="BuildPlatform" />
+    <Objective Id="BuildRoomWithDoor" />
+    <Objective Id="VacuumOutRoomTitanVT" />
+    <Objective Id="FillRoomWithOxygenTitanVT" />
+    <Objective Id="GrowPlantsForOxygenAndFood" />
+    <Objective Id="BuildWaterBottleFiller" />
+    <Objective Id="PlantsNeedLight" />
+    <Objective Id="PlantsNeedDarkness" />
+    <Objective Id="MicrowaveAPotato" />
+    <Objective Id="BuildASleeper" />
+    <Objective Id="BuildFiltrationMachine" />
+    <Objective Id="TemperatureControl" />
+  </WorldObjective>
+
+  <WorldObjective Id="ConceptsTitanVT">
+    <Name Value="Concepts" />
+    <Objective Id="AtmosphericCombustionTitanVT" />
+    <Objective Id="RefillOxygen" />
+    <Objective Id="CablesBurn" />
+    <Objective Id="SmeltIce" />
+  </WorldObjective>
+
+  <!-- APC with a battery, switched on, fed by a wind turbine (the start kit's power source). -->
+  <Objective Id="BasicPowerSetupTitanVT">
+    <Name Key="WorldObjectiveBuildPower"/>
+    <Info Key="WorldObjectiveBuildPowerInfo"/>
+    <Conditions Operator="Any">
+      <Prefab Id="StructureAreaPowerControl">
+        <Interactable Action="OnOff" State="1" />
+        <Conditions Operator="Any">
+          <Item Id="ItemBatteryCell" Hidden="true" />
+          <Item Id="ItemBatteryCellLarge" SlotId="Battery"/>
+        </Conditions>
+      </Prefab>
+      <Prefab Id="StructureAreaPowerControlReversed" Hidden="true">
+        <Interactable Action="OnOff" State="1" />
+        <Conditions Operator="Any">
+          <Item Id="ItemBatteryCell" />
+          <Item Id="ItemBatteryCellLarge" />
+        </Conditions>
+      </Prefab>
+    </Conditions>
+    <Prefab Id="StructureUprightWindTurbine">
+      <BuildState IsCompleted="true" />
+    </Prefab>
+  </Objective>
+
+  <Objective Id="VacuumOutRoomTitanVT">
+    <Name Key="WorldObjectiveVacuumRoom" />
+    <Info Key="TitanVTWorldObjectiveVacuumRoomInfo"/>
+    <Trigger>
+      <ObjectiveComplete Id="BuildRoomWithDoor"/>
+    </Trigger>
+    <Room>
+      <Pressure kPa="0.001" Compare="EqualOrLess" />
+    </Room>
+  </Objective>
+
+  <Objective Id="FillRoomWithOxygenTitanVT">
+    <Name Key="WorldObjectiveFillOxygen" />
+    <Trigger>
+      <ObjectiveComplete Id="VacuumOutRoomTitanVT" />
+    </Trigger>
+    <Room>
+      <Gas Type="Oxygen" PartialPressure="16" Compare="EqualOrGreater" />
+      <Pressure kPa="75" Compare="EqualOrGreater" />
+    </Room>
+  </Objective>
+
+  <Objective Id="AtmosphericCombustionTitanVT">
+    <Name Key="WorldObjectiveCombustion"/>
+    <Notice Key="WorldObjectiveAcknowledgeAndDismiss"/>
+    <Info Key="TitanVTWorldObjectiveCombustionInfo"/>
+  </Objective>
+</GameData>

@@ -29,6 +29,14 @@
             <Value>Brutal (Titan)</Value>
         </Record>
       <Record>
+        <Key>TitanVTWorldObjectiveVacuumRoomInfo</Key>
+        <Value>A sealed room is full of Titan air: cold nitrogen laced with methane. Vent it all out with a {THING:StructureActiveVent} before you add oxygen</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTWorldObjectiveCombustionInfo</Key>
+        <Value>Titan's air is laced with methane. Wherever oxygen mixes with it, from a leak, a vent or an airlock, it can catch fire</Value>
+      </Record>
+      <Record>
         <Key>TitanVTSpawnMaydaInsulaName</Key>
         <Value>Mayda Insula</Value>
       </Record>
