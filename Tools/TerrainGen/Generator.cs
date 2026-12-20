@@ -137,6 +137,21 @@ public static partial class Generator
     // Sotra complex: Doom Mons cone, the Sotra Patera collapse pit on its flank, Erebor Mons beside it
     static readonly (float x, float z) DoomMons = (560, 420), Erebor = (360, 720);
     const float DoomR = 440, DoomHeight = 180, EreborR = 230, EreborHeight = 80;
+    /// Doom Mons' summit caldera: radius and how far its floor lies under the rim.
+    const float DoomCalderaR = 70, DoomCalderaDepth = 30;
+    /// Cryolava flow lobes down Doom Mons' flanks: direction (degrees, from east toward north), where they start
+    /// and end (fractions of DoomR), half-width and thickness (m). None on the north-east, where Sotra Patera is.
+    static readonly (float Deg, float From, float To, float HalfWidth, float Thick)[] DoomLobes =
+    {
+        (95, 0.14f, 0.78f, 38, 7), (128, 0.16f, 0.62f, 30, 6), (160, 0.13f, 0.9f, 44, 8), (192, 0.18f, 0.55f, 26, 5),
+        (218, 0.14f, 0.82f, 40, 7), (248, 0.2f, 0.6f, 30, 6), (275, 0.13f, 0.88f, 46, 8), (305, 0.17f, 0.7f, 34, 6),
+        (335, 0.15f, 0.58f, 28, 5), (-8, 0.22f, 0.75f, 32, 6),
+    };
+    /// Parasitic cones on Doom Mons' flanks: direction (degrees), distance (fraction of DoomR), radius, height.
+    static readonly (float Deg, float R, float Radius, float Height)[] DoomVents =
+    {
+        (205, 0.52f, 42, 15), (292, 0.42f, 34, 12), (118, 0.64f, 30, 10),
+    };
     static readonly Blob SotraPit = new(735, 575, 125, 70, 35, 0.3f, 7);
     const float SotraPitFloor = 65;
 
@@ -397,7 +412,8 @@ public static partial class Generator
         var sotra = new float[N, N];
         for (int x = 0; x < N; x++)
             for (int z = 0; z < N; z++)
-                sotra[x, z] = Smoothstep(SotraPit.A * 2.4f, SotraPit.A * 1.9f, Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz));
+                sotra[x, z] = MathF.Max(Smoothstep(SotraPit.A * 2.4f, SotraPit.A * 1.9f, Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz)),
+                    Smoothstep(DoomCalderaR * 1.6f, DoomCalderaR * 1.3f, Dist(x - Half, z - Half, DoomMons.x, DoomMons.z)));
         var pitFaces = RockFaces(noise, raw, sotra, 7f, 3f);
         for (int x = 0; x < N; x++)
             for (int z = 0; z < N; z++)
@@ -476,6 +492,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_gorge.png"), Relief(height, -1220, 760, 400, 400));
+        Png.Write(Path.Combine(preview, "relief_doom_mons.png"), Relief(height, DoomMons.x, DoomMons.z, 900, 900));
         Png.Write(Path.Combine(preview, "relief_sotra_patera.png"), Relief(height, SotraPit.Cx, SotraPit.Cz, 400, 400));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
@@ -507,7 +524,7 @@ public static partial class Generator
         float h = BaseHeight(n, wx, wz, out sand, out float basin, out float land);
 
         // Volcanic landforms drape the base terrain.
-        h = ApplyCone(n, h, wx, wz, DoomMons, DoomR, DoomHeight, 1);
+        h = ApplyDoom(n, h, wx, wz);
         h = ApplyCone(n, h, wx, wz, Erebor, EreborR, EreborHeight, 2);
         h = ApplyDome(n, h, wx, wz, Ganesa, 270, 30, 60, 10);
         foreach (var f in Flows) h = ApplyFlow(n, f, h, wx, wz);
@@ -1108,6 +1125,80 @@ public static partial class Generator
         float cone = height * MathF.Pow(1 - r, 1.5f) * gullies
                    + 9 * r * (1 - r) * 4 * n.Ridged(wx / 110f + id * 5, wz / 110f, 4);
         cone -= 14 * Smoothstep(0.11f, 0.06f, r);
+        return h + cone;
+    }
+
+    /// Doom Mons, after Cassini's view of it: a broad cryovolcano with concave flanks steepening to the top, a
+    /// summit caldera with a broken rim (steep walls; a frozen pond with pressure ridges on its floor and a vent
+    /// pit at one side), tongues of cryolava radiating down the flanks (levees, wrinkled backs, steep snouts),
+    /// a few parasitic cones, and gullies cut down between the lobes. Sotra Patera opens on its north-east flank.
+    static float ApplyDoom(Noise n, float h, float wx, float wz)
+    {
+        var c = DoomMons;
+        float d = Dist(wx, wz, c.x, c.z);
+        if (d > DoomR) return h;
+        float r = d / DoomR;
+        float ang = MathF.Atan2(wz - c.z, wx - c.x);
+        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + 40, MathF.Sin(ang) * 3 + r * 4, 3);
+        float cone = DoomHeight * MathF.Pow(1 - r, 1.5f) * gullies
+                   + 9 * r * (1 - r) * 4 * n.Ridged(wx / 110f + 5, wz / 110f, 4);
+        // Radial gullies: zero lines of noise around the cone, deepest at mid-flank.
+        float g = n.Perlin(ang * 2.5f + 0.25f * n.Perlin(wx / 90f, wz / 90f), r * 1.2f + 11);
+        cone -= 5 * Smoothstep(0.05f, 0f, MathF.Abs(g)) * Smoothstep(0.2f, 0.4f, r) * Smoothstep(0.95f, 0.65f, r);
+
+        // Flow lobes, max-combined so overlapping tongues stack instead of adding up.
+        float lobes = 0;
+        for (int i = 0; i < DoomLobes.Length; i++)
+        {
+            var l = DoomLobes[i];
+            float from = l.From * DoomR, to = l.To * DoomR * (1 + 0.08f * n.Perlin(i * 3.1f, 7));
+            if (d < from - 10 || d > to + l.HalfWidth) continue;
+            // The tongue wanders as it runs down, and widens toward its snout.
+            float dir = l.Deg * MathF.PI / 180f + 0.35f * n.Perlin(d / 160f + i * 5, i * 2.3f) * Smoothstep(from, to, d);
+            float da = MathF.Atan2(MathF.Sin(ang - dir), MathF.Cos(ang - dir));
+            float t = Math.Clamp((d - from) / (to - from), 0, 1);
+            float w = l.HalfWidth * (0.6f + 0.6f * t) * (1 + 0.2f * n.Fbm(d / 40f + i, i * 1.7f, 2));
+            float lat = MathF.Abs(da * d) / w;
+            float snout = to - d;
+            float body = Smoothstep(1f, 0.75f, lat) * Smoothstep(0f, 6f, snout) * Smoothstep(from - 10, from + 20, d);
+            // Tip: a rounded front.
+            float tip = Smoothstep(1f, 0.7f, MathF.Sqrt(lat * lat + Sq(MathF.Max(0, -snout) / l.HalfWidth))) * Smoothstep(-l.HalfWidth, 0, snout);
+            float shape = MathF.Max(body, tip);
+            if (shape <= 0) continue;
+            float levee = 0.5f * MathF.Exp(-Sq((lat - 0.78f) / 0.12f));
+            // Pressure ridges: arcs across the flow, bowed downstream.
+            float ridges = 0.25f * n.Ridged((d - 18 * lat * lat) / 9f + i * 13, lat * 1.5f, 2);
+            lobes = MathF.Max(lobes, 1.7f * l.Thick * shape * (1 + levee + ridges - 0.15f * t));
+        }
+        cone += lobes;
+
+        // Parasitic cones.
+        foreach (var v in DoomVents)
+        {
+            float va = v.Deg * MathF.PI / 180f;
+            float vx = c.x + MathF.Cos(va) * v.R * DoomR, vz = c.z + MathF.Sin(va) * v.R * DoomR;
+            float vd = Dist(wx, wz, vx, vz) * (1 + 0.1f * n.Perlin(wx / 20f + v.Deg, wz / 20f)) / v.Radius;
+            if (vd > 1) continue;
+            float vc = v.Height * MathF.Pow(1 - vd, 1.3f) - v.Height * 0.6f * Smoothstep(0.32f, 0.18f, vd);
+            cone += vc;
+        }
+
+        // Summit caldera.
+        float cr = DoomCalderaR * (1 + 0.12f * n.Fbm(MathF.Cos(ang) * 1.6f + 9, MathF.Sin(ang) * 1.6f - 4, 3));
+        float rimH = DoomHeight * MathF.Pow(1 - DoomCalderaR / DoomR, 1.5f);
+        float dc = d / cr;
+        if (dc < 1.6f)
+        {
+            // A rim crest, broken down in one sector (toward Sotra) where the wall has slumped.
+            float breach = MathF.Exp(-Sq(MathF.Atan2(MathF.Sin(ang - 0.75f), MathF.Cos(ang - 0.75f)) / 0.35f));
+            cone += 6 * (1 - 0.7f * breach) * MathF.Exp(-Sq((dc - 1) / 0.18f));
+            float floorH = rimH - DoomCalderaDepth + 2 * n.Fbm(wx / 30f, wz / 30f, 2)
+                         + 1.2f * n.Ridged(wx / 11f + 3, wz / 11f - 2, 2) * Smoothstep(0.8f, 0.3f, dc);
+            // Vent pit near the western wall.
+            float vx = c.x - 0.45f * DoomCalderaR, vz = c.z + 0.1f * DoomCalderaR;
+            floorH -= 9 * Smoothstep(14, 6, Dist(wx, wz, vx, vz));
+            cone = Lerp(cone, floorH, Smoothstep(1f, 0.86f, dc));
+        }
         return h + cone;
     }
 
