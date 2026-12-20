@@ -68,6 +68,8 @@ public static partial class Generator
     // with the open sea to the south. Summit plateau to the north-west behind sea cliffs, a terraced bench to the
     // south whose valleys are drowned into inlets. Its outline is a rounded block, not an ellipse (MaydaMetric).
     static readonly Blob Mayda = new(-1095, -155, 300, 195, 10, 0.12f, 6);
+    /// Where along Mayda's north coast (u in MaydaUV) the cliffs stand.
+    const float MaydaCliffsU = -0.05f;
     static readonly Blob MaydaSummit = new(-1230, -125, 130, 72, 10, 0.3f, 8);
     static readonly (float x, float z) Delta = (-820, 160);
     const float KrakenFloor = 46;
@@ -944,13 +946,21 @@ public static partial class Generator
         float rot = Mayda.RotDeg * MathF.PI / 180f;
         float sideS = ((wx - Mayda.Cx) * MathF.Sin(rot) - (wz - Mayda.Cz) * MathF.Cos(rot)) / Mayda.B;
         float gentle = Smoothstep(-0.2f, 0.6f, sideS);
-        float mi = Smoothstep(1.0f, Lerp(0.84f, 0.5f, gentle), em);
+        // Mayda Cliffs: a stretch of the north coast where the upland ends in a sheer wall straight into the sea,
+        // its top lifted into a rim, with sea stacks left standing off it where the wall has retreated.
+        var (mu, mv) = MaydaUV(wx, wz);
+        float cliff = Smoothstep(0.6f, 0.3f, MathF.Abs(mu - MaydaCliffsU)) * Smoothstep(0.2f, 0.6f, mv);
+        // A ragged line of headlands and coves, not the island's smooth outline.
+        em *= 1 + cliff * (0.06f * n.Ridged(wx / 45f + 21, wz / 45f - 8, 3) - 0.03f + 0.03f * n.Fbm(wx / 18f, wz / 18f + 6, 2));
+        float mi = Smoothstep(1.0f, Lerp(Lerp(0.84f, 0.5f, gentle), 0.975f, cliff), em);
         float valley = 0;
         if (mi > 0)
         {
             float summit = Smoothstep(1.0f, 0.72f, MaydaSummit.Metric(n, wx, wz));
             float top = floor + 22 + 3 * n.Fbm(wx / 90f, wz / 90f, 3) + summit * (24 + 6 * n.Ridged(wx / 70f + 4, wz / 70f, 3))
                       + MaydaRelief(n, wx, wz, em, summit, out valley);
+            top += cliff * 14 * Smoothstep(0.55f, 0.92f, em);
+            valley *= 1 - cliff; // no inlets through the wall
             h = Lerp(h, top, mi);
             band = MathF.Max(band, Smoothstep(0.0f, 0.4f, mi) * Smoothstep(1.0f, 0.6f, mi) * (0.4f + 0.6f * gentle));
         }
@@ -973,6 +983,26 @@ public static partial class Generator
         float shelf = Smoothstep(0.9f, 1f, m) * MathF.Max(Shelf(n, MathF.Min(eN, eS) * wob, wx, wz), Smoothstep(1.0f, 0.6f, ds * wob));
         h -= (deep * m * (1 - mi) + (KrakenSea - KrakenFloor) * shelf * Smoothstep(0.18f, 0f, mi)) * (1 - ria);
         h += SeabedRelief(n, wx, wz, -40, KrakenSea - h) * (1 - mi);
+        // Sea stacks off Mayda Cliffs: steep pillars of the old upland in the water just off the wall.
+        float stackBand = cliff * Smoothstep(1.0f, 1.04f, em) * Smoothstep(1.28f, 1.12f, em);
+        if (stackBand > 0)
+        {
+            // Warped cells, so the stacks come out as ragged slabs and arches' stumps, not round pillars; sizes
+            // and heights vary from a wave-washed reef to a pillar nearly as tall as the wall.
+            float kx = wx + 9 * n.Fbm(wx / 20f + 3, wz / 20f - 7, 2), kz = wz + 9 * n.Fbm(wx / 20f - 11, wz / 20f + 4, 2);
+            var (f1, _, sid) = n.Worley(kx / 30f + 77, kz / 30f - 31);
+            if (sid % 3 != 1)
+            {
+                float size = 0.18f + 0.2f * (sid % 7) / 6f;
+                float stack = Smoothstep(size + 0.08f, size, f1) * stackBand;
+                float stackTop = KrakenSea + 2 + 20 * ((sid / 7) % 5) / 4f * Smoothstep(0.1f, 0.3f, size) + 1.5f * n.Ridged(wx / 9f, wz / 9f + 3, 2);
+                h = Lerp(h, MathF.Max(h, stackTop), stack);
+                land = MathF.Max(land, Smoothstep(0.3f, 0.8f, stack) * Smoothstep(KrakenSea, KrakenSea + 2, stackTop));
+            }
+        }
+        // A wave-cut ledge at the foot of the wall, just awash: the stump of the cliff's former line.
+        float ledge = cliff * Smoothstep(0.97f, 1.0f, em) * Smoothstep(1.09f, 1.02f, em);
+        h = Lerp(h, MathF.Max(h, KrakenSea - 1.2f + 0.6f * n.Fbm(wx / 12f, wz / 12f, 2)), ledge);
         // The island is upland standing out of the sea, not seabed: no lakebed smoothing, rock detail on its
         // slopes, rock and plains colours. The shore (sea level is at about mi 0.18) stays seabed.
         float isle = Smoothstep(0.15f, 0.45f, mi);
@@ -2086,7 +2116,7 @@ public static partial class Generator
             ("GanesaMacula", "Ganesa Macula",
                 "Once taken for an ice volcano: a flat dome", Ganesa),
             ("MaydaCliffs", "Mayda Cliffs",
-                "Where Mayda's upland breaks off into Kraken", OnMayda(-0.05f, 0.92f)),
+                "Sheer sea cliffs, with stacks standing off them in Kraken", OnMayda(MaydaCliffsU, 0.92f)),
             ("MaydaRias", "Mayda Rias",
                 "River valleys drowned by the rising sea", OnMayda(0.3f, -0.95f)),
             ("LigeiaDeep", "Ligeia Deep",
