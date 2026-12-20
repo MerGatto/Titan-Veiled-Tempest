@@ -2689,7 +2689,7 @@ public static partial class Generator
                     img[x, y, c] = mini[x, y, c] * 0.7f + named[x, y, c] * 0.3f;
             }
         // Doubled map with numbered markers (spawns S1.., POIs 1..) and a legend panel on the right.
-        const int scale = 2, mapPx = 512 * scale, panelW = 470, line = 19;
+        const int scale = 2, mapPx = 512 * scale, panelW = 470, line = 18;
         var outImg = new Image(mapPx + panelW, mapPx, 3);
         for (int y = 0; y < mapPx; y++)
             for (int x = 0; x < mapPx + panelW; x++)
@@ -2738,6 +2738,24 @@ public static partial class Generator
         ly += 12;
         Heading("POINTS OF INTEREST");
         for (int i = 0; i < pois.Count; i++) Entry($"{i + 1}", pois[i].Name, poiCol);
+        ly += 12;
+        // the map is tinted by the named region colour; a swatch of each tint, over the mean ground colour
+        var ground = new float[3];
+        for (int y = 0; y < 512; y++)
+            for (int x = 0; x < 512; x++)
+                for (int c = 0; c < 3; c++) ground[c] += mini[x, y, c] / (512 * 512);
+        void Swatch(NamedRegion r, string name)
+        {
+            float[] col = { r.R / 255f, r.G / 255f, r.B / 255f };
+            for (int y = ly; y < ly + 14; y++)
+                for (int x = lx0; x < lx0 + 32; x++)
+                    for (int c = 0; c < 3; c++) outImg[x, y, c] = ground[c] * 0.7f + col[c] * 0.3f;
+            PixelFont.Draw(outImg, lx0 + 48, ly, Fit(name), 2, white);
+            ly += line;
+        }
+        Heading("NAMED REGIONS");
+        foreach (var r in NamedRegions) Swatch(r, r.Name);
+        Swatch(Outlands[0], "OUTLANDS (GREYS)");
         ly += 12;
         PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2, (0.4f, 0.65f, 1f));
         return outImg;
