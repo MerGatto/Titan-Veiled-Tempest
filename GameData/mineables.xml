@@ -7,7 +7,8 @@
         and nothing that stays is below 1x Europa.
 
           Ice       8x  water-ice bedrock; electrolysis is the only long-term oxygen source
-          Coal      3.5x  Titan's surface is solid organics (tholin dunes and plains); oxygen-free power, steel
+          Coal      3.5x  Titan's surface is solid organics (tholin dunes and plains); oxygen-free power, steel.
+                    On the surface only 2.2x: coal is never more plentiful than iron (weight*MaxSize)
           Volatiles 2x  baseline; methane clathrate. The air and seas supply methane too
           Iron      2.2x  baseline and a little more; impact and cryovolcanic material, steel
           Copper, Silicon, Nickel, Cobalt  2x  baseline; impact and cryovolcanic material
@@ -16,17 +17,17 @@
           Oxite     0   no free oxygen on Titan; O2 ice would boil at Titan's temperature
           Uranium   0   unrealistic, and used only by the grenade recipe
 
-        Vein shapes are vanilla; only Weight differs (vanilla weight x multiplier; iron 160 / 200 for 70 / 90). Veins at 1x use the
+        Vein shapes are vanilla; only Weight differs (vanilla weight x multiplier, rounded). Veins at 1x use the
         vanilla ids. OreDensity = Europa density x (sum of weight*MaxSize after / before), so that the
         multipliers above hold for each ore. The game copies only the veins from here, so the OreDensity
         values worked out below are set on the world's own Minables entries (TitanVT.xml), and only there.
 
         Surface deposits round the liquid replace the planet-wide surface set in their regions (the map is
         drawn by Tools/TerrainGen, SurfaceDeposits.cs). Multipliers are against the planet-wide set, and
-        OreDensity = 1.31 x (sum of weight*MaxSize of the deposit / of the planet-wide set, 36620).
+        OreDensity = 1.14 x (sum of weight*MaxSize of the deposit / of the planet-wide set, 32000).
         A deposit's own veins keep their weight when the planet-wide one changes:
-          Sea floors       Coal 1.7x, Volatiles 4x; no gold, silver, lead, cobalt, nickel
-                           (organic sediment and methane clathrate settled out of the seas)
+          Sea floors       Volatiles 4x; no gold, silver, lead, cobalt, nickel (methane clathrate settled
+                           out of the seas; coal stays at the planet-wide rate, capped by iron)
           Shorelines       Volatiles 5x, Ice 2x, Lead 2x (evaporite rings over wave-cut ice)
           River beds       Ice 3x, Iron 1.75x, Gold 4x, Silver 4x; no coal (ice cobbles, as at the Huygens
                            site, and the heavy grains the current leaves behind; organics washed out)
@@ -76,7 +77,7 @@
         </Direction>
         <BranchAttempts Value="6"/>
     </OreVein>
-    <OreVein Id="TitanVTCoalSurface" Type="Coal" Weight="210" MaxSize="60" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
+    <OreVein Id="TitanVTCoalSurface" Type="Coal" Weight="133" MaxSize="60" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
         <SeekSurface Value="true"/>
         <Direction X="0" Y="-1" Z="0" Value="0.7"/>
         <BranchAttempts Value="1"/>
@@ -106,13 +107,6 @@
 
     <!-- Surface deposit veins: planet-wide shapes at other weights, or the shallow shape of vanilla's rich
          deposits (SurfaceRich in vanilla mineables.xml) for crusts and placers -->
-    <OreVein Id="TitanVTCoalSeaFloor" Type="Coal" Weight="360" MaxSize="60" MaxDepth="30" MinDropQuantity="2" MaxDropQuantity="5" MiningTime="3">
-        <SeekSurface Value="true"/>
-        <Direction X="0" Y="-1" Z="0" Value="0.7"/>
-        <BranchAttempts Value="1"/>
-        <Momentum Value="1"/>
-        <Thickness Value="2"/>
-    </OreVein>
     <OreVein Id="TitanVTVolatilesSeaFloor" Type="Volatiles" Weight="200" MaxSize="40" MaxDepth="12" MinDropQuantity="5" MaxDropQuantity="10" MiningTime="2">
         <SeekSurface Value="true"/>
         <Direction X="0" Y="-1" Z="0" Value="0.9">
@@ -315,7 +309,7 @@
         <OreVein Id="TitanVTNickelVein"/>
         <OreVein Id="DefaultLeadVein"/>
     </Minables>
-    <!-- Surface: Europa 0.6 x 2.182 -->
+    <!-- Surface: Europa 0.6 x 1.907 -->
     <Minables Id="TitanVTMinablesSurface">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
@@ -332,17 +326,17 @@
     </Minables>
 
     <!-- Surface deposits -->
-    <!-- Sea floors: 1.31 x 48500 / 36620 -->
+    <!-- Sea floors: 1.14 x 34880 / 32000 -->
     <Minables Id="TitanVTMinablesSeaFloor">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
         <OreVein Id="TitanVTVolatilesSeaFloor"/>
         <OreVein Id="TitanVTCopperSurface"/>
-        <OreVein Id="TitanVTCoalSeaFloor"/>
+        <OreVein Id="TitanVTCoalSurface"/>
         <OreVein Id="TitanVTSiliconSurface"/>
         <OreVein Id="TitanVTNitriceSurface"/>
     </Minables>
-    <!-- Shorelines: 1.31 x 49740 / 36620 -->
+    <!-- Shorelines: 1.14 x 45120 / 32000 -->
     <Minables Id="TitanVTMinablesShore">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceRich"/>
@@ -357,7 +351,7 @@
         <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="TitanVTLeadShore"/>
     </Minables>
-    <!-- River beds: 1.31 x 43280 / 36620 -->
+    <!-- River beds: 1.14 x 43280 / 32000 -->
     <Minables Id="TitanVTMinablesRiverBed">
         <OreVein Id="TitanVTIronRiverBed"/>
         <OreVein Id="TitanVTIceRiverBed"/>
@@ -370,7 +364,7 @@
         <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="LeadSurface"/>
     </Minables>
-    <!-- Elivagar plain and delta: 1.31 x 51120 / 36620 -->
+    <!-- Elivagar plain and delta: 1.14 x 46500 / 32000 -->
     <Minables Id="TitanVTMinablesDelta">
         <OreVein Id="TitanVTIronDelta"/>
         <OreVein Id="TitanVTIceRich"/>
@@ -385,7 +379,7 @@
         <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="LeadSurface"/>
     </Minables>
-    <!-- Nitrogen vents: 1.31 x 41320 / 36620 -->
+    <!-- Nitrogen vents: 1.14 x 36700 / 32000 -->
     <Minables Id="TitanVTMinablesNitrogenVents">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
