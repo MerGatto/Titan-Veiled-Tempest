@@ -2516,7 +2516,7 @@ public static partial class Generator
             880, -1170, 40),
         // West flank of Doom Mons, past the end of its short 192-degree lobe and between the long 160 and 218 lobes.
         new("DoomFlank", "Doom Mons Flank",
-            "A bench cut into the west flank of the Doom Mons cryovolcano, between tongues of frozen slush, the summit caldera above and the Winnipeg pits on the plain below.",
+            "A bench on the west flank of Doom Mons between frozen slush flows, the summit caldera above and the Winnipeg pits below.",
             275, 395, 36),
     };
 
