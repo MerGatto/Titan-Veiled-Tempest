@@ -49,7 +49,9 @@ namespace TitanVT
         /// taken out of the sun light's culling mask: no sun glint (and no sun on the near-black albedo), sky
         /// reflections stay. The Standard shader's _SPECULARHIGHLIGHTS_OFF keyword did nothing in game (deferred
         /// lighting computes the sun's specular in its own pass, or the variant is not in the build).
-        const float SunCheckEvery = 0.1f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
+        /// The answer only switches the glint once it has held for SunHoldFor seconds: near a ridge's edge, or with
+        /// the camera bobbing, single checks flip back and forth, and the whole sea's glint flashed on and off.
+        const float SunCheckEvery = 0.1f, SunHoldFor = 0.5f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
 
         Material _material;
         /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
@@ -60,8 +62,9 @@ namespace TitanVT
         float _uvTurn, _pendingTurn = float.NaN, _shown = 1f;
         /// Scrolled texture offsets of the two layers, integrated since the drift speed changes with the wind.
         Vector2 _broadOffset, _fineOffset;
-        /// Seconds to the next sun check, and whether the sun's highlight is off now.
-        float _sunCheckIn;
+        /// Seconds to the next sun check, whether the sun's highlight is off now, and for how many seconds the
+        /// checks have disagreed with that (see SunHoldFor).
+        float _sunCheckIn, _sunDisagreedFor;
         bool _sunBlocked;
         /// The sea's layer: Unity's built-in Water layer, which the game leaves unused, so the sun can skip the
         /// sea alone. CheckSun makes sure the main camera draws it. -1 while not chosen; 0 (Default) when there
@@ -177,14 +180,16 @@ namespace TitanVT
             _sunCheckIn = SunCheckEvery;
             var sun = OrbitalSimulation.WorldSun;
             if (sun == null) return;
-            bool blocked = SunBlockedAtGlint();
-            if (blocked != _sunBlocked)
+            if (SunBlockedAtGlint() == _sunBlocked)
+                _sunDisagreedFor = 0f;
+            else if ((_sunDisagreedFor += SunCheckEvery) >= SunHoldFor - 1e-4f)
             {
-                _sunBlocked = blocked;
-                Debug.Log("[TitanVT] sea sun glint " + (blocked ? "hidden: terrain blocks the sun" : "shown"));
+                _sunBlocked = !_sunBlocked;
+                _sunDisagreedFor = 0f;
+                Debug.Log("[TitanVT] sea sun glint " + (_sunBlocked ? "hidden: terrain blocks the sun" : "shown"));
             }
             // Every check, not only on a change: the game sets the sun's mask anew when a world loads.
-            int mask = blocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
+            int mask = _sunBlocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
             if (mask != sun.cullingMask) sun.cullingMask = mask;
         }
 
