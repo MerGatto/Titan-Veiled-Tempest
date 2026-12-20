@@ -402,12 +402,15 @@ namespace TitanVT
     /// at any point in the tick, so damp every write: none when fully submerged, full at the surface (the game
     /// itself drops it in cells over 99 % liquid). None in the layer of air just over the sea either (see
     /// SeaAtmosphere.OverSea): whatever it gets is the sea's cold, not weather.
+    /// Not on clients: they set the wind the server sends (AtmosphereHelper.ReadStatic) through this same
+    /// setter, and the server has already damped it.
     [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.Direction), MethodType.Setter)]
     [UsedImplicitly]
     public static class Atmosphere_Direction_Setter_Patch
     {
         public static void Prefix(Atmosphere __instance, ref Vector3 value)
         {
+            if (Assets.Scripts.Networking.NetworkManager.IsClient) return;
             float fill = SeaAtmosphere.SeaCellFill(__instance);
             if (fill > 0f) value *= 1f - fill;
             else if (SeaAtmosphere.OverSea(__instance)) value = Vector3.zero;

@@ -187,6 +187,15 @@ public class HarmonyPatchTests
         Assert.Empty(hits);
     }
 
+    /// The storm-chain fix on clients restarts the event through this private setter.
+    [Fact]
+    public void WeatherRunningSetterExists()
+    {
+        var setter = WeatherManager_DeserialiseDeltaState_Patch.RunningSetter;
+        Assert.True(setter != null, "WeatherManager.IsWeatherEventRunning has no setter");
+        Assert.True(setter.IsStatic, "WeatherManager.IsWeatherEventRunning is no longer static");
+    }
+
     [Theory]
     [MemberData(nameof(FieldsByName))]
     public void FieldReadByNameExists(Type type, string name, Type fieldType, bool isStatic)
