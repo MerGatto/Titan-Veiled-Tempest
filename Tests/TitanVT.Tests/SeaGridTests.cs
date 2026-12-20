@@ -173,4 +173,28 @@ public class SeaGridTests
         truncated.SetLength(truncated.Length - 2);
         Assert.Throws<EndOfStreamException>(() => SeaGrid.Read(truncated));
     }
+    [Fact]
+    public void MaxLevelInTakesTheHighestVertexAPointCanUse()
+    {
+        var sea = Sample();
+        // A spot inside cell (0, 0) uses its four corners: 10, 12, 14, 20.
+        Assert.Equal(20f, sea.MaxLevelIn(101, 201, 102, 202));
+        // Every point of the rectangle reads at most that.
+        for (float x = 100; x <= 116; x += 0.5f)
+            for (float z = 200; z <= 216; z += 0.5f)
+                Assert.True(sea.At(x, z) <= sea.MaxLevelIn(x - 0.1f, z - 0.1f, x + 0.1f, z + 0.1f));
+    }
+
+    [Fact]
+    public void MaxLevelInIsNaNOffTheSea()
+    {
+        var sea = Sample();
+        Assert.True(float.IsNaN(sea.MaxLevelIn(0, 0, 50, 50)));         // wholly outside the grid
+        Assert.True(float.IsNaN(sea.MaxLevelIn(130, 230, 140, 240)));   // past the far corner
+        float[] dry = Enumerable.Repeat(float.NaN, 9).ToArray();
+        dry[8] = 5;                                                     // only vertex (2, 2) is wet
+        var corner = SeaGrid.Read(File(3, 0, 0, 8, dry));
+        Assert.True(float.IsNaN(corner.MaxLevelIn(0, 0, 7, 7)));        // cell (0, 0) never touches it
+        Assert.Equal(5f, corner.MaxLevelIn(9, 9, 10, 10));
+    }
 }
