@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ModMetadata xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <Name>Titan: Veiled Tempest</Name>
+  <Name>Titan: Veiled Tempest (Legacy)</Name>
   <Author>MerGatto</Author>
-  <Version>0.4.1</Version>
+  <Version>0.4.2</Version>
   <Description>
-[h1]Titan -  Veiled Tempest[/h1]
+[h1]Titan -  Veiled Tempest (Legacy)[/h1]
+[b]This is the Legacy version of Titan: Veiled Tempest.[/b] It is the old version 0.4.1, kept here unchanged so that [b]saves started on the old map can be continued[/b]. It will not receive any further updates.
+
+[b]Starting a new game? Use the current version instead:[/b]
+[url=https://steamcommunity.com/workshop/filedetails/?id=3418110764]Titan: Veiled Tempest[/url]
+The current version has its own Titan terrain with methane seas, a reworked weather chain and rebalanced resources. Its new map does not match worlds created on the old one, which is why this Legacy version exists.
+
+[h3]Continuing an old save[/h3]
+[list]
+[*]Subscribe to this Legacy version and [b]unsubscribe from (or disable) the current version[/b]. Only ever enable one of the two: both add the same world.
+[*]Load your save as usual. In the new-game list this world shows as [b]Titan: Veiled Tempest (Legacy)[/b].
+[/list]
+
 [b]WARNING:[/b] This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin.
 See: [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url]
 
@@ -50,9 +62,9 @@ In later updates I might include my own terrain data.
 [b]Enjoy the challenge![/b] Feel free to contribute or provide feedback!
 </Description>
 <ChangeLog>
-Removed excessive debug logs
+[h2]0.4.2 - Legacy[/h2]
+Re-uploaded the last version on the old map (0.4.1) as a separate Legacy item, so saves made on it can be continued. Gameplay is unchanged. New games should use the current version: [url=https://steamcommunity.com/workshop/filedetails/?id=3418110764]Titan: Veiled Tempest[/url]
 </ChangeLog>
-  <WorkshopHandle>3418110764</WorkshopHandle>
   <Tags>
     <Tag>World Settings</Tag>
     <Tag>Mod</Tag>

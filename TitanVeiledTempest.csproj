@@ -5,6 +5,7 @@
         <TargetFramework>net8.0</TargetFramework>
         <OutputPath>bin\Debug</OutputPath>
         <ModName>TitanVeiledTempest</ModName>
+        <ModFolder>TitanVeiledTempestLegacy</ModFolder>
         <UserDir>$(HOMEDRIVE)$(HOMEPATH)</UserDir>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
@@ -67,11 +68,11 @@
         </Reference>
     </ItemGroup>
     <Target Name="AfterBuild">
-        <RemoveDir Directories="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" />
-        <Copy SourceFiles="$(ProjectDir)\$(ModName).info" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" ContinueOnError="false" />
-        <Copy SourceFiles="$(ProjectDir)\bin\Debug\$(ModName).dll" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" ContinueOnError="true" />
-        <Copy SourceFiles="@(_CopyItemsGameData)" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)\GameData\%(RecursiveDir)" ContinueOnError="true" />
-        <Copy SourceFiles="@(_CopyItemsAbout)" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)\About\%(RecursiveDir)" ContinueOnError="true" />
-        <Copy SourceFiles="$(ProjectDir)\bin\Debug\$(ModName).pdb" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" ContinueOnError="true" Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' " />
+        <RemoveDir Directories="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModFolder)" />
+        <Copy SourceFiles="$(ProjectDir)\$(ModName).info" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModFolder)" ContinueOnError="false" />
+        <Copy SourceFiles="$(ProjectDir)\bin\Debug\$(ModName).dll" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModFolder)" ContinueOnError="true" />
+        <Copy SourceFiles="@(_CopyItemsGameData)" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModFolder)\GameData\%(RecursiveDir)" ContinueOnError="true" />
+        <Copy SourceFiles="@(_CopyItemsAbout)" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModFolder)\About\%(RecursiveDir)" ContinueOnError="true" />
+        <Copy SourceFiles="$(ProjectDir)\bin\Debug\$(ModName).pdb" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModFolder)" ContinueOnError="true" Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' " />
     </Target>
 </Project>
