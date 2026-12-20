@@ -2617,7 +2617,10 @@ public static partial class Generator
         return list;
     }
 
-    /// Levels a disc of the given radius to the median height of its centre, blending out at the edge.
+    /// Levels a disc to the median height of its centre. The flat core reaches 0.6 of the radius (at least 24 m);
+    /// past it the ground is cut or filled to at most PadBankSlope, so the bank runs out into the hillside wherever
+    /// it meets it. On a flank that makes a bench cut into the slope with a talus bank below, not a disc standing
+    /// on walls: a fixed-width blend left Doom Mons Flank's pad on 18 m walls at 60 degrees.
     static void Pad(float[,] h, float wx, float wz, float radius)
     {
         int cx = (int)wx + Half, cz = (int)wz + Half, r = (int)radius;
@@ -2627,14 +2630,25 @@ public static partial class Generator
                 if (dx * dx + dz * dz <= r * r / 4) core.Add(h[cx + dx, cz + dz]);
         core.Sort();
         float target = core[core.Count / 2];
-        for (int dx = -r; dx <= r; dx++)
-            for (int dz = -r; dz <= r; dz++)
+        float flat = Math.Max(radius * 0.6f, 24), bank = MathF.Tan(PadBankSlope * MathF.PI / 180f);
+        const int reach = 160; // far enough for any bank to meet the ground; checked below
+        for (int dx = -reach; dx <= reach; dx++)
+            for (int dz = -reach; dz <= reach; dz++)
             {
                 float d = MathF.Sqrt(dx * dx + dz * dz);
-                if (d > radius) continue;
-                h[cx + dx, cz + dz] = Lerp(h[cx + dx, cz + dz], target, Smoothstep(radius, Math.Max(radius * 0.6f, 24), d));
+                if (d > reach) continue;
+                int x = cx + dx, z = cz + dz;
+                // The bank steepens over its first 8 m, so the pad's edge is a rounded lip rather than a crease.
+                float e = MathF.Max(0, d - flat), rise = bank * (e < 8 ? e * e / 16 : e - 4);
+                float v = Math.Clamp(h[x, z], target - rise, target + rise);
+                if (d > reach - 2 && MathF.Abs(v - h[x, z]) > 0.01f)
+                    throw new InvalidOperationException($"spawn pad bank at ({wx},{wz}) does not meet the ground within {reach} m");
+                h[x, z] = v;
             }
     }
+
+    /// Steepest cut or fill round a spawn pad, in degrees: talus, well under the 55 degree cap.
+    const float PadBankSlope = 40;
 
     static List<Spawn> FindSpawns(float[,] h, Image mission, List<SpawnSite> sites)
     {
