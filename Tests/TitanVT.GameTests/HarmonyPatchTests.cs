@@ -132,6 +132,10 @@ public class HarmonyPatchTests
                     case "__args":
                     case "__runOriginal":
                         break;
+                    case "instructions":
+                    case "generator":
+                        Assert.True(m.Name == "Transpiler", $"{where}: only a transpiler takes {p.Name}");
+                        break;
                     default:
                         if (p.Name.StartsWith("___"))
                         {
@@ -147,6 +151,27 @@ public class HarmonyPatchTests
                 }
             }
         }
+    }
+
+    /// The wading transpiler caps the value the walk reads from the suit's speed getter: that call has to be in
+    /// the method still, or the patch quietly does nothing.
+    [Fact]
+    public void WadePatchFindsSuitSpeed()
+    {
+        var target = Target(typeof(MovementController_MovementHandler_WadePatch));
+        var il = target.GetMethodBody().GetILAsByteArray();
+        bool found = false;
+        for (int i = 0; i + 4 < il.Length && !found; i++)
+        {
+            if (il[i] != 0x6F && il[i] != 0x28) continue;   // callvirt, call
+            try
+            {
+                var m = target.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1));
+                found = m.Name == MovementController_MovementHandler_WadePatch.SpeedGetter;
+            }
+            catch (Exception) { }   // the byte was an operand, not a call
+        }
+        Assert.True(found, $"{target.Name} no longer calls {MovementController_MovementHandler_WadePatch.SpeedGetter}");
     }
 
     static FieldInfo FindField(Type type, string name)
