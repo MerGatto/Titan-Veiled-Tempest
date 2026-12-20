@@ -524,6 +524,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "height.png"), Program.Preview(height));
         Png.Write(Path.Combine(preview, "colormap_mohini.png"), ColormapCrop(colormap, 900, 150, 640));
         Png.Write(Path.Combine(preview, "colormap_tui.png"), ColormapCrop(colormap, -1650, -100, 380));
+        Png.Write(Path.Combine(preview, "colormap_belet.png"), ColormapCrop(colormap, MegaDune.x, MegaDune.z, 400));
         Png.Write(Path.Combine(preview, "overview.png"), Overview(height, water, named, pois, spawns));
         Png.Write(Path.Combine(preview, "named_regions.png"), NamedRegionPreview(height, water, named, spawns));
         // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
@@ -1757,6 +1758,18 @@ public static partial class Generator
         if (min < 8) throw new InvalidOperationException("terrain dips below the importer minimum of 8 m");
     }
 
+    /// Slope as the surface classes (detail set and colormap) see it. In the Belet dune field it counts for
+    /// less, so dune flanks stay sand and only the steepest megadune faces turn rocky; sand elsewhere (dry
+    /// seabeds) keeps its rocky terrace scarps. Capped by sand so a sea or island drawn over the dunes wins.
+    static float SurfaceSlope(Noise n, float[,] h, float[,] sand, int x, int z)
+    {
+        float wx = x - Half, wz = z - Half;
+        float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
+        float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
+        float dune = MathF.Min(sand[x, z], DuneCover(n, wpx, wpz));
+        return Slope(h, x, z) * (1 - 0.6f * dune);
+    }
+
     static float Slope(float[,] h, int x, int z)
     {
         int x0 = Math.Max(0, x - 1), x1 = Math.Min(N - 1, x + 1), z0 = Math.Max(0, z - 1), z1 = Math.Min(N - 1, z + 1);
@@ -1780,14 +1793,8 @@ public static partial class Generator
             for (int z = 0; z < N; z++)
             {
                 float wx = x - Half, wz = z - Half;
-                // In the dune field the slope counts for less, so dune flanks keep the sand set and only the
-                // steepest megadune faces turn mixed. Sand elsewhere (dry seabeds) keeps
-                // its rocky terrace scarps. Capped by sand so a sea or island drawn over the dunes wins.
-                float wpx = wx + 140 * n.Fbm(wx / 900f, wz / 900f, 3);
-                float wpz = wz + 140 * n.Fbm(wx / 900f + 50, wz / 900f - 30, 3);
-                float dune = MathF.Min(sand[x, z], DuneCover(n, wpx, wpz));
                 // Slush flows are smooth ice like the sand set; only their steep fronts and ridges stay rock.
-                float rock = Slope(h, x, z) * 1.6f * (1 - 0.6f * dune) + 0.35f * n.Fbm(wx / 250f, wz / 250f, 3) - sand[x, z] * 0.8f
+                float rock = SurfaceSlope(n, h, sand, x, z) * 1.6f + 0.35f * n.Fbm(wx / 250f, wz / 250f, 3) - sand[x, z] * 0.8f
                     - SlushCover(n, wx, wz) * 0.6f;
                 t[x, z] = rock > 0.55f ? (byte)5 : rock > 0.25f ? (byte)7 : (byte)6;
                 if (Water.SurfaceAt(water, wx, wz) - h[x, z] > 0.3f) t[x, z] |= Voxel.TypeCrust;
@@ -1839,7 +1846,7 @@ public static partial class Generator
             {
                 int x = px * step, z = (size - 1 - py) * step;
                 float wx = x - Half, wz = z - Half;
-                float flat = 1 - Smoothstep(0.15f, 0.8f, Slope(h, x, z));
+                float flat = 1 - Smoothstep(0.15f, 0.8f, SurfaceSlope(n, h, sand, x, z));
                 float v = 0.035f + 0.09f * Math.Clamp(0.5f * flat + 0.6f * sand[x, z], 0, 1);
                 v += 0.008f * n.Fbm(wx / 120f, wz / 120f, 3);
 
