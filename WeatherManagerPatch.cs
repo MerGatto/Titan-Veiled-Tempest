@@ -100,6 +100,38 @@ namespace TitanVT
         }
     }
 
+    /// Clients learn the weather only from the server's delta state: running or not, and which event. The game
+    /// applies an event's look (storm volume, density fade, fog distances) only when running turns on, so the
+    /// storm chain, which swaps the event while it keeps running, would leave clients with the first link's look
+    /// for the whole storm (the dust storm drawn as Strong Winds' thin haze). When the event changes while
+    /// running, stop and start it locally the way the server did.
+    [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.DeserialiseDeltaState))]
+    [UsedImplicitly]
+    public static class WeatherManager_DeserialiseDeltaState_Patch
+    {
+        // IsWeatherEventRunning's setter is private; it turns the effects off and on.
+        internal static readonly MethodInfo RunningSetter = typeof(WeatherManager)
+            .GetProperty(nameof(WeatherManager.IsWeatherEventRunning), BindingFlags.Public | BindingFlags.Static)
+            ?.GetSetMethod(true);
+
+        /// The running event's hash before the update, 0 if none was running.
+        public static void Prefix(out int __state)
+        {
+            __state = WeatherManager.IsWeatherEventRunning ? WeatherManager.CurrentWeatherEvent?.IdHash ?? 0 : 0;
+        }
+
+        public static void Postfix(int __state)
+        {
+            if (__state == 0 || WorldManager.CurrentWorldId != Const.TitanVTId || RunningSetter == null)
+                return;
+            int now = WeatherManager.IsWeatherEventRunning ? WeatherManager.CurrentWeatherEvent?.IdHash ?? 0 : 0;
+            if (now == 0 || now == __state)
+                return;
+            RunningSetter.Invoke(null, new object[] { false });
+            RunningSetter.Invoke(null, new object[] { true });
+        }
+    }
+
     [HarmonyPatch(typeof(WeatherManager), "HasWorldStartCooldownPastInDays")]
     public static class WeatherManager_HasWorldStartCooldownPastInDays_Patch
     {
