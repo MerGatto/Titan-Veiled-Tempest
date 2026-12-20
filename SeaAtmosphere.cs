@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection.Emit;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
@@ -172,20 +171,23 @@ namespace TitanVT
 
         public static Atmosphere ReadOnly(WorldGrid grid)
         {
+            var readOnly = _readOnly;   // once: Build clears it while worker threads may be reading
+            if (readOnly == null) return null;
             int s = Step(grid);
-            return s == 0 ? null : _readOnly[s];
+            return s == 0 ? null : readOnly[s];
         }
 
         /// A fresh copy of the sea for a local atmosphere of `volume` at `grid`, or false if `grid` is dry.
         public static bool TryGetWorldMix(WorldGrid grid, VolumeLitres volume, out GasMixture mix)
         {
-            int s = Step(grid);
+            var worldMix = _worldMix;   // once: Build clears it while worker threads may be reading
+            int s = worldMix == null ? 0 : Step(grid);
             if (s == 0)
             {
                 mix = default;
                 return false;
             }
-            mix = _worldMix[s];   // struct: a copy
+            mix = worldMix[s];   // struct: a copy
             mix.Scale((volume / Chemistry.GridVolume).ToDouble());
             return true;
         }
@@ -276,8 +278,8 @@ namespace TitanVT
 
         /// Whether an atmosphere is one of the shared ones untouched sea cells read.
         public static bool IsSeaReadOnly(Atmosphere atmosphere) =>
-            Enabled && atmosphere != null && atmosphere.Mode == AtmosphereHelper.AtmosphereMode.Global
-            && Array.IndexOf(_readOnly, atmosphere) > 0;
+            atmosphere != null && atmosphere.Mode == AtmosphereHelper.AtmosphereMode.Global && Enabled
+            && _readOnly is Atmosphere[] readOnly && Array.IndexOf(readOnly, atmosphere) > 0;
 
         /// `share` of the gas an untouched sea cell holds: its nitrogen pocket, at the sea's temperature.
         public static GasMixture SeaGas(Atmosphere readOnly, double share) =>
@@ -306,7 +308,8 @@ namespace TitanVT
         public static void Settle(Atmosphere atmosphere)
         {
             if (!AtmosphereHelper.CanWriteAccess || Assets.Scripts.Networking.NetworkManager.IsClient) return;
-            float fill = SeaCellFill(atmosphere);
+            var worldMix = _worldMix;   // once: Build clears it while worker threads may be reading
+            float fill = worldMix == null ? 0f : SeaCellFill(atmosphere);
             if (fill <= 0f)
             {
                 if (OverSea(atmosphere)) SettleOver(atmosphere);
@@ -314,7 +317,7 @@ namespace TitanVT
             }
             var centre = atmosphere.WorldGrid.Value.ToVector3();
 
-            var target = _worldMix[StepOf(fill)];   // struct: a copy
+            var target = worldMix[StepOf(fill)];   // struct: a copy
             target.Scale((atmosphere.Volume / Chemistry.GridVolume).ToDouble());
             atmosphere.GasMixture.LerpLiquids(ref target, RefillPerTick);
 
@@ -412,6 +415,9 @@ namespace TitanVT
     /// A sea cell's gas is a 40 L pocket, so every tick it was crammed with tens of mol more than it holds, up to
     /// ~1 MPa. It then never matched the sea (Atmosphere.IsCloseToGlobal): the game never retired it, and cloned its
     /// untouched neighbours, which did the same. Touched sea spread through the sea and stayed (13k+ cells).
+    /// Air cells over and beside the sea took the same planet air from it, ~150 mol per tick per sea neighbour.
+    /// What the mix gives back to such a neighbour goes to GiveToGlobal, which does nothing while the game keeps
+    /// the planet's budget fixed (PlanetaryAtmosphereSimulation.IsGlobalInteraction is false): no patch needed there.
     [HarmonyPatch(typeof(Atmosphere), "TakeAtmospherePortion")]
     [UsedImplicitly]
     public static class Atmosphere_TakeAtmospherePortion_Patch
@@ -427,58 +433,6 @@ namespace TitanVT
             MixVolume(__instance) += gasVolume;
             MixGas(__instance).Add(SeaAtmosphere.SeaGas(atmosphere, takeScalar));
             return false;
-        }
-    }
-
-    /// The other half of mixing with an untouched sea neighbour: what the mix gives it goes back into the sea, not
-    /// into the planet's air (GiveToGlobal). The sea gave it (see the TakeAtmospherePortion patch); the planet's
-    /// budget would otherwise slowly fill with the sea's nitrogen.
-    [HarmonyPatch(typeof(Atmosphere), "GiveAtmospheresMixInWorld")]
-    [UsedImplicitly]
-    public static class Atmosphere_GiveAtmospheresMixInWorld_Patch
-    {
-        /// The neighbour the loop is giving to now (the one it just asked IsGlobalAtmosphere). Per worker thread.
-        [ThreadStatic] static Atmosphere _target;
-
-        static Atmosphere Note(Atmosphere atmosphere)
-        {
-            _target = atmosphere;
-            return atmosphere;
-        }
-
-        static void Give(GasMixture gas)
-        {
-            if (SeaAtmosphere.IsSeaReadOnly(_target)) return;
-            PlanetaryAtmosphereSimulation.GiveToGlobal(gas);
-        }
-
-        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var isGlobal = AccessTools.PropertyGetter(typeof(Atmosphere), nameof(Atmosphere.IsGlobalAtmosphere));
-            var giveToGlobal = AccessTools.Method(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.GiveToGlobal));
-            var note = AccessTools.Method(typeof(Atmosphere_GiveAtmospheresMixInWorld_Patch), nameof(Note));
-            var give = AccessTools.Method(typeof(Atmosphere_GiveAtmospheresMixInWorld_Patch), nameof(Give));
-            var codes = new List<CodeInstruction>(instructions);
-            int noted = 0, replaced = 0;
-            for (int i = 0; i < codes.Count; i++)
-            {
-                if (codes[i].Calls(isGlobal))
-                {
-                    var call = new CodeInstruction(OpCodes.Call, note);
-                    codes[i].MoveLabelsTo(call);
-                    codes.Insert(i++, call);
-                    noted++;
-                }
-                else if (codes[i].Calls(giveToGlobal))
-                {
-                    codes[i].opcode = OpCodes.Call;
-                    codes[i].operand = give;
-                    replaced++;
-                }
-            }
-            if (noted != 1 || replaced != 1)
-                throw new InvalidOperationException($"GiveAtmospheresMixInWorld changed ({noted} IsGlobalAtmosphere, {replaced} GiveToGlobal)");
-            return codes;
         }
     }
 
