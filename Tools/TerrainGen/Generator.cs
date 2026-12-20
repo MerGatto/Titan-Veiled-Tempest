@@ -632,8 +632,8 @@ public static partial class Generator
         }
 
         // Sikun Labyrinthus: a plateau dissected by a dense, branching network of winding valleys, gullies joining
-        // into tributaries and trunks that drain out to the plains. Toward the edge the valleys open up until
-        // only lone remnants of the plateau are left.
+        // into tributaries and trunks that drain out to the plains. Where the plateau has worn back, lone buttes
+        // stand out on the plains in front of it.
         float sw = SikunMask(n, wpx, wpz);
         if (sw > 0)
         {
@@ -644,13 +644,16 @@ public static partial class Generator
             // Level ground under the plateau, easing back into the open ground toward its edges.
             float datum = swell + 6 + 2.5f * n.Fbm(wx / 170f + 9, wz / 170f, 3);
             float floor = Lerp(h, datum, Smoothstep(0, 0.6f, sw));
-            float depth = (44 + 8 * n.Fbm(wx / 500f - 4, wz / 500f, 3)) * Smoothstep(0.03f, 0.4f, sw);
+            // The plateau has worn back from the region's edge to a wandering escarpment.
+            float plateau = Smoothstep(0.58f, 0.64f, sw + 0.14f * n.Fbm(wx / 220f + 1, wz / 220f - 3, 3));
+            float depth = (44 + 8 * n.Fbm(wx / 500f - 4, wz / 500f, 3)) * plateau;
             // Ragged walls: spurs and alcoves tens of metres across, gullies a few metres across cut into them.
             float jag = 9 * n.Fbm(wx / 34f + 2, wz / 34f - 6, 3) + 4 * (n.Ridged(wx / 11f - 3, wz / 11f + 8, 2) - 0.45f);
             var (cut, vfloor) = SikunNet(n).At(lx, lz, wide, depth + 3, jag);
             float top = floor + depth + 3 * n.Fbm(wx / 120f, wz / 120f + 2, 3);
             // Weathered bedrock on the plateau: uneven slabs, shallow runnels and scattered rocky knobs.
-            top += 2.4f * n.Fbm(wx / 38f, wz / 38f - 4, 4) + 1.8f * (n.Ridged(wx / 14f + 6, wz / 14f - 9, 3) - 0.45f);
+            float bedrock = 2.4f * n.Fbm(wx / 38f, wz / 38f - 4, 4) + 1.8f * (n.Ridged(wx / 14f + 6, wz / 14f - 9, 3) - 0.45f);
+            top += bedrock;
             var (k1, _, kid) = n.Worley(wx / 40f + 17, wz / 40f - 3);
             if (kid % 4 == 0) top += (2 + (kid >> 2) % 4) * Smoothstep(0.45f, 0.1f, k1 * (1 + 0.4f * n.Fbm(wx / 9f, wz / 9f, 2)));
             // Dissolution sinkholes on the plateau
@@ -661,6 +664,23 @@ public static partial class Generator
             float rubble = 1.8f * n.Fbm(wx / 15f - 7, wz / 15f + 1, 3) + 1.4f * (n.Ridged(wx / 6f + 4, wz / 6f - 2, 2) - 0.45f);
             float apron = (1 - vfloor) * Smoothstep(0.25f, 0.6f, cut) * MathF.Max(0, 3 + 6 * n.Fbm(wx / 19f + 11, wz / 19f, 3));
             h += Smoothstep(0.2f, 0.5f, cut) * rubble + apron;
+
+            // Outliers: where the plateau has worn back to the plains, lone flat-topped buttes of the same rock
+            // still stand at its full height, ringed by their own debris.
+            float band = Smoothstep(0.03f, 0.1f, sw) * Smoothstep(0.4f, 0, plateau);
+            if (band > 0)
+            {
+                float ox = wx + 12 * n.Fbm(wx / 60f + 8, wz / 60f, 2), oz = wz + 12 * n.Fbm(wx / 60f, wz / 60f - 8, 2);
+                var (o1, _, oid) = n.Worley(ox / 120f - 23, oz / 120f + 41);
+                if (oid % 5 < 3)
+                {
+                    float r = (0.22f + 0.05f * ((oid >> 3) % 4)) * Smoothstep(0, 0.5f, band);
+                    float rim = o1 * (1 + 0.2f * n.Fbm(wx / 16f + 3, wz / 16f, 2));
+                    float butte = datum + 42 + 5 * n.Fbm(wx / 300f, wz / 300f + 1, 2) - 4 * ((oid >> 5) % 3) + bedrock;
+                    float skirt = h + 5 * Smoothstep(r * 1.5f, r, rim);
+                    h = MathF.Max(skirt, Lerp(h, butte, Smoothstep(r, r * 0.85f, rim)));
+                }
+            }
             // Dark sand drifts along the valley floors.
             sand = MathF.Max(sand, 0.55f * sw * vfloor * Smoothstep(0.3f, 0.6f, cut));
         }
@@ -1300,8 +1320,9 @@ public static partial class Generator
     /// The Sikun maze in the south-west stands clear of it.
     static float DuneCover(Noise n, float wpx, float wpz)
     {
+        // The dunes stop at Sikun's edge, so they do not bury its outliers.
         float sw = SikunMask(n, wpx, wpz);
-        return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * (1 - sw);
+        return Smoothstep(1.0f, 0.65f, Belet.Metric(n, wpx, wpz)) * Smoothstep(0.1f, 0, sw);
     }
 
     /// How much of (wx, wz) is covered by frozen slush from any cryovolcanic flow, 0..1.
@@ -2156,7 +2177,7 @@ public static partial class Generator
         if ((NearChannel(0, 140, 1) || NearChannel(1, 130, 1) || NearChannel(2, 130)) && Dist(wx, wz, roof.Item1, roof.Item2) > 250)
             return R("VidFlumina");
         // Labyrinth over dunes (the maze stands clear of them), then the dune sea
-        if (SikunMask(n, wpx, wpz) > 0.4f) return R("SikunLabyrinthus");
+        if (SikunMask(n, wpx, wpz) > 0.08f) return R("SikunLabyrinthus");
         if (Belet.Metric(n, wpx, wpz) < 1.0f) return R("BeletDuneSea");
         // Uplands
         if (SegmentDist(wpx, wpz, MithrimA, MithrimB) < 420) return R("MithrimMontes");
@@ -2407,8 +2428,20 @@ public static partial class Generator
             return (Mayda.Cx + u * Mayda.A * c - v * Mayda.B * s, Mayda.Cz + u * Mayda.A * s + v * Mayda.B * c);
         }
         var ligeiaDeep = ArgMax((x, z) => Dist(x, z, LigeiaDeepAt.x, LigeiaDeepAt.z) < 200, Low);
-        // A lone mesa out on the worn eastern margin of the labyrinth
-        var remnant = ArgMax((x, z) => Dist(x, z, -700, -1300) < 160, High);
+        // A lone butte out on the plain in front of the labyrinth's worn-back eastern escarpment: the point that
+        // stands highest over everything 75 m around it.
+        float Lone(int x, int z)
+        {
+            float ring = float.MinValue;
+            for (int a = 0; a < 12; a++)
+            {
+                int rx = Math.Clamp(x + (int)(75 * MathF.Cos(a * MathF.Tau / 12)), 0, N - 1);
+                int rz = Math.Clamp(z + (int)(75 * MathF.Sin(a * MathF.Tau / 12)), 0, N - 1);
+                ring = MathF.Max(ring, h[rx, rz]);
+            }
+            return h[x, z] - ring;
+        }
+        var remnant = ArgMax((x, z) => x > -900 && x < -300 && z > -1700 && z < -850, Lone);
 
         var list = new (string Key, string Name, string Desc, (float x, float z) At)[]
         {
@@ -2469,7 +2502,7 @@ public static partial class Generator
             ("LigeiaDeep", "Ligeia Deep",
                 "A deep drowned trough on the floor of Ligeia Mare", ligeiaDeep),
             ("SikunRemnants", "Sikun Remnants",
-                "Lone mesas standing where the maze has worn away", remnant),
+                "Lone buttes left standing as the plateau wore back", remnant),
         };
 
         var pois = new List<Poi>();
