@@ -32,9 +32,11 @@ namespace TitanVT
             IceCloudsField = "_iceClouds", IceCapsField = "_iceCaps";
     }
 
-    [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopCurrentWeatherEvent))]
+    /// Patches StopWeatherEventServer, not the static StopCurrentWeatherEvent every caller goes through: that is
+    /// a one-line wrapper small enough for the JIT to inline into its callers, which would then bypass the patch.
+    [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopWeatherEventServer))]
     [UsedImplicitly]
-    public static class WeatherManager_StopCurrentWeatherEvent_Patch
+    public static class WeatherManager_StopWeatherEventServer_Patch
     {
         private static readonly int StrongWindsHash = Animator.StringToHash(Const.TitanStrongWindsId);
         private static readonly int DustStormHash = Animator.StringToHash(Const.TitanDustStormId);
@@ -42,7 +44,8 @@ namespace TitanVT
         // A storm comes as a chain: Strong Winds warn of it, the dust storm is its gust front, and its rain
         // follows at once. So the end of the winds starts the dust storm, and the end of the dust storm starts
         // a Methane Tempest, each with no warning. Every way an event ends (its time running out, the
-        // `storm stop` command, the game's own cloud follow-ups) comes through here. The event is cleared
+        // `storm stop` command, the game's own cloud follow-ups) comes through here, by way of
+        // StopCurrentWeatherEvent. The event is cleared
         // inside the call, so the prefix notes which one follows (null: none).
         public static void Prefix(out string __state)
         {
@@ -58,7 +61,7 @@ namespace TitanVT
 
         public static void Postfix(string __state)
         {
-            // Clients call this every frame once the storm time is up, until the server's stop arrives;
+            // Clients reach this every frame once the storm time is up, until the server's stop arrives;
             // the stop itself only happens where the simulation runs.
             if (WorldManager.CurrentWorldId == Const.TitanVTId && GameManager.RunSimulation)
             {
