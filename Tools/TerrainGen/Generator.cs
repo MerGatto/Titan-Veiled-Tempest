@@ -387,6 +387,11 @@ public static partial class Generator
         // Nothing steeper than 55 degrees: cliff tops are cut back to talus slopes (floors are never raised).
         Log("slope limit");
         LimitSlope(raw, MathF.Tan(55 * MathF.PI / 180f));
+        // The limit leaves the Vid gorges' walls as smooth planes: cut rock into them, then limit again.
+        Log("rock faces");
+        // Rock faces may stand steeper, 70 degrees, so their beds keep risers.
+        var faces = RockFaces(noise, raw, courses.Where(c => c.Channel is >= 0 and <= 2).ToList());
+        LimitSlope(raw, MathF.Tan(55 * MathF.PI / 180f), faces, MathF.Tan(70 * MathF.PI / 180f));
 
         Log("spawn pads");
         var sites = ResolveSpawnSites(raw);
@@ -459,6 +464,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_ligeia_methane.png"), WaterRelief(height, water, Ligeia.Cx, Ligeia.Cz, 1000, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
+        Png.Write(Path.Combine(preview, "relief_vid_gorge.png"), Relief(height, -1220, 760, 400, 400));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
@@ -1444,11 +1450,62 @@ public static partial class Generator
         }
     }
 
+    /// Gives the steep walls along the given courses (the Vid gorges) a rock face instead of the smooth plane
+    /// LimitSlope leaves at 55 degrees: beds of rock a few metres thick, each a riser over a ledge (the beds dip
+    /// and pinch out), chutes running down the face and ribs between them. The beds step the plane up and down
+    /// about itself, so their risers come out at about 67 degrees: returns where the next LimitSlope must allow
+    /// that (0..1).
+    static float[,] RockFaces(Noise n, float[,] h, List<Course> courses)
+    {
+        var near = new float[N, N];
+        foreach (var c in courses) Stamp(near, c.Pts, 1, 130, 0.6f);
+        var src = (float[,])h.Clone();
+        var faces = new float[N, N];
+        float limit = MathF.Tan(55 * MathF.PI / 180f);
+        Parallel.For(1, N - 1, x =>
+        {
+            for (int z = 1; z < N - 1; z++)
+            {
+                if (near[x, z] <= 0) continue;
+                float gx = (src[x + 1, z] - src[x - 1, z]) * 0.5f, gz = (src[x, z + 1] - src[x, z - 1]) * 0.5f;
+                float w = near[x, z] * Smoothstep(0.55f * limit, 0.9f * limit, MathF.Sqrt(gx * gx + gz * gz));
+                if (w <= 0) continue;
+                faces[x, z] = w;
+                float wx = x - Half, wz = z - Half, v = src[x, z];
+                float bedH = 4.5f + 2f * n.Fbm(wx / 90f + 31, wz / 90f - 17, 2);
+                float q = v / bedH + 0.6f * n.Fbm(wx / 35f - 8, wz / 35f + 12, 2);
+                float fq = q - MathF.Floor(q);
+                float beds = bedH * (Smoothstep(0.4f, 0.95f, fq) - fq);
+                float chute = 4 * Smoothstep(0.1f, 0f, MathF.Abs(n.Perlin(wx / 28f + 3, wz / 28f - 5)));
+                float rib = 1.8f * (n.Ridged(wx / 11f - 4, wz / 11f + 9, 2) - 0.5f);
+                h[x, z] = v + w * (beds + rib - chute);
+            }
+        });
+        // Grow the allowance a few cells, so a riser at the face's edge is not cut back by its plain neighbour.
+        var grown = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                float m = 0;
+                for (int dx = -2; dx <= 2; dx++)
+                    for (int dz = -2; dz <= 2; dz++)
+                    {
+                        int xx = x + dx, zz = z + dz;
+                        if (xx >= 0 && xx < N && zz >= 0 && zz < N) m = MathF.Max(m, faces[xx, zz]);
+                    }
+                grown[x, z] = m;
+            }
+        });
+        return grown;
+    }
+
     /// Lowers every cell to at most (neighbour + maxSlope * distance): a chamfer distance transform run
     /// in forward and backward sweeps until nothing changes.
-    static void LimitSlope(float[,] h, float maxSlope)
+    /// steep (0..1 per cell, optional) raises the limit toward steepSlope there.
+    static void LimitSlope(float[,] h, float maxSlope, float[,] steep = null, float steepSlope = 0)
     {
-        float d1 = maxSlope, d2 = maxSlope * MathF.Sqrt(2);
+        float r2 = MathF.Sqrt(2);
         for (int iter = 0; iter < 20; iter++)
         {
             long changed = 0;
@@ -1456,6 +1513,7 @@ public static partial class Generator
                 for (int z = 0; z < N; z++)
                 {
                     float v = h[x, z], m = v;
+                    float d1 = steep == null ? maxSlope : Lerp(maxSlope, steepSlope, steep[x, z]), d2 = d1 * r2;
                     if (x > 0) m = MathF.Min(m, h[x - 1, z] + d1);
                     if (z > 0) m = MathF.Min(m, h[x, z - 1] + d1);
                     if (x > 0 && z > 0) m = MathF.Min(m, h[x - 1, z - 1] + d2);
@@ -1466,6 +1524,7 @@ public static partial class Generator
                 for (int z = N - 1; z >= 0; z--)
                 {
                     float v = h[x, z], m = v;
+                    float d1 = steep == null ? maxSlope : Lerp(maxSlope, steepSlope, steep[x, z]), d2 = d1 * r2;
                     if (x < N - 1) m = MathF.Min(m, h[x + 1, z] + d1);
                     if (z < N - 1) m = MathF.Min(m, h[x, z + 1] + d1);
                     if (x < N - 1 && z < N - 1) m = MathF.Min(m, h[x + 1, z + 1] + d2);
