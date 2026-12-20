@@ -471,6 +471,7 @@ public static partial class Generator
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
+        Png.Write(Path.Combine(preview, "relief_mayda_cliffs.png"), Relief(height, Mayda.Cx - 40, Mayda.Cz + 190, 260, 260));
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, Ligeia.Cx, Ligeia.Cz, 1200, 1024));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
         File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns, RegionCentres(height, water, named)));
@@ -961,7 +962,26 @@ public static partial class Generator
                       + MaydaRelief(n, wx, wz, em, summit, out valley);
             top += cliff * 14 * Smoothstep(0.55f, 0.92f, em);
             valley *= 1 - cliff; // no inlets through the wall
-            h = Lerp(h, top, mi);
+            float hTop = Lerp(h, top, mi);
+            if (cliff > 0)
+            {
+                // The wall's own face, drawn at about the slope limit so LimitSlope does not plane it smooth:
+                // beds of rock a few metres thick, each a steep riser over a narrow ledge (the beds dip and
+                // pinch out along the coast), ribbed by buttresses and cut by chutes from the brink down.
+                float f = Math.Clamp((1f - em) / 0.2f, 0f, 1f); // 0 at the toe, 1 at the brink
+                float hFace = KrakenSea - 1 + f * (top - KrakenSea + 1);
+                float bedH = 4.5f + 1.5f * n.Fbm(wx / 70f, wz / 70f + 3, 2);
+                float q = (hFace - KrakenSea) / bedH + 0.45f * n.Fbm(wx / 28f + 2, wz / 28f - 6, 2);
+                float fq = q - MathF.Floor(q);
+                float stepped = hFace + bedH * (Smoothstep(0.35f, 0.85f, fq) - fq);
+                float along = mu * Mayda.A;
+                float rib = 2.5f * n.Ridged(along / 9f + 5, wz / 30f - 2, 2) - 1.2f;
+                float chute = Smoothstep(0.09f, 0f, MathF.Abs(n.Perlin(along / 34f + 11, em * 2f))) * 7 * Smoothstep(0.1f, 0.6f, f);
+                float face = MathF.Min(top, stepped + rib * Smoothstep(0f, 0.25f, f) * Smoothstep(1f, 0.8f, f) - chute);
+                float hCliff = em < 0.8f ? top - chute * Smoothstep(0.76f, 0.8f, em) : Lerp(h, face, Smoothstep(1.0f, 0.99f, em));
+                hTop = Lerp(hTop, hCliff, cliff);
+            }
+            h = hTop;
             band = MathF.Max(band, Smoothstep(0.0f, 0.4f, mi) * Smoothstep(1.0f, 0.6f, mi) * (0.4f + 0.6f * gentle));
         }
         h = Terrace(n, h, floor, band, wx, wz);
@@ -1003,6 +1023,14 @@ public static partial class Generator
         // A wave-cut ledge at the foot of the wall, just awash: the stump of the cliff's former line.
         float ledge = cliff * Smoothstep(0.97f, 1.0f, em) * Smoothstep(1.09f, 1.02f, em);
         h = Lerp(h, MathF.Max(h, KrakenSea - 1.2f + 0.6f * n.Fbm(wx / 12f, wz / 12f, 2)), ledge);
+        // Blocks fallen from the wall, piled along its foot and strewn out over the ledge.
+        float scree = cliff * Smoothstep(0.96f, 0.99f, em) * Smoothstep(1.08f, 1.0f, em);
+        if (scree > 0)
+        {
+            var (b1, _, bid) = n.Worley(wx / 5f + 13, wz / 5f - 29);
+            if (bid % 3 != 0)
+                h = MathF.Max(h, Lerp(h, KrakenSea - 0.5f + (0.8f + 2.2f * (bid % 5) / 4f) * Smoothstep(0.5f, 0.15f, b1), scree));
+        }
         // The island is upland standing out of the sea, not seabed: no lakebed smoothing, rock detail on its
         // slopes, rock and plains colours. The shore (sea level is at about mi 0.18) stays seabed.
         float isle = Smoothstep(0.15f, 0.45f, mi);
