@@ -19,11 +19,12 @@ namespace TitanVT
     /// Every patch here does nothing unless Enabled: on worlds without sea data the game runs unchanged.
     public static class SeaAtmosphere
     {
-        /// Real Titan seas are ~94 K, but the game's air here is 127-142 K: keep the sea as close to it as the
-        /// methane allows. At the surface (~147 kPa) the game's methane boils above ~123.7 K, so 115 K leaves the
-        /// sea, and what a drain lifts from it into a pipe, some margin before it boils. Deeper it only gets safer
-        /// (hydrostatic pressure).
-        public const float SeaTemperature = 115f;
+        /// Real Titan seas are ~94 K, but the game's air here is 127-142 K, cooled to ~110 K in a Methane Tempest
+        /// (weather.xml). The sea matches that storm air, so rain is no colder than the sea it falls into. At the
+        /// surface (~147 kPa) the game's methane boils above ~123.7 K, so 110 K also leaves the sea, and what a
+        /// drain lifts from it into a pipe, a wide margin before it boils. Deeper it only gets safer (hydrostatic
+        /// pressure).
+        public const float SeaTemperature = 110f;
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
         internal const int Steps = 10;
@@ -422,10 +423,13 @@ namespace TitanVT
     [UsedImplicitly]
     public static class Atmosphere_TakeAtmospherePortion_Patch
     {
+        /// The mix's pooled gas volume and gas, private in the game (checked by the game tests).
+        internal const string MixVolumeField = "_totalMixInWorldVolume", MixGasField = "_totalMixInWorldGasMix";
+
         static readonly AccessTools.FieldRef<Atmosphere, VolumeLitres> MixVolume =
-            AccessTools.FieldRefAccess<Atmosphere, VolumeLitres>("_totalMixInWorldVolume");
+            AccessTools.FieldRefAccess<Atmosphere, VolumeLitres>(MixVolumeField);
         static readonly AccessTools.FieldRef<Atmosphere, GasMixture> MixGas =
-            AccessTools.FieldRefAccess<Atmosphere, GasMixture>("_totalMixInWorldGasMix");
+            AccessTools.FieldRefAccess<Atmosphere, GasMixture>(MixGasField);
 
         public static bool Prefix(Atmosphere __instance, Atmosphere atmosphere, double takeScalar, VolumeLitres gasVolume)
         {
