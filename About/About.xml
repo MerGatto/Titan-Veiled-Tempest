@@ -46,7 +46,7 @@ Titan has its own terrain, modelled on features of the real moon:
 [*][b]Doom Mons[/b] - a cryovolcano with a summit caldera and frozen flows down its flanks, and beside it [b]Sotra Patera[/b], the deepest pit on Titan.
 [*][b]Selk[/b] and [b]Ksa Craters[/b], the rugged [b]Xanadu Highlands[/b] and the [b]Sikun Labyrinthus[/b], a plateau dissolved into a maze of canyons.
 [/list]
-Six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Huygens Rest), plus new named regions, points of interest and deep mining regions.
+Eight start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank, Vid Fork, Sikun Canyon), from the gentle dune fields to a canyon deep in the labyrinth, plus new named regions, points of interest and deep mining regions.
 
 [h2]Development note[/h2]
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
@@ -67,7 +67,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [list]
 [*]Titan has its own terrain now instead of Europa's, built around real features of the moon: Kraken Mare, Ligeia Mare, Mayda Insula, the Magic Islands, the Belet dunes, the Mithrim mountains, the Sotra Patera cryovolcano, Selk and Ksa craters and more.
 [*]New named regions and points of interest, each with a short description.
-[*]Six new start locations: Dragonfly Fields, Selk Crater, Mayda Insula, Winnipeg Pits, Huygens Rest and Ligeia Shore.
+[*]Eight new start locations, one for each kind of Titan ground: Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank, Vid Fork and Sikun Canyon.
 [*]New orange-brown sand ground with wind ripples and ice pebbles, and a much smaller download.
 [/list]
 
