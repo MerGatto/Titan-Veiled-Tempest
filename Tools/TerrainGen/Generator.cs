@@ -1850,7 +1850,7 @@ public static partial class Generator
                 float slush = SlushCover(n, wx, wz) * (1 - 0.4f * rock);
                 if (slush > 0)
                 {
-                    float vs = 0.094f + 0.012f * n.Fbm(wx / 45f + 7, wz / 45f - 11, 3);
+                    float vs = 0.128f + 0.008f * n.Fbm(wx / 45f + 7, wz / 45f - 11, 3); // near the map's 0.14 ceiling, so it shows in game
                     v = Lerp(v, vs, slush);
                     tr = Lerp(tr, 1.00f, slush);
                     tg = Lerp(tg, 1.00f, slush);
