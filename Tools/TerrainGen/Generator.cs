@@ -280,17 +280,32 @@ public static partial class Generator
         ("CoalIron", 150, 75, 40),
     };
 
+    /// What each deep mining profile yields. Touching patches should not share any of it (iron next to
+    /// iron-copper-silicon next to coal-iron reads as the same ore three times).
+    static readonly Dictionary<string, string[]> OreElements = new()
+    {
+        ["Iron"] = new[] { "Fe" }, ["Silicon"] = new[] { "Si" }, ["IronCopperSilicon"] = new[] { "Fe", "Cu", "Si" },
+        ["Coal"] = new[] { "C" }, ["Nickel"] = new[] { "Ni" }, ["Lead"] = new[] { "Pb" }, ["Silver"] = new[] { "Ag" },
+        ["Gold"] = new[] { "Au" }, ["Cobalt"] = new[] { "Co" }, ["GoldSilver"] = new[] { "Au", "Ag" },
+        ["SilverLeadNickel"] = new[] { "Ag", "Pb", "Ni" }, ["CoalIron"] = new[] { "C", "Fe" },
+    };
+
+    static bool SharesElement(int a, int b) =>
+        // The seas' pure coal is the thickest part of their coal-iron bed: it may lie inside it.
+        !(DeepMining[a].Id is "Coal" or "CoalIron" && DeepMining[b].Id is "Coal" or "CoalIron")
+        && OreElements[DeepMining[a].Id].Intersect(OreElements[DeepMining[b].Id]).Any();
+
     /// Deep mining is laid out the way the game's own worlds do it (compare the Moon's): a patchwork in which every
     /// ore turns up in several places, with landforms stamping their own shapes over it. Each named region is cut into
     /// patches that stay inside it; every patch gets one of the ores that fit its region's ground, never the ore of a
     /// patch it touches (so each named border is an ore border too), picked so the whole map keeps OreShare.
-    /// The first ore of each list is the region's own: at least one of its patches (or deposits) has it.
+    /// Regions in BedOres also keep their bed ore over at least OwnOreShare of their ground.
     static readonly Dictionary<string, string[]> RegionOres = new()
     {
         // Fold mountains: metal veins
-        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver", "Gold", "SilverLeadNickel" },
+        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver", "Gold", "SilverLeadNickel", "IronCopperSilicon" },
         // River country: gravels on the banks (the placers in the gorges themselves are OreShapes)
-        ["VidFlumina"] = new[] { "Iron", "Silicon", "Silver" },
+        ["VidFlumina"] = new[] { "Iron", "Silicon", "Silver", "IronCopperSilicon" },
         // Impact basin: metal from the impactor and the deep crust it dug up
         ["MenrvaCrater"] = new[] { "Cobalt", "IronCopperSilicon", "Nickel", "Iron", "Silicon" },
         // Cryovolcanic dome and the volcano (most of Sotra Patera is the Doom Mons corner): sulphides, flow nickel,
@@ -299,8 +314,8 @@ public static partial class Generator
         ["SotraPatera"] = new[] { "Cobalt", "Nickel", "Lead", "Iron" },
         // Seas: organics settled out and pressed into coal, mixed with the iron dust the rivers and meteors
         // brought in (pure coal only in the deeps, see OreShapes); evaporites along the shores.
-        ["LigeiaBasin"] = new[] { "CoalIron", "Lead", "IronCopperSilicon", "Silicon" },
-        ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon", "Iron" }, // copper is Mayda's (OreShapes)
+        ["LigeiaBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
+        ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
         // Old battered crust
         ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver", "Lead", "Nickel", "Cobalt" },
         // Impact melt and the vein metals of the uplifted floor
@@ -308,10 +323,10 @@ public static partial class Generator
         // Plains: silicate sediment over the bedrock's metal
         ["AdiriPlains"] = new[] { "Silicon", "Iron", "IronCopperSilicon", "Nickel", "Cobalt" },
         // Karst: vein minerals left behind as the plateau dissolved
-        ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Lead", "Silver", "GoldSilver", "Gold" },
+        ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Gold", "Lead", "Silicon", "Iron" },
         // Dunes: Titan's sand is grains of frozen hydrocarbons over an iron-stained floor, with heavy grains
         // (gold, silver) left behind where the wind winnows the interdunes
-        ["BeletDuneSea"] = new[] { "Silicon", "CoalIron", "Iron", "GoldSilver", "Nickel", "Lead", "Silver" },
+        ["BeletDuneSea"] = new[] { "CoalIron", "Silicon", "Iron", "GoldSilver", "Nickel", "Lead", "Silver" },
     };
 
     /// Share of the playable area each deep mining profile gets, in percent (balanced against Europa's: surface
@@ -322,6 +337,16 @@ public static partial class Generator
         ["Nickel"] = 10.0f, ["Lead"] = 12.4f, ["Silver"] = 10.1f, ["Gold"] = 5.6f,
         ["Cobalt"] = 8.4f, ["GoldSilver"] = 7.5f, ["SilverLeadNickel"] = 4.0f, ["CoalIron"] = 6.4f,
     };
+
+    /// The About tip promises coal and iron together on the sea beds and the dune fields: these regions always
+    /// have that much of it.
+    static readonly Dictionary<string, string> BedOres = new()
+    {
+        ["KrakenBasin"] = "CoalIron", ["LigeiaBasin"] = "CoalIron", ["BeletDuneSea"] = "CoalIron",
+    };
+
+    /// Least part of a BedOres region its bed ore covers.
+    const float OwnOreShare = 0.15f;
 
     /// How far (percentage points) an ore's share may end up from OreShare.
     const float OreShareTolerance = 1.0f;
@@ -338,15 +363,15 @@ public static partial class Generator
     static readonly OreCorner[] OreCorners =
     {
         // Doom Mons: sulphides on the north and north-east flank round the Sotra pit (the widest sector, so most of
-        // the volcano is volcanic ore), nickel down the Mohini flows, iron toward Huygens
-        new("DoomMons", "SotraPatera", 260, new[] { (50f, "Cobalt"), (-95f, "Nickel"), (205f, "Iron") }),
+        // the volcano is volcanic ore), nickel down the Mohini flows, evaporite pans toward Huygens
+        new("DoomMons", "SotraPatera", 260, new[] { (50f, "Cobalt"), (-95f, "Nickel"), (205f, "Lead") }),
         // Roof of Titan: silver along the northern crest, gold in the western fold belt, nickel down toward Vid
         // (whose gorges carry the gold and silver placers)
         new("RoofOfTitan", "MithrimMontes", 280, new[] { (90f, "Silver"), (200f, "Gold"), (-40f, "Nickel") }),
     };
 
     /// A landform's own deposit, drawn over the patches: a disc of radius R, or with Line a strip R wide each side.
-    /// It stays inside the named region most of it lies in.
+    /// It stays inside the named region most of it lies in. (The unnamed craters get none: lone dots read as noise.)
     sealed record OreShape(string Ore, float X, float Z, float R, (float x, float z)[] Line = null);
 
     static readonly OreShape[] OreShapes = BuildOreShapes();
@@ -366,7 +391,8 @@ public static partial class Generator
             new("Nickel", Soi.Cx, Soi.Cz, Soi.R * 1.4f),
             new("GoldSilver", Ksa.Cx, Ksa.Cz, Ksa.R * 1.35f),
             // Islands and pits
-            new("IronCopperSilicon", Mayda.Cx, Mayda.Cz, 200),
+            // Mayda: old crust standing out of the sea, its vein nickel bared by the waves
+            new("Nickel", Mayda.Cx, Mayda.Cz, 200),
             // The seas' deeps: the thickest organic sediment, pure coal
             new("Coal", KrakenS.Cx, KrakenS.Cz, 230),
             new("Coal", LigeiaDeepAt.x, LigeiaDeepAt.z, 170),
@@ -374,9 +400,6 @@ public static partial class Generator
             new("Lead", MagicIslands.x, MagicIslands.z, 230),
         };
         list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));
-        // The larger unnamed craters, each a small pocket
-        string[] crater = { "SilverLeadNickel", "Nickel", "Cobalt", "Silver", "Gold" };
-        list.AddRange(SmallCraters.Where(c => c.R >= 60).Select((c, i) => new OreShape(crater[i % crater.Length], c.Cx, c.Cz, c.R * 1.4f)));
         return list.ToArray();
     }
 
@@ -2504,8 +2527,9 @@ public static partial class Generator
     }
 
     /// Picks each patch's ore from its region's RegionOres so that no two touching units share an ore, the
-    /// shares come out at OreShare, each region has its own ore and as many different ores as it can, and every
-    /// ore turns up in at least two places. A local search from many seeded starts; the best layout wins.
+    /// shares come out at OreShare, touching units share no element (OreElements) where it can be helped, each
+    /// region shows as many different ores as it can, the BedOres regions keep their bed, and every ore turns up
+    /// in at least two places. A local search from many seeded starts; the best layout wins.
     static int[] AssignPatchOres(List<OreUnit> units, double[] area, Dictionary<(int a, int b), int> border, Random rng, Func<string, int> oreOf)
     {
         int U = units.Count, O = DeepMining.Length;
@@ -2516,7 +2540,11 @@ public static partial class Generator
         foreach (var ((a, b), len) in border)
             if (!(units[a].Fixed >= 0 && units[b].Fixed >= 0)) { nbrs[a].Add(b); nbrs[b].Add(a); }
         var free = Enumerable.Range(0, U).Where(u => units[u].Fixed < 0).ToArray();
-        var own = NamedRegions.Select(r => oreOf(RegionOres[r.Key][0])).ToArray();
+        var own = NamedRegions.Select(r => BedOres.TryGetValue(r.Key, out var b) ? oreOf(b) : -1).ToArray();
+        var regionArea = new double[NamedRegions.Length];
+        for (int u = 0; u < U; u++) regionArea[units[u].Region] += area[u];
+        var alike = new bool[O, O];
+        for (int a = 0; a < O; a++) for (int b = 0; b < O; b++) alike[a, b] = SharesElement(a, b);
 
         double Cost(int[] o)
         {
@@ -2527,28 +2555,28 @@ public static partial class Generator
             {
                 share[o[u]] += 100 * area[u] / total;
                 if (area[u] > 40) count[o[u]]++;
-                foreach (int v in nbrs[u]) if (v > u && o[v] == o[u]) c += 10000;
+                foreach (int v in nbrs[u])
+                    if (v > u) c += o[v] == o[u] ? 10000 : alike[o[u], o[v]] ? 300 + 10 * border[(u, v)] : 0;
             }
             for (int i = 0; i < O; i++)
             {
-                c += 50 * (share[i] - target[i]) * (share[i] - target[i]);
+                double d = Math.Abs(share[i] - target[i]);
+                c += 50 * d * d + 20000 * Math.Max(0, d - 0.8 * OreShareTolerance) * Math.Max(0, d - 0.8 * OreShareTolerance);
                 if (count[i] < 2) c += 500;
             }
             // The same ore twice in one region (deposits included) costs a little: variety first.
             var seen = new HashSet<(int r, int o)>();
             for (int u = 0; u < U; u++)
                 if (!seen.Add((units[u].Region, o[u]))) c += 3;
+            var ownArea = new double[NamedRegions.Length];
+            for (int u = 0; u < U; u++) if (o[u] == own[units[u].Region]) ownArea[units[u].Region] += area[u];
             for (int r = 0; r < NamedRegions.Length; r++)
-                if (!seen.Contains((r, own[r]))) c += 1000;
+                if (own[r] >= 0) c += 50000 * Math.Max(0, OwnOreShare - ownArea[r] / regionArea[r]);
             return c;
         }
 
-        int[] best = null;
-        double bestCost = double.MaxValue;
-        for (int start = 0; start < 60; start++)
+        double Descend(int[] o)
         {
-            var o = new int[U];
-            for (int u = 0; u < U; u++) o[u] = allowed[u][rng.Next(allowed[u].Length)];
             double cost = Cost(o);
             for (bool improved = true; improved;)
             {
@@ -2577,15 +2605,46 @@ public static partial class Generator
                         else (o[a], o[b]) = (o[b], o[a]);
                     }
             }
-            if (cost < bestCost) { bestCost = cost; best = (int[])o.Clone(); }
+            return cost;
+        }
+
+        // Many random starts, then kicks: a few patches of the best layout changed at random and descended again.
+        int[] best = null;
+        double bestCost = double.MaxValue;
+        for (int start = 0; start < 40; start++)
+        {
+            var o = new int[U];
+            for (int u = 0; u < U; u++) o[u] = allowed[u][rng.Next(allowed[u].Length)];
+            double cost = Descend(o);
+            if (cost < bestCost) { bestCost = cost; best = o; }
+        }
+        for (int kick = 0; kick < 400; kick++)
+        {
+            var o = (int[])best.Clone();
+            for (int k = 1 + rng.Next(4); k > 0; k--)
+            {
+                int u = free[rng.Next(free.Length)];
+                o[u] = allowed[u][rng.Next(allowed[u].Length)];
+            }
+            double cost = Descend(o);
+            if (cost < bestCost - 1e-9) { bestCost = cost; best = o; }
         }
         Log($"deep mining layout cost {bestCost:F1}");
+        var problems = new List<string>();
+        for (int u = 0; u < U; u++)
+            foreach (int v in nbrs[u])
+                if (v > u && best[u] != best[v] && alike[best[u], best[v]])
+                    Log($"deep mining: {units[u].Name} ({DeepMining[best[u]].Id}) touches {units[v].Name} ({DeepMining[best[v]].Id}) over {border[(u, v)]} px");
         for (int r = 0; r < NamedRegions.Length; r++)
         {
-            var has = Enumerable.Range(0, U).Where(u => units[u].Region == r && area[u] > 0).Select(u => DeepMining[best[u]].Id).Distinct().ToList();
+            var inR = Enumerable.Range(0, U).Where(u => units[u].Region == r && area[u] > 0).ToList();
+            var has = inR.GroupBy(u => best[u]).OrderByDescending(g => g.Sum(u => area[u]))
+                .Select(g => $"{DeepMining[g.Key].Id} {100 * g.Sum(u => area[u]) / regionArea[r]:F0}%");
             Log($"deep mining in {NamedRegions[r].Name}: {string.Join(", ", has)}");
-            if (!has.Contains(DeepMining[own[r]].Id)) throw new InvalidOperationException($"deep mining: {NamedRegions[r].Name} has no {DeepMining[own[r]].Id}");
+            double ownPart = inR.Where(u => best[u] == own[r]).Sum(u => area[u]) / regionArea[r];
+            if (own[r] >= 0 && ownPart < OwnOreShare - 0.02) problems.Add($"{DeepMining[own[r]].Id} covers only {100 * ownPart:F0}% of {NamedRegions[r].Name}");
         }
+        if (problems.Count > 0) throw new InvalidOperationException("deep mining: " + string.Join("; ", problems));
         return best;
     }
 
