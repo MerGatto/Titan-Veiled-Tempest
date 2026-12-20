@@ -68,6 +68,8 @@ public static partial class Generator
     // with the open sea to the south. Summit plateau to the north-west behind sea cliffs, a terraced bench to the
     // south whose valleys are drowned into inlets. Its outline is a rounded block, not an ellipse (MaydaMetric).
     static readonly Blob Mayda = new(-1095, -155, 300, 195, 10, 0.12f, 6);
+    /// Where along Mayda's north coast (u in MaydaUV) the cliffs stand.
+    const float MaydaCliffsU = -0.05f;
     static readonly Blob MaydaSummit = new(-1230, -125, 130, 72, 10, 0.3f, 8);
     static readonly (float x, float z) Delta = (-820, 160);
     const float KrakenFloor = 46;
@@ -119,12 +121,12 @@ public static partial class Generator
     /// Where the Ligeia methane is filled from, and its deepest floor: west of the islands, open water.
     static readonly (float x, float z) LigeiaDeepAt = (880, 1180);
     const float LigeiaFloor = 64;
+    /// How much deeper Ligeia Deep goes than the rest of the sea bottom (Kraken Deep stays the deepest).
+    const float LigeiaTroughDepth = 12;
 
-    // Upland plateau and dune sea
-    static readonly Blob Hotei = new(-120, 1110, 600, 450, 15, 0.12f, 3);
+    // Dune sea
     static readonly Blob Belet = new(420, -1260, 1450, 540, -6, 0.10f, 4);
     static readonly (float x, float z) MegaDune = (650, -1290);
-    const float HoteiTop = 150;
 
     // Mountain chain axis; a pass crosses it at MithrimPassT
     static readonly (float x, float z) MithrimA = (-1750, 500), MithrimB = (-300, 1600);
@@ -133,7 +135,22 @@ public static partial class Generator
     // Sotra complex: Doom Mons cone, the Sotra Patera collapse pit on its flank, Erebor Mons beside it
     static readonly (float x, float z) DoomMons = (560, 420), Erebor = (360, 720);
     const float DoomR = 440, DoomHeight = 180, EreborR = 230, EreborHeight = 80;
-    static readonly Blob SotraPit = new(735, 575, 125, 70, 35, 0.3f, 7);
+    /// Doom Mons' summit caldera: radius and how far its floor lies under the rim.
+    const float DoomCalderaR = 70, DoomCalderaDepth = 30;
+    /// Cryolava flow lobes down Doom Mons' flanks: direction (degrees, from east toward north), where they start
+    /// and end (fractions of DoomR), half-width and thickness (m). None on the north-east, where Sotra Patera is.
+    static readonly (float Deg, float From, float To, float HalfWidth, float Thick)[] DoomLobes =
+    {
+        (95, 0.14f, 0.78f, 38, 7), (128, 0.16f, 0.62f, 30, 6), (160, 0.13f, 0.9f, 44, 8), (192, 0.18f, 0.55f, 26, 5),
+        (218, 0.14f, 0.82f, 40, 7), (248, 0.2f, 0.6f, 30, 6), (275, 0.13f, 0.88f, 46, 8), (305, 0.17f, 0.7f, 34, 6),
+        (335, 0.15f, 0.58f, 28, 5), (-8, 0.22f, 0.75f, 32, 6),
+    };
+    /// Parasitic cones on Doom Mons' flanks: direction (degrees), distance (fraction of DoomR), radius, height.
+    static readonly (float Deg, float R, float Radius, float Height)[] DoomVents =
+    {
+        (205, 0.52f, 42, 15), (292, 0.42f, 34, 12), (118, 0.64f, 30, 10),
+    };
+    static readonly Blob SotraPit = new(860, 560, 125, 70, 25, 0.3f, 7);
     const float SotraPitFloor = 65;
 
     // Pancake dome
@@ -147,9 +164,6 @@ public static partial class Generator
         new(650, 300, -5, 520, 75, 7, 3),
         // Erebor Mons
         new(360, 720, 150, 300, 55, 7, 4),
-        // Hotei Arcus: lobes spilling off the south edge of the plateau
-        new(-150, 760, -100, 280, 70, 8, 5),
-        new(120, 800, -75, 240, 70, 8, 6),
         // Tui Regio flow field
         new(-1800, -100, -70, 330, 70, 8, 7),
         new(-1800, 60, -60, 300, 55, 6, 8),
@@ -158,7 +172,7 @@ public static partial class Generator
     // Selk: complex crater with terraced walls, a melt-sheet floor, central peaks and a river breach in the rim
     static readonly Crater Selk = new("Selk", 1250, -450, 310, 36, 34, 46);
     const float SelkBreachDeg = -100;
-    // Ksa: young, punched into the worn inner ring of Menrva
+    // Ksa: young, on the heights above Ligeia
     static readonly Crater Ksa = new("Ksa", 1500, 1620, 115, 16, 22, 10, 7);
     static readonly Crater Soi = new("Soi", 720, -560, 60, 7, 11, 0, 3);
 
@@ -176,19 +190,24 @@ public static partial class Generator
         new("", -800, -1650, 65, 6, 10, 0),
         new("", 1100, 1600, 60, 7, 10, 0, 3),
         new("", -1750, -1700, 50, 6, 8, 0),
+        // A younger crater punched into Menrva's east rim
+        new("", 253, 1196, 55, 6, 12, 0),
     };
 
     // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each holding a lake, out on
-    // the open plain between Kraken, Hotei and Doom Mons. The largest first: the POI is on it.
+    // the open plain between Kraken, Menrva and Doom Mons. The largest first: the POI is on it.
     static readonly (float x, float z, float r)[] WinnipegPits =
     {
-        (-40, 280, 85), (-165, 360, 50), (70, 375, 46), (-80, 150, 42),
-        (110, 220, 36), (-210, 220, 34), (20, 450, 30), (-60, 70, 28),
+        (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
+        (30, 220, 36), (-290, 220, 34), (-60, 450, 30), (-140, 70, 28),
     };
 
-    // Menrva: the largest crater on Titan, here a worn double ring whose centre lies off the map
-    static readonly (float x, float z) Menrva = (2150, 1850);
-    const float MenrvaInner = 650, MenrvaOuter = 1000;
+    // Menrva: the largest crater on Titan, an old multi-ring basin worn down by rain and filled with sediment.
+    // A rim broken into arcs, a low outer ring, a ring of hills inside, and Elivagar Flumina draining out through
+    // a breach in the south-west rim (the real Elivagar runs off Menrva too). Mithrim's mountains back onto its
+    // north-west rim.
+    static readonly (float x, float z) Menrva = (-180, 1080);
+    const float MenrvaR = 400, MenrvaFloor = 78, MenrvaBreachDeg = 235;
 
     static readonly (float x, float z) HuygensAt = (380, -20);
 
@@ -200,8 +219,8 @@ public static partial class Generator
         new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f), (-820f, 160f) }, Liquid: 3, Sea: KrakenSea),
         new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) }, Liquid: 2, Into: 0),
         new(20, 18, new[] { (-2040f, 700f), (-1700f, 620f), (-1450f, 430f), (-1200f, 300f), (-960f, 260f) }, Liquid: 2, Into: 0),
-        // Elivagar Flumina: a braided river off the Hotei Plateau, feeding the same delta (dry, like the real one)
-        new(3.5f, 9, new[] { (-330f, 880f), (-480f, 600f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
+        // Elivagar Flumina: a braided river rising just outside Menrva's rim breach, feeding the same delta (dry, like the real one)
+        new(3.5f, 9, new[] { (-467f, 670f), (-520f, 520f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
         // Down from Xanadu into Ligeia
         new(12, 18, new[] { (1780f, 560f), (1600f, 690f), (1460f, 800f), (1340f, 900f) }, Liquid: 2, Sea: LigeiaSea),
     };
@@ -216,16 +235,15 @@ public static partial class Generator
     static readonly NamedRegion[] NamedRegions =
     {
         // Fewer, bigger regions: each one a landform that fills it (Angmar, Elivagar, Tortola, Punga, Polaznik,
-        // Fensal, Aztlan, Shangri-La, Senkyo and Tui were cut and their ground given to the landforms beside them).
+        // Fensal, Aztlan, Shangri-La, Senkyo, Tui, Hotei and Menrva Rise were cut and their ground given to the landforms beside them).
         // north-west: mountains and rivers
         new("Mithrim Montes", "MithrimMontes", 150, 80, 60, -1300, 1100, 1.0f),
         new("Vid Flumina", "VidFlumina", 70, 180, 160, -1200, 450, 0.5f),
-        // north: plateau, volcano, sea
-        new("Hotei Plateau", "HoteiPlateau", 200, 140, 60, -150, 1050, 0.8f),
+        // north: crater, volcano, sea
+        new("Menrva Crater", "MenrvaCrater", 200, 140, 60, -180, 1080, 0.8f),
         new("Ganesa Macula", "GanesaMacula", 90, 60, 140, 350, 1560, 0.5f),
         new("Sotra Patera", "SotraPatera", 220, 60, 60, 600, 420, 0.6f),
         new("Ligeia Basin", "LigeiaBasin", 40, 170, 220, 1080, 1100, 0.5f),
-        new("Menrva Rise", "MenrvaRise", 100, 150, 60, 1750, 1650, 0.9f),
         // east: highlands and craters
         new("Xanadu Highlands", "XanaduHighlands", 170, 200, 90, 1650, 300, 1.0f),
         new("Selk Crater", "SelkCrater", 230, 200, 60, 1250, -450, 0.6f),
@@ -275,7 +293,8 @@ public static partial class Generator
         // River country: gravels on the banks, placers in the gorges themselves (OreShapes)
         ["VidFlumina"] = new[] { "Iron", "Silicon" },
         // Cryovolcanic ground: sulphides
-        ["HoteiPlateau"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon", "Nickel", "Iron", "Cobalt" },
+        // Impact basin: metal from the impactor and the deep crust it dug up
+        ["MenrvaCrater"] = new[] { "Cobalt", "IronCopperSilicon", "Silicon", "Nickel", "Iron", "Cobalt" },
         ["GanesaMacula"] = new[] { "Cobalt", "Lead" },
         // Round the Doom Mons corner: sulphides on the north, the dark flows' nickel and evaporite pans to the south-east
         ["SotraPatera"] = new[] { "Nickel", "Lead", "Cobalt", "Iron" },
@@ -284,9 +303,8 @@ public static partial class Generator
         // Surface coal is already plentiful (4x Europa), so deep coal stays at about Europa's share.
         ["LigeiaBasin"] = new[] { "CoalIron", "Lead", "IronCopperSilicon", "Lead" },
         ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon", "Iron", "CoalIron", "Silicon", "Lead" },
-        // Old battered crust
-        ["MenrvaRise"] = new[] { "IronCopperSilicon", "Silver", "Nickel" },
-        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver", "Lead" },
+        // Old battered crust (with the north-east corner round Ksa)
+        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver", "Lead", "Nickel", "Silver" },
         // Impact melt, and the sunken lowland south of it, once a sea: evaporites with vein metals
         ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon", "SilverLeadNickel", "Lead" },
         // Plains
@@ -381,8 +399,46 @@ public static partial class Generator
         var rivers = GradeBeds(raw, courses);
 
         // Nothing steeper than 55 degrees: cliff tops are cut back to talus slopes (floors are never raised).
+        // Sotra Patera may stand at 62, so its funnel does not eat into Doom Mons.
+        float tan55 = MathF.Tan(55 * MathF.PI / 180f);
+        var sotra = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+                sotra[x, z] = Smoothstep(SotraPit.A * 2.2f, SotraPit.A * 1.7f, Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz));
+        });
         Log("slope limit");
-        LimitSlope(raw, MathF.Tan(55 * MathF.PI / 180f));
+        LimitSlope(raw, tan55, Slopes(sotra, MathF.Tan(62 * MathF.PI / 180f)));
+        // The limit leaves steep walls as smooth planes: cut rock into them, then limit again, letting the faces
+        // stand steeper (Vid gorges and Menrva's walls 70 degrees, Sotra Patera and Doom's caldera 75) so their beds keep risers.
+        Log("rock faces");
+        var vid = new float[N, N];
+        foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2)) Stamp(vid, c.Pts, 1, 130, 0.6f);
+        // Menrva's inner walls take the same faces.
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                float r = Dist(x - Half, z - Half, Menrva.x, Menrva.z) / MenrvaR;
+                vid[x, z] = MathF.Max(vid[x, z], Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
+            }
+        });
+        var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
+        var pits = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+                pits[x, z] = MathF.Max(Smoothstep(SotraPit.A * 2.4f, SotraPit.A * 1.9f, Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz)),
+                    Smoothstep(DoomCalderaR * 1.6f, DoomCalderaR * 1.3f, Dist(x - Half, z - Half, DoomMons.x, DoomMons.z)));
+        });
+        var pitFaces = RockFaces(noise, raw, pits, 7f, 3f);
+        var limits = Slopes(vidFaces, MathF.Tan(70 * MathF.PI / 180f));
+        var pitLimits = Slopes(pitFaces, MathF.Tan(75 * MathF.PI / 180f));
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++) limits[x, z] = MathF.Max(MathF.Max(limits[x, z], pitLimits[x, z]), Lerp(0, MathF.Tan(62 * MathF.PI / 180f), sotra[x, z]));
+        });
+        LimitSlope(raw, tan55, limits);
 
         Log("spawn pads");
         var sites = ResolveSpawnSites(raw);
@@ -455,6 +511,10 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_ligeia_methane.png"), WaterRelief(height, water, Ligeia.Cx, Ligeia.Cz, 1000, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_methane.png"), WaterRelief(height, water, -1150, 620, 1100, 1024));
         Png.Write(Path.Combine(preview, "relief_vid_mouth_methane.png"), WaterRelief(height, water, -930, 260, 360, 1024));
+        Png.Write(Path.Combine(preview, "relief_vid_gorge.png"), Relief(height, -1220, 760, 400, 400));
+        Png.Write(Path.Combine(preview, "relief_doom_mons.png"), Relief(height, DoomMons.x, DoomMons.z, 900, 900));
+        Png.Write(Path.Combine(preview, "relief_menrva.png"), Relief(height, Menrva.x, Menrva.z, 1100, 1100));
+        Png.Write(Path.Combine(preview, "relief_sotra_patera.png"), Relief(height, SotraPit.Cx, SotraPit.Cz, 400, 400));
         Png.Write(Path.Combine(preview, "relief_delta_methane.png"), WaterRelief(height, water, Delta.x - 120, Delta.z - 120, 700, 1024));
         Png.Write(Path.Combine(preview, "relief_xanadu_river_methane.png"), WaterRelief(height, water, 1480, 790, 500, 1024));
         Png.Write(Path.Combine(preview, "relief_winnipeg_methane.png"), WaterRelief(height, water, WinnipegPits[0].x - 20, WinnipegPits[0].z - 10, 640, 800));
@@ -467,6 +527,7 @@ public static partial class Generator
         foreach (var (name, qx, qz) in new[] { ("nw", -1024, 1024), ("ne", 1024, 1024), ("sw", -1024, -1024), ("se", 1024, -1024) })
             Png.Write(Path.Combine(preview, $"relief_{name}.png"), Relief(height, qx, qz, 2048, 1024));
         Png.Write(Path.Combine(preview, "relief_mayda.png"), Relief(height, Mayda.Cx, Mayda.Cz, 640, 640));
+        Png.Write(Path.Combine(preview, "relief_mayda_cliffs.png"), Relief(height, Mayda.Cx - 40, Mayda.Cz + 190, 260, 260));
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, Ligeia.Cx, Ligeia.Cz, 1200, 1024));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
         File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns, RegionCentres(height, water, named)));
@@ -484,7 +545,7 @@ public static partial class Generator
         float h = BaseHeight(n, wx, wz, out sand, out float basin, out float land);
 
         // Volcanic landforms drape the base terrain.
-        h = ApplyCone(n, h, wx, wz, DoomMons, DoomR, DoomHeight, 1);
+        h = ApplyDoom(n, h, wx, wz);
         h = ApplyCone(n, h, wx, wz, Erebor, EreborR, EreborHeight, 2);
         h = ApplyDome(n, h, wx, wz, Ganesa, 270, 30, 60, 10);
         foreach (var f in Flows) h = ApplyFlow(n, f, h, wx, wz);
@@ -611,29 +672,7 @@ public static partial class Generator
             }
         }
 
-        // Hotei: a raised upland with a ragged escarpment and a hilly top.
-        float eh = Hotei.Metric(n, wpx, wpz) + 0.06f * n.Fbm(wx / 160f + 4, wz / 160f, 3);
-        float mp = Smoothstep(1.0f, 0.85f, eh);
-        if (mp > 0)
-        {
-            // Broad swells, plus hills and ridges you walk among (on the 300-450 m swells alone the top read as one
-            // smooth sheet).
-            float top = HoteiTop + 12 * n.Fbm(wx / 450f, wz / 450f, 4) + 14 * n.Ridged(wpx / 300f + 7, wpz / 300f, 4)
-                      + 9 * n.Fbm(wx / 130f - 19, wz / 130f + 33, 4) + 2 * n.Ridged(wx / 60f + 27, wz / 60f - 8, 3);
-            h = Lerp(h, top + 0.3f * MathF.Max(0, h - top), mp);
-        }
-
-        // Menrva: two worn concentric rings of hills, broken into arcs.
-        float dmv = Dist(wx, wz, Menrva.x, Menrva.z);
-        if (dmv < MenrvaOuter + 300)
-        {
-            float ang = MathF.Atan2(wz - Menrva.z, wx - Menrva.x);
-            float decay = 0.3f + 0.7f * Smoothstep(-0.35f, 0.35f, n.Perlin(ang * 5f + 3, 1.7f));
-            float w1 = (dmv - MenrvaInner) / (75f * (1 + 0.3f * n.Perlin(ang * 9, 4.2f)));
-            float ring1 = 28 * MathF.Exp(-w1 * w1) * (0.7f + 0.6f * n.Ridged(wx / 120f, wz / 120f, 3));
-            float ring2 = 12 * MathF.Exp(-Sq((dmv - MenrvaOuter) / 60f));
-            h += decay * (ring1 + ring2) - 8 * Smoothstep(MenrvaInner, MenrvaInner - 200, dmv);
-        }
+        h = ApplyMenrva(n, h, wx, wz);
 
         // Belet: linear dunes of hydrocarbon grains over a flat plain, crests running roughly east-west. Short
         // and criss-crossed in the west, long with wide flat interdunes in the east (Dragonfly's fields), one
@@ -674,6 +713,18 @@ public static partial class Generator
         // Dry seabeds: flat floors ringed by terraced palaeo-shorelines.
         h = ApplyKraken(n, h, wx, wz, wpx, wpz, ref sand, ref basin, ref land);
         h = ApplyBasin(n, Ligeia, LigeiaFloor, LigeiaSea, h, wx, wz, wpx, wpz, ref sand, ref basin, out float ligeiaDeep);
+        if (ligeiaDeep > 0)
+        {
+            // Ligeia Deep: a scoured trough in the open water west of the islands, the one spot where Ligeia
+            // gets nearly as deep as Kraken. Long and crooked, so it reads as a drowned channel, not a bowl.
+            float lx = wx - LigeiaDeepAt.x + 40 * n.Fbm(wx / 120f + 7, wz / 120f - 3, 3);
+            float lz = wz - LigeiaDeepAt.z + 40 * n.Fbm(wx / 120f - 9, wz / 120f + 5, 3);
+            float a = 25 * MathF.PI / 180f, u = lx * MathF.Cos(a) + lz * MathF.Sin(a), v = -lx * MathF.Sin(a) + lz * MathF.Cos(a);
+            float t = MathF.Sqrt(u * u / (190f * 190f) + v * v / (80f * 80f));
+            float trough = LigeiaTroughDepth * Smoothstep(1f, 0.15f, t) * Smoothstep(0f, 4f, ligeiaDeep);
+            h -= trough;
+            ligeiaDeep += trough;
+        }
 
         // Magic Islands: an archipelago of fizz mounds over the whole Ligeia floor (MagicIslet). Combined with
         // max() so neighbours merge into one landmass instead of meeting in a seam, and kept on the open floor
@@ -930,14 +981,41 @@ public static partial class Generator
         float rot = Mayda.RotDeg * MathF.PI / 180f;
         float sideS = ((wx - Mayda.Cx) * MathF.Sin(rot) - (wz - Mayda.Cz) * MathF.Cos(rot)) / Mayda.B;
         float gentle = Smoothstep(-0.2f, 0.6f, sideS);
-        float mi = Smoothstep(1.0f, Lerp(0.84f, 0.5f, gentle), em);
+        // Mayda Cliffs: a stretch of the north coast where the upland ends in a sheer wall straight into the sea,
+        // its top lifted into a rim, with sea stacks left standing off it where the wall has retreated.
+        var (mu, mv) = MaydaUV(wx, wz);
+        float cliff = Smoothstep(0.6f, 0.3f, MathF.Abs(mu - MaydaCliffsU)) * Smoothstep(0.2f, 0.6f, mv);
+        // A ragged line of headlands and coves, not the island's smooth outline.
+        em *= 1 + cliff * (0.06f * n.Ridged(wx / 45f + 21, wz / 45f - 8, 3) - 0.03f + 0.03f * n.Fbm(wx / 18f, wz / 18f + 6, 2));
+        float mi = Smoothstep(1.0f, Lerp(Lerp(0.84f, 0.5f, gentle), 0.975f, cliff), em);
         float valley = 0;
         if (mi > 0)
         {
             float summit = Smoothstep(1.0f, 0.72f, MaydaSummit.Metric(n, wx, wz));
             float top = floor + 22 + 3 * n.Fbm(wx / 90f, wz / 90f, 3) + summit * (24 + 6 * n.Ridged(wx / 70f + 4, wz / 70f, 3))
                       + MaydaRelief(n, wx, wz, em, summit, out valley);
-            h = Lerp(h, top, mi);
+            top += cliff * 14 * Smoothstep(0.55f, 0.92f, em);
+            valley *= 1 - cliff; // no inlets through the wall
+            float hTop = Lerp(h, top, mi);
+            if (cliff > 0)
+            {
+                // The wall's own face, drawn at about the slope limit so LimitSlope does not plane it smooth:
+                // beds of rock a few metres thick, each a steep riser over a narrow ledge (the beds dip and
+                // pinch out along the coast), ribbed by buttresses and cut by chutes from the brink down.
+                float f = Math.Clamp((1f - em) / 0.2f, 0f, 1f); // 0 at the toe, 1 at the brink
+                float hFace = KrakenSea - 1 + f * (top - KrakenSea + 1);
+                float bedH = 4.5f + 1.5f * n.Fbm(wx / 70f, wz / 70f + 3, 2);
+                float q = (hFace - KrakenSea) / bedH + 0.45f * n.Fbm(wx / 28f + 2, wz / 28f - 6, 2);
+                float fq = q - MathF.Floor(q);
+                float stepped = hFace + bedH * (Smoothstep(0.35f, 0.85f, fq) - fq);
+                float along = mu * Mayda.A;
+                float rib = 2.5f * n.Ridged(along / 9f + 5, wz / 30f - 2, 2) - 1.2f;
+                float chute = Smoothstep(0.09f, 0f, MathF.Abs(n.Perlin(along / 34f + 11, em * 2f))) * 7 * Smoothstep(0.1f, 0.6f, f);
+                float face = MathF.Min(top, stepped + rib * Smoothstep(0f, 0.25f, f) * Smoothstep(1f, 0.8f, f) - chute);
+                float hCliff = em < 0.8f ? top - chute * Smoothstep(0.76f, 0.8f, em) : Lerp(h, face, Smoothstep(1.0f, 0.99f, em));
+                hTop = Lerp(hTop, hCliff, cliff);
+            }
+            h = hTop;
             band = MathF.Max(band, Smoothstep(0.0f, 0.4f, mi) * Smoothstep(1.0f, 0.6f, mi) * (0.4f + 0.6f * gentle));
         }
         h = Terrace(n, h, floor, band, wx, wz);
@@ -959,6 +1037,34 @@ public static partial class Generator
         float shelf = Smoothstep(0.9f, 1f, m) * MathF.Max(Shelf(n, MathF.Min(eN, eS) * wob, wx, wz), Smoothstep(1.0f, 0.6f, ds * wob));
         h -= (deep * m * (1 - mi) + (KrakenSea - KrakenFloor) * shelf * Smoothstep(0.18f, 0f, mi)) * (1 - ria);
         h += SeabedRelief(n, wx, wz, -40, KrakenSea - h) * (1 - mi);
+        // Sea stacks off Mayda Cliffs: steep pillars of the old upland in the water just off the wall.
+        float stackBand = cliff * Smoothstep(1.0f, 1.04f, em) * Smoothstep(1.28f, 1.12f, em);
+        if (stackBand > 0)
+        {
+            // Warped cells, so the stacks come out as ragged slabs and arches' stumps, not round pillars; sizes
+            // and heights vary from a wave-washed reef to a pillar nearly as tall as the wall.
+            float kx = wx + 9 * n.Fbm(wx / 20f + 3, wz / 20f - 7, 2), kz = wz + 9 * n.Fbm(wx / 20f - 11, wz / 20f + 4, 2);
+            var (f1, _, sid) = n.Worley(kx / 30f + 77, kz / 30f - 31);
+            if (sid % 3 != 1)
+            {
+                float size = 0.18f + 0.2f * (sid % 7) / 6f;
+                float stack = Smoothstep(size + 0.08f, size, f1) * stackBand;
+                float stackTop = KrakenSea + 2 + 20 * ((sid / 7) % 5) / 4f * Smoothstep(0.1f, 0.3f, size) + 1.5f * n.Ridged(wx / 9f, wz / 9f + 3, 2);
+                h = Lerp(h, MathF.Max(h, stackTop), stack);
+                land = MathF.Max(land, Smoothstep(0.3f, 0.8f, stack) * Smoothstep(KrakenSea, KrakenSea + 2, stackTop));
+            }
+        }
+        // A wave-cut ledge at the foot of the wall, just awash: the stump of the cliff's former line.
+        float ledge = cliff * Smoothstep(0.97f, 1.0f, em) * Smoothstep(1.09f, 1.02f, em);
+        h = Lerp(h, MathF.Max(h, KrakenSea - 1.2f + 0.6f * n.Fbm(wx / 12f, wz / 12f, 2)), ledge);
+        // Blocks fallen from the wall, piled along its foot and strewn out over the ledge.
+        float scree = cliff * Smoothstep(0.96f, 0.99f, em) * Smoothstep(1.08f, 1.0f, em);
+        if (scree > 0)
+        {
+            var (b1, _, bid) = n.Worley(wx / 5f + 13, wz / 5f - 29);
+            if (bid % 3 != 0)
+                h = MathF.Max(h, Lerp(h, KrakenSea - 0.5f + (0.8f + 2.2f * (bid % 5) / 4f) * Smoothstep(0.5f, 0.15f, b1), scree));
+        }
         // The island is upland standing out of the sea, not seabed: no lakebed smoothing, rock detail on its
         // slopes, rock and plains colours. The shore (sea level is at about mi 0.18) stays seabed.
         float isle = Smoothstep(0.15f, 0.45f, mi);
@@ -1021,6 +1127,123 @@ public static partial class Generator
         return h + cone;
     }
 
+    /// Menrva: an old multi-ring impact basin, worn down and filled in. A flat sediment floor with a shallow moat
+    /// inside the rim, a ring of hills about halfway in, the rim itself broken into arcs (inner side steep, outer
+    /// side a long ejecta slope), a low outer ring further out, and a breach in the south-west rim where
+    /// Elivagar Flumina runs out of it.
+    static float ApplyMenrva(Noise n, float h, float wx, float wz)
+    {
+        float d = Dist(wx, wz, Menrva.x, Menrva.z);
+        if (d > MenrvaR * 1.8f) return h;
+        float ang = MathF.Atan2(wz - Menrva.z, wx - Menrva.x);
+        float ca = MathF.Cos(ang), sa = MathF.Sin(ang);
+        float r = d / (MenrvaR * (1 + 0.07f * n.Fbm(ca * 1.8f + 3, sa * 1.8f - 2, 3)));
+        float breachA = MenrvaBreachDeg * MathF.PI / 180f;
+        float breach = MathF.Exp(-Sq(MathF.Atan2(MathF.Sin(ang - breachA), MathF.Cos(ang - breachA)) / 0.2f));
+
+        // Floor: sediment over everything inside the rim, the mountains' feet included.
+        // Low swells, knobs of buried hills poking through, and a moat just inside the rim.
+        float floor = MenrvaFloor + 8 * n.Fbm(wx / 220f + 8, wz / 220f, 3) + 4 * n.Fbm(wx / 60f - 3, wz / 60f + 7, 3)
+                    + 6 * MathF.Max(0, n.Ridged(wx / 110f + 15, wz / 110f - 4, 3) - 0.35f)
+                    - 6 * MathF.Exp(-Sq((r - 0.8f) / 0.1f));
+        h = Lerp(h, floor, Smoothstep(1.0f, 0.8f, r));
+        // Through the breach the floor runs out onto the plain.
+        float outside = Smoothstep(0.9f, 1.4f, r);
+        h = Lerp(h, Lerp(floor, h, outside), breach * Smoothstep(1.7f, 1.2f, r));
+
+        // The rim: worn into arcs with low gaps between them.
+        float worn = 0.55f + 0.45f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.2f + 1, sa * 2.2f + 2.3f));
+        float rimH = 50 * worn * (1 - 0.95f * breach) * (0.7f + 0.6f * n.Ridged(wx / 90f + 2, wz / 90f - 5, 3));
+        float profile = r < 1 ? MathF.Exp(-Sq((r - 1) / 0.07f)) : MathF.Exp(-(r - 1) / 0.22f) * Smoothstep(1.75f, 1.45f, r);
+        h += rimH * profile;
+        // The outer ring: a low, broken scarp.
+        float worn2 = Smoothstep(-0.1f, 0.35f, n.Perlin(ca * 1.8f - 5, sa * 1.8f + 6.1f));
+        h += 12 * worn2 * (1 - breach) * MathF.Exp(-Sq((r - 1.5f) / 0.08f)) * (0.7f + 0.6f * n.Ridged(wx / 60f, wz / 60f + 9, 2));
+        // The inner ring: massifs standing out of the floor, gaps between them.
+        // The inner ring: one unbroken, rounded ridge of low hills (no gaps through it), higher in some stretches
+        // than others, and inside it the centre sunk a few metres more.
+        float rw = (r - 0.45f - 0.05f * n.Perlin(ca * 2f + 8.8f, sa * 2f)) / (0.09f + 0.03f * n.Perlin(ca * 3f, sa * 3f - 6));
+        float band = MathF.Exp(-rw * rw);
+        float along = 0.65f + 0.35f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.5f - 2, sa * 2.5f + 4.4f));
+        h += 13 * band * along * (0.8f + 0.35f * n.Fbm(wx / 35f - 4, wz / 35f + 1, 3));
+        h -= 4 * Smoothstep(0.45f, 0.3f, r);
+        return h;
+    }
+
+    /// Doom Mons, after Cassini's view of it: a broad cryovolcano with concave flanks steepening to the top, a
+    /// summit caldera with a broken rim (steep walls; a frozen pond with pressure ridges on its floor and a vent
+    /// pit at one side), tongues of cryolava radiating down the flanks (levees, wrinkled backs, steep snouts),
+    /// a few parasitic cones, and gullies cut down between the lobes. Sotra Patera opens on its north-east flank.
+    static float ApplyDoom(Noise n, float h, float wx, float wz)
+    {
+        var c = DoomMons;
+        float d = Dist(wx, wz, c.x, c.z);
+        if (d > DoomR) return h;
+        float r = d / DoomR;
+        float ang = MathF.Atan2(wz - c.z, wx - c.x);
+        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + 40, MathF.Sin(ang) * 3 + r * 4, 3);
+        float cone = DoomHeight * MathF.Pow(1 - r, 1.5f) * gullies
+                   + 9 * r * (1 - r) * 4 * n.Ridged(wx / 110f + 5, wz / 110f, 4);
+        // Radial gullies: zero lines of noise around the cone, deepest at mid-flank.
+        float g = n.Perlin(MathF.Cos(ang) * 2.5f + 0.25f * n.Perlin(wx / 90f, wz / 90f), MathF.Sin(ang) * 2.5f + r * 1.2f + 11);
+        cone -= 5 * Smoothstep(0.05f, 0f, MathF.Abs(g)) * Smoothstep(0.2f, 0.4f, r) * Smoothstep(0.95f, 0.65f, r);
+
+        // Flow lobes, max-combined so overlapping tongues stack instead of adding up.
+        float lobes = 0;
+        for (int i = 0; i < DoomLobes.Length; i++)
+        {
+            var l = DoomLobes[i];
+            float from = l.From * DoomR, to = l.To * DoomR * (1 + 0.08f * n.Perlin(i * 3.1f, 7));
+            if (d < from - 10 || d > to + l.HalfWidth) continue;
+            // The tongue wanders as it runs down, and widens toward its snout.
+            float dir = l.Deg * MathF.PI / 180f + 0.35f * n.Perlin(d / 160f + i * 5, i * 2.3f) * Smoothstep(from, to, d);
+            float da = MathF.Atan2(MathF.Sin(ang - dir), MathF.Cos(ang - dir));
+            float t = Math.Clamp((d - from) / (to - from), 0, 1);
+            float w = l.HalfWidth * (0.6f + 0.6f * t) * (1 + 0.2f * n.Fbm(d / 40f + i, i * 1.7f, 2));
+            float lat = MathF.Abs(da * d) / w;
+            float snout = to - d;
+            float body = Smoothstep(1f, 0.75f, lat) * Smoothstep(0f, 6f, snout) * Smoothstep(from - 10, from + 20, d);
+            // Tip: a rounded front.
+            float tip = Smoothstep(1f, 0.7f, MathF.Sqrt(lat * lat + Sq(MathF.Max(0, -snout) / l.HalfWidth))) * Smoothstep(-l.HalfWidth, 0, snout);
+            float shape = MathF.Max(body, tip);
+            if (shape <= 0) continue;
+            float levee = 0.5f * MathF.Exp(-Sq((lat - 0.78f) / 0.12f));
+            // Pressure ridges: arcs across the flow, bowed downstream.
+            float ridges = 0.25f * n.Ridged((d - 18 * lat * lat) / 9f + i * 13, lat * 1.5f, 2);
+            lobes = MathF.Max(lobes, 1.7f * l.Thick * shape * (1 + levee + ridges - 0.15f * t));
+        }
+        cone += lobes;
+
+        // Parasitic cones.
+        foreach (var v in DoomVents)
+        {
+            float va = v.Deg * MathF.PI / 180f;
+            float vx = c.x + MathF.Cos(va) * v.R * DoomR, vz = c.z + MathF.Sin(va) * v.R * DoomR;
+            float vd = Dist(wx, wz, vx, vz) * (1 + 0.1f * n.Perlin(wx / 20f + v.Deg, wz / 20f)) / v.Radius;
+            if (vd > 1) continue;
+            float vc = v.Height * MathF.Pow(1 - vd, 1.3f) - v.Height * 0.6f * Smoothstep(0.32f, 0.18f, vd);
+            cone += vc;
+        }
+
+        // Summit caldera.
+        float cr = DoomCalderaR * (1 + 0.12f * n.Fbm(MathF.Cos(ang) * 1.6f + 9, MathF.Sin(ang) * 1.6f - 4, 3));
+        float rimH = DoomHeight * MathF.Pow(1 - DoomCalderaR / DoomR, 1.5f);
+        float dc = d / cr;
+        if (dc < 1.6f)
+        {
+            // A rim crest, broken down in one sector (toward Sotra) where the wall has slumped.
+            float breach = MathF.Exp(-Sq(MathF.Atan2(MathF.Sin(ang - 0.75f), MathF.Cos(ang - 0.75f)) / 0.35f));
+            cone += 6 * (1 - 0.7f * breach) * MathF.Exp(-Sq((dc - 1) / 0.18f));
+            float floorH = rimH - DoomCalderaDepth + 2 * n.Fbm(wx / 30f, wz / 30f, 2)
+                         + 1.2f * n.Ridged(wx / 11f + 3, wz / 11f - 2, 2) * Smoothstep(0.8f, 0.3f, dc);
+            // Vent pit near the western wall.
+            float vx = c.x - 0.45f * DoomCalderaR, vz = c.z + 0.1f * DoomCalderaR;
+            floorH -= 9 * Smoothstep(14, 6, Dist(wx, wz, vx, vz));
+            cone = Lerp(cone, floorH, Smoothstep(1f, 0.86f, dc));
+        }
+        return h + cone;
+    }
+
     /// Steep-sided, flat-topped pancake dome with a summit pit.
     static float ApplyDome(Noise n, float h, float wx, float wz, (float x, float z) c, float r0, float height, float pitR, float pitDepth)
     {
@@ -1060,11 +1283,24 @@ public static partial class Generator
     static float ApplySotraPit(Noise n, float h, float wx, float wz)
     {
         if (Dist(wx, wz, SotraPit.Cx, SotraPit.Cz) > SotraPit.A * 2.0f) return h;
-        float mask = Smoothstep(1.3f, 0.5f, SotraPit.Metric(n, wx, wz));
+        float mask = Smoothstep(1.3f, 0.78f, SotraPit.Metric(n, wx, wz));
         if (mask <= 0) return h;
         float k = MathF.Floor(mask * 4), f = mask * 4 - k;
         float t = Lerp(mask, (k + Smoothstep(0.3f, 1.0f, f)) / 4f, 0.3f);
-        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2);
+        float e = SotraPit.Metric(n, wx, wz);
+        // The floor is the wreck of what fell in, not a flat sheet: rubble and boulders everywhere, big slumped
+        // blocks out from the walls, talus aprons banked against their feet, and a second, smaller collapse
+        // dropping below the rest (the deepest point).
+        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2) + 7f * n.Fbm(wx / 22f + 5, wz / 22f - 3, 3) + 3f * n.Ridged(wx / 40f - 6, wz / 40f + 1, 3);
+        var (f1, _, bid) = n.Worley(wx / 16f + 9, wz / 16f - 4);
+        float boulder = bid % 3 == 0 ? (1.5f + 3.5f * (bid % 5) / 4f) * Smoothstep(0.45f, 0.15f, f1) : 0;
+        var (g1, _, sid) = n.Worley(wx / 38f - 7, wz / 38f + 2);
+        float slump = sid % 2 == 0 ? (5 + 7f * (sid % 4) / 3f + 1.5f * n.Ridged(wx / 12f, wz / 12f, 2)) * Smoothstep(0.42f, 0.3f, g1) : 0;
+        slump *= Smoothstep(0.25f, 0.6f, e);
+        float apron = 16 * MathF.Pow(Smoothstep(0.45f, 0.85f, e + 0.06f * n.Fbm(wx / 30f + 2, wz / 30f, 2)), 1.6f);
+        float sx = wx - SotraPit.Cx + 15 + 10 * n.Fbm(wx / 25f + 3, wz / 25f, 2), sz = wz - SotraPit.Cz - 8 + 10 * n.Fbm(wx / 25f, wz / 25f + 3, 2);
+        float sub = 11 * Smoothstep(1f, 0.5f, MathF.Sqrt(sx * sx + sz * sz) / 24f);
+        floor += MathF.Max(boulder, slump) * (1 - Smoothstep(0.3f, 0.8f, sub / 11f)) + apron - sub;
         return Lerp(h, floor, t);
     }
 
@@ -1372,11 +1608,71 @@ public static partial class Generator
         }
     }
 
+    /// Gives the steep walls where near > 0 (the Vid gorges, Sotra Patera) a rock face instead of the smooth plane
+    /// LimitSlope leaves at 55 degrees: beds of rock a few metres thick, each a riser over a ledge (the beds dip
+    /// and pinch out), chutes running down the face and ribs between them. The beds step the plane up and down
+    /// about itself, so their risers come out at about 67 degrees: returns where the next LimitSlope must allow
+    /// that (0..1).
+    static float[,] RockFaces(Noise n, float[,] h, float[,] near, float bedBase, float bedVary)
+    {
+        var src = (float[,])h.Clone();
+        var faces = new float[N, N];
+        float limit = MathF.Tan(55 * MathF.PI / 180f);
+        Parallel.For(1, N - 1, x =>
+        {
+            for (int z = 1; z < N - 1; z++)
+            {
+                if (near[x, z] <= 0) continue;
+                float gx = (src[x + 1, z] - src[x - 1, z]) * 0.5f, gz = (src[x, z + 1] - src[x, z - 1]) * 0.5f;
+                float w = near[x, z] * Smoothstep(0.55f * limit, 0.9f * limit, MathF.Sqrt(gx * gx + gz * gz));
+                if (w <= 0) continue;
+                faces[x, z] = w;
+                float wx = x - Half, wz = z - Half, v = src[x, z];
+                float bedH = bedBase + bedVary * n.Fbm(wx / 90f + 31, wz / 90f - 17, 2);
+                float q = v / bedH + 0.6f * n.Fbm(wx / 35f - 8, wz / 35f + 12, 2);
+                float fq = q - MathF.Floor(q);
+                float beds = bedH * (Smoothstep(0.4f, 0.95f, fq) - fq);
+                float chute = 4 * Smoothstep(0.1f, 0f, MathF.Abs(n.Perlin(wx / 28f + 3, wz / 28f - 5)));
+                float rib = 1.8f * (n.Ridged(wx / 11f - 4, wz / 11f + 9, 2) - 0.5f);
+                h[x, z] = v + w * (beds + rib - chute);
+            }
+        });
+        // Grow the allowance a few cells, so a riser at the face's edge is not cut back by its plain neighbour.
+        var grown = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++)
+            {
+                float m = 0;
+                for (int dx = -2; dx <= 2; dx++)
+                    for (int dz = -2; dz <= 2; dz++)
+                    {
+                        int xx = x + dx, zz = z + dz;
+                        if (xx >= 0 && xx < N && zz >= 0 && zz < N) m = MathF.Max(m, faces[xx, zz]);
+                    }
+                grown[x, z] = m;
+            }
+        });
+        return grown;
+    }
+
+    /// Per-cell slope limits from a 0..1 weight: the full slope where the weight is 1, none (0) where it is 0.
+    static float[,] Slopes(float[,] weight, float slope)
+    {
+        var s = new float[N, N];
+        Parallel.For(0, N, x =>
+        {
+            for (int z = 0; z < N; z++) s[x, z] = weight[x, z] * slope;
+        });
+        return s;
+    }
+
     /// Lowers every cell to at most (neighbour + maxSlope * distance): a chamfer distance transform run
     /// in forward and backward sweeps until nothing changes.
-    static void LimitSlope(float[,] h, float maxSlope)
+    /// limits (optional): a steeper limit per cell, where it is over maxSlope.
+    static void LimitSlope(float[,] h, float maxSlope, float[,] limits = null)
     {
-        float d1 = maxSlope, d2 = maxSlope * MathF.Sqrt(2);
+        float r2 = MathF.Sqrt(2);
         for (int iter = 0; iter < 20; iter++)
         {
             long changed = 0;
@@ -1384,6 +1680,7 @@ public static partial class Generator
                 for (int z = 0; z < N; z++)
                 {
                     float v = h[x, z], m = v;
+                    float d1 = limits == null ? maxSlope : MathF.Max(maxSlope, limits[x, z]), d2 = d1 * r2;
                     if (x > 0) m = MathF.Min(m, h[x - 1, z] + d1);
                     if (z > 0) m = MathF.Min(m, h[x, z - 1] + d1);
                     if (x > 0 && z > 0) m = MathF.Min(m, h[x - 1, z - 1] + d2);
@@ -1394,6 +1691,7 @@ public static partial class Generator
                 for (int z = N - 1; z >= 0; z--)
                 {
                     float v = h[x, z], m = v;
+                    float d1 = limits == null ? maxSlope : MathF.Max(maxSlope, limits[x, z]), d2 = d1 * r2;
                     if (x < N - 1) m = MathF.Min(m, h[x + 1, z] + d1);
                     if (z < N - 1) m = MathF.Min(m, h[x, z + 1] + d1);
                     if (x < N - 1 && z < N - 1) m = MathF.Min(m, h[x + 1, z + 1] + d2);
@@ -1757,7 +2055,7 @@ public static partial class Generator
         // Craters and domes, with their ejecta
         if (Dist(wx, wz, Soi.Cx, Soi.Cz) < Soi.R * 2.5f) return R("AdiriPlains");
         if (Dist(wx, wz, Selk.Cx, Selk.Cz) < Selk.R * 1.5f) return R("SelkCrater");
-        if (Dist(wx, wz, Menrva.x, Menrva.z) < MenrvaOuter + 100 || Dist(wx, wz, Ksa.Cx, Ksa.Cz) < Ksa.R * 2.6f) return R("MenrvaRise");
+        if (Dist(wx, wz, Menrva.x, Menrva.z) < MenrvaR * 1.25f) return R("MenrvaCrater");
         if (Dist(wx, wz, Ganesa.x, Ganesa.z) < 350) return R("GanesaMacula");
         // Cryovolcanoes and their flows
         if (Dist(wx, wz, DoomMons.x, DoomMons.z) < DoomR || Dist(wx, wz, Erebor.x, Erebor.z) < EreborR
@@ -1771,7 +2069,6 @@ public static partial class Generator
         if (Smoothstep(-450, -800, wpx) * Smoothstep(-850, -1100, wpz) > 0.4f) return R("SikunLabyrinthus");
         if (Belet.Metric(n, wpx, wpz) < 1.0f) return R("BeletDuneSea");
         // Uplands
-        if (Hotei.Metric(n, wpx, wpz) < 1.05f || Flows.Skip(4).Take(2).Any(f => NearFlow(f, 1.5f))) return R("HoteiPlateau");
         if (SegmentDist(wpx, wpz, MithrimA, MithrimB) < 420) return R("MithrimMontes");
         if (Smoothstep(420, 1050, wpx) * Smoothstep(-1500, -900, wpz) > 0.5f) return R("XanaduHighlands");
         return -1;
@@ -2005,12 +2302,14 @@ public static partial class Generator
         var mohini = (Flows[0].X + 280 * MathF.Cos(mohiniA), Flows[0].Z + 280 * MathF.Sin(mohiniA));
         float breachA = SelkBreachDeg * MathF.PI / 180f;
         var breach = (Selk.Cx + Selk.R * 1.05f * MathF.Cos(breachA), Selk.Cz + Selk.R * 1.05f * MathF.Sin(breachA));
-        var toCentre = Normalize(-Menrva.x, 0, -Menrva.z);
-        var ring = (Menrva.x + MenrvaInner * toCentre.x, Menrva.z + MenrvaInner * toCentre.z);
+        // Menrva: the highest point of its rim, a massif of the inner ring, and the breach
+        var rim = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.92f && d < MenrvaR * 1.08f
+            && Dist(x, z, 253, 1196) > 150, High);
+        var innerRing = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.35f && d < MenrvaR * 0.55f, High);
+        float mbA = MenrvaBreachDeg * MathF.PI / 180f;
+        var menrvaBreach = (Menrva.x + MenrvaR * MathF.Cos(mbA), Menrva.z + MenrvaR * MathF.Sin(mbA));
         var throat = ((StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2);
         var pass = (MithrimA.x + MithrimPassT * (MithrimB.x - MithrimA.x), MithrimA.z + MithrimPassT * (MithrimB.z - MithrimA.z));
-        float arcusA = Flows[4].AngleDeg * MathF.PI / 180f;
-        var arcus = (Flows[4].X + 220 * MathF.Cos(arcusA), Flows[4].Z + 220 * MathF.Sin(arcusA));
         // Points on Mayda in its own frame (u along, v across; 1 on the coast)
         (float x, float z) OnMayda(float u, float v)
         {
@@ -2044,7 +2343,7 @@ public static partial class Generator
             ("WinnipegPits", "Winnipeg Lacus",
                 "Crater lakes, maybe blown out by boiling nitrogen", (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
-                "Deepest point of Kraken Mare, 35 m under methane", deep),
+                "Deepest point of Kraken Mare, far under the methane", deep),
             ("ThroatOfKraken", "Throat of Kraken",
                 "Shallow strait joining Kraken's two basins", throat),
             ("MaydaInsula", "Mayda Insula",
@@ -2063,20 +2362,22 @@ public static partial class Generator
                 "A plateau dissolved into a maze by methane rain", mesa),
             ("HuygensRest", "Huygens Rest",
                 "Ice cobbles like those Huygens landed on in 2005", HuygensAt),
-            ("MenrvaRing", "Menrva Ring",
-                "Rim of Menrva, Titan's largest crater", ring),
+            ("MenrvaRim", "Menrva Rim",
+                "Rim of Menrva, Titan's largest crater", rim),
+            ("MenrvaInnerRing", "Menrva Inner Ring",
+                "Hills thrown up inside the basin by the impact", innerRing),
+            ("ElivagarBreach", "Elivagar Breach",
+                "Where Elivagar Flumina breaks out through Menrva's rim", menrvaBreach),
             ("MithrimPass", "Mithrim Pass",
                 "The one low gap through the Mithrim fold belt", pass),
-            ("HoteiArcus", "Hotei Arcus",
-                "Lobes of frozen slush spilling off the plateau", arcus),
             ("GanesaMacula", "Ganesa Macula",
                 "Once taken for an ice volcano: a flat dome", Ganesa),
             ("MaydaCliffs", "Mayda Cliffs",
-                "Where Mayda's upland breaks off into Kraken", OnMayda(-0.05f, 0.92f)),
+                "Sheer sea cliffs, with stacks standing off them in Kraken", OnMayda(MaydaCliffsU, 0.92f)),
             ("MaydaRias", "Mayda Rias",
                 "River valleys drowned by the rising sea", OnMayda(0.3f, -0.95f)),
             ("LigeiaDeep", "Ligeia Deep",
-                "Radar saw 160 m down through this clear methane", ligeiaDeep),
+                "A drowned trough, its floor glimpsed through clear methane", ligeiaDeep),
             ("SikunRemnants", "Sikun Remnants",
                 "Lone mesas where the maze has worn away", remnant),
         };
@@ -2134,7 +2435,7 @@ public static partial class Generator
         new("LigeiaShore", "Ligeia Shore",
             "A terrace on the north shore of Ligeia Mare, the Magic Islands offshore and Ksa Crater on the heights behind.", 1300, 1400, 36),
         new("WinnipegPits", "Winnipeg Pits",
-            "Beside the Winnipeg Lacus pits on the open plain, each a deep lake of methane inside a raised rim.", -300, 160, 32),
+            "On the open plain between the Winnipeg Lacus pits, each a deep lake of methane inside a raised rim, and the broken south rim of Menrva.", -160, 525, 32),
         new("SelkCrater", "Selk Crater",
             "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
         new("DragonflyFields", "Dragonfly Fields",

@@ -84,7 +84,7 @@
       <StartLocation Id="TitanVTSpawnWinnipegPits">
         <Name Key="TitanVTSpawnWinnipegPitsName"/>
         <Description Key="TitanVTSpawnWinnipegPitsDescription"/>
-        <Position x="-300" y="160"/>
+        <Position x="-160" y="525"/>
       </StartLocation>
       <StartLocation Id="TitanVTSpawnSelkCrater">
         <Name Key="TitanVTSpawnSelkCraterName"/>
@@ -117,8 +117,8 @@
         <Region Id="TitanVTNamedRegionVidFlumina" R="70" G="180" B="160">
           <Name Key="TitanVTNamedRegionVidFluminaName"/>
         </Region>
-        <Region Id="TitanVTNamedRegionHoteiPlateau" R="200" G="140" B="60">
-          <Name Key="TitanVTNamedRegionHoteiPlateauName"/>
+        <Region Id="TitanVTNamedRegionMenrvaCrater" R="200" G="140" B="60">
+          <Name Key="TitanVTNamedRegionMenrvaCraterName"/>
         </Region>
         <Region Id="TitanVTNamedRegionGanesaMacula" R="90" G="60" B="140">
           <Name Key="TitanVTNamedRegionGanesaMaculaName"/>
@@ -128,9 +128,6 @@
         </Region>
         <Region Id="TitanVTNamedRegionLigeiaBasin" R="40" G="170" B="220">
           <Name Key="TitanVTNamedRegionLigeiaBasinName"/>
-        </Region>
-        <Region Id="TitanVTNamedRegionMenrvaRise" R="100" G="150" B="60">
-          <Name Key="TitanVTNamedRegionMenrvaRiseName"/>
         </Region>
         <Region Id="TitanVTNamedRegionXanaduHighlands" R="170" G="200" B="90">
           <Name Key="TitanVTNamedRegionXanaduHighlandsName"/>
@@ -186,14 +183,15 @@
         <Region Id="TitanVTPoiRegionXanaduTor" R="144" G="200" B="111"/>
         <Region Id="TitanVTPoiRegionSikunLabyrinth" R="152" G="200" B="103"/>
         <Region Id="TitanVTPoiRegionHuygensRest" R="160" G="200" B="95"/>
-        <Region Id="TitanVTPoiRegionMenrvaRing" R="168" G="200" B="87"/>
-        <Region Id="TitanVTPoiRegionMithrimPass" R="176" G="200" B="79"/>
-        <Region Id="TitanVTPoiRegionHoteiArcus" R="184" G="200" B="71"/>
-        <Region Id="TitanVTPoiRegionGanesaMacula" R="192" G="200" B="63"/>
-        <Region Id="TitanVTPoiRegionMaydaCliffs" R="200" G="200" B="55"/>
-        <Region Id="TitanVTPoiRegionMaydaRias" R="208" G="200" B="47"/>
-        <Region Id="TitanVTPoiRegionLigeiaDeep" R="216" G="200" B="39"/>
-        <Region Id="TitanVTPoiRegionSikunRemnants" R="224" G="200" B="31"/>
+        <Region Id="TitanVTPoiRegionMenrvaRim" R="168" G="200" B="87"/>
+        <Region Id="TitanVTPoiRegionMenrvaInnerRing" R="176" G="200" B="79"/>
+        <Region Id="TitanVTPoiRegionElivagarBreach" R="184" G="200" B="71"/>
+        <Region Id="TitanVTPoiRegionMithrimPass" R="192" G="200" B="63"/>
+        <Region Id="TitanVTPoiRegionGanesaMacula" R="200" G="200" B="55"/>
+        <Region Id="TitanVTPoiRegionMaydaCliffs" R="208" G="200" B="47"/>
+        <Region Id="TitanVTPoiRegionMaydaRias" R="216" G="200" B="39"/>
+        <Region Id="TitanVTPoiRegionLigeiaDeep" R="224" G="200" B="31"/>
+        <Region Id="TitanVTPoiRegionSikunRemnants" R="232" G="200" B="23"/>
       </RegionSet>
 
       <RegionSet Id="TitanVTDeepMiningRegions">
@@ -368,20 +366,25 @@
         <Name Key="TitanVTPoiHuygensRestName"/>
         <Description Key="TitanVTPoiHuygensRestDescription"/>
       </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiMenrvaRing">
-        <Region Id="TitanVTPoiRegionMenrvaRing"/>
-        <Name Key="TitanVTPoiMenrvaRingName"/>
-        <Description Key="TitanVTPoiMenrvaRingDescription"/>
+      <PointOfInterest Id="TitanVTPoiMenrvaRim">
+        <Region Id="TitanVTPoiRegionMenrvaRim"/>
+        <Name Key="TitanVTPoiMenrvaRimName"/>
+        <Description Key="TitanVTPoiMenrvaRimDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiMenrvaInnerRing">
+        <Region Id="TitanVTPoiRegionMenrvaInnerRing"/>
+        <Name Key="TitanVTPoiMenrvaInnerRingName"/>
+        <Description Key="TitanVTPoiMenrvaInnerRingDescription"/>
+      </PointOfInterest>
+      <PointOfInterest Id="TitanVTPoiElivagarBreach">
+        <Region Id="TitanVTPoiRegionElivagarBreach"/>
+        <Name Key="TitanVTPoiElivagarBreachName"/>
+        <Description Key="TitanVTPoiElivagarBreachDescription"/>
       </PointOfInterest>
       <PointOfInterest Id="TitanVTPoiMithrimPass">
         <Region Id="TitanVTPoiRegionMithrimPass"/>
         <Name Key="TitanVTPoiMithrimPassName"/>
         <Description Key="TitanVTPoiMithrimPassDescription"/>
-      </PointOfInterest>
-      <PointOfInterest Id="TitanVTPoiHoteiArcus">
-        <Region Id="TitanVTPoiRegionHoteiArcus"/>
-        <Name Key="TitanVTPoiHoteiArcusName"/>
-        <Description Key="TitanVTPoiHoteiArcusDescription"/>
       </PointOfInterest>
       <PointOfInterest Id="TitanVTPoiGanesaMacula">
         <Region Id="TitanVTPoiRegionGanesaMacula"/>

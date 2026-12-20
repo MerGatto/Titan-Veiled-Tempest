@@ -50,7 +50,7 @@
       </Record>
       <Record>
         <Key>TitanVTSpawnWinnipegPitsDescription</Key>
-        <Value>Beside the Winnipeg Lacus pits on the open plain, each a deep lake of methane inside a raised rim.</Value>
+        <Value>On the open plain between the Winnipeg Lacus pits, each a deep lake of methane inside a raised rim, and the broken south rim of Menrva.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnSelkCraterName</Key>
@@ -85,8 +85,8 @@
         <Value>Vid Flumina</Value>
       </Record>
       <Record>
-        <Key>TitanVTNamedRegionHoteiPlateauName</Key>
-        <Value>Hotei Plateau</Value>
+        <Key>TitanVTNamedRegionMenrvaCraterName</Key>
+        <Value>Menrva Crater</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionGanesaMaculaName</Key>
@@ -99,10 +99,6 @@
       <Record>
         <Key>TitanVTNamedRegionLigeiaBasinName</Key>
         <Value>Ligeia Basin</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTNamedRegionMenrvaRiseName</Key>
-        <Value>Menrva Rise</Value>
       </Record>
       <Record>
         <Key>TitanVTNamedRegionXanaduHighlandsName</Key>
@@ -230,7 +226,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiKrakenDeepDescription</Key>
-        <Value>Deepest point of Kraken Mare, 35 m under methane</Value>
+        <Value>Deepest point of Kraken Mare, far under the methane</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiThroatOfKrakenName</Key>
@@ -305,12 +301,28 @@
         <Value>Ice cobbles like those Huygens landed on in 2005</Value>
       </Record>
       <Record>
-        <Key>TitanVTPoiMenrvaRingName</Key>
-        <Value>Menrva Ring</Value>
+        <Key>TitanVTPoiMenrvaRimName</Key>
+        <Value>Menrva Rim</Value>
       </Record>
       <Record>
-        <Key>TitanVTPoiMenrvaRingDescription</Key>
+        <Key>TitanVTPoiMenrvaRimDescription</Key>
         <Value>Rim of Menrva, Titan's largest crater</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMenrvaInnerRingName</Key>
+        <Value>Menrva Inner Ring</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiMenrvaInnerRingDescription</Key>
+        <Value>Hills thrown up inside the basin by the impact</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiElivagarBreachName</Key>
+        <Value>Elivagar Breach</Value>
+      </Record>
+      <Record>
+        <Key>TitanVTPoiElivagarBreachDescription</Key>
+        <Value>Where Elivagar Flumina breaks out through Menrva's rim</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMithrimPassName</Key>
@@ -319,14 +331,6 @@
       <Record>
         <Key>TitanVTPoiMithrimPassDescription</Key>
         <Value>The one low gap through the Mithrim fold belt</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTPoiHoteiArcusName</Key>
-        <Value>Hotei Arcus</Value>
-      </Record>
-      <Record>
-        <Key>TitanVTPoiHoteiArcusDescription</Key>
-        <Value>Lobes of frozen slush spilling off the plateau</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiGanesaMaculaName</Key>
@@ -342,7 +346,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiMaydaCliffsDescription</Key>
-        <Value>Where Mayda's upland breaks off into Kraken</Value>
+        <Value>Sheer sea cliffs, with stacks standing off them in Kraken</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiMaydaRiasName</Key>
@@ -358,7 +362,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiLigeiaDeepDescription</Key>
-        <Value>Radar saw 160 m down through this clear methane</Value>
+        <Value>A drowned trough, its floor glimpsed through clear methane</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiSikunRemnantsName</Key>
