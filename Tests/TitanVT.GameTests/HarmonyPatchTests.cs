@@ -16,10 +16,8 @@ using Xunit;
 
 namespace TitanVT.GameTests;
 
-/// Every Harmony patch in the mod against this game version: the method it patches exists, unambiguously,
-/// and every argument of every patch method binds. Harmony only finds out when the game loads the mod, and a
-/// patch that fails to apply stops the mod's PatchAll, so a game update that renames or reshapes one of these
-/// breaks the whole mod. (Harmony itself does not run on .NET 8, so this follows its rules by hand.)
+/// Check that each Harmony patch has an unambiguous target and that its arguments bind in this game version.
+/// The tests reproduce Harmony's binding rules through reflection. The mod applies the patches inside Unity.
 public class HarmonyPatchTests
 {
     const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -203,7 +201,7 @@ public class HarmonyPatchTests
     };
 
     /// The submerged-radiator patch writes these through their private setters (by nameof, so only the setters
-    /// can go missing). Checked by plain reflection: AccessTools does not initialise on .NET 8.
+    /// can go missing). Check them through reflection without initializing Harmony's AccessTools.
     [Theory]
     [InlineData(nameof(RadiatorRotatable.SolarVisibility))]
     [InlineData(nameof(RadiatorRotatable.HeatingEfficiency))]

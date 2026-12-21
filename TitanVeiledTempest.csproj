@@ -2,12 +2,11 @@
     <PropertyGroup>
         <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
         <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-        <TargetFramework>net8.0</TargetFramework>
-        <OutputPath>bin\Debug</OutputPath>
+        <!-- Stationeers loads this DLL in Unity's Mono runtime. -->
+        <TargetFramework>net48</TargetFramework>
         <ModName>TitanVeiledTempest</ModName>
         <UserDir>$(HOMEDRIVE)$(HOMEPATH)</UserDir>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     </PropertyGroup>
     <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
         <DebugSymbols>true</DebugSymbols>
@@ -26,8 +25,7 @@
         <WarningLevel>4</WarningLevel>
         <Prefer32Bit>false</Prefer32Bit>
     </PropertyGroup>
-    <Import Project="$(SolutionDir)TitanVeiledTempest.VS.props" />
-    <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+    <Import Project="TitanVeiledTempest.VS.props" />
     <ItemGroup>
         <!-- Offline terrain generator, a separate console project -->
         <Compile Remove="Tools\**" />
@@ -85,12 +83,15 @@
           <Private>False</Private>
         </Reference>
     </ItemGroup>
-    <Target Name="AfterBuild">
-        <RemoveDir Directories="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" />
-        <Copy SourceFiles="$(ProjectDir)\$(ModName).info" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" ContinueOnError="false" />
-        <Copy SourceFiles="$(ProjectDir)\bin\Debug\$(ModName).dll" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" ContinueOnError="true" />
-        <Copy SourceFiles="@(_CopyItemsGameData)" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)\GameData\%(RecursiveDir)" ContinueOnError="true" />
-        <Copy SourceFiles="@(_CopyItemsAbout)" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)\About\%(RecursiveDir)" ContinueOnError="true" />
-        <Copy SourceFiles="$(ProjectDir)\bin\Debug\$(ModName).pdb" DestinationFolder="$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)" ContinueOnError="true" Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' " />
+    <Target Name="DeployStationeersMod" AfterTargets="Build" Condition="'$(DeployMod)' != 'false' and '$(DesignTimeBuild)' != 'true'">
+        <PropertyGroup>
+            <_ModDir>$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)</_ModDir>
+        </PropertyGroup>
+        <RemoveDir Directories="$(_ModDir)" />
+        <Copy SourceFiles="$(ProjectDir)$(ModName).info;$(TargetPath)" DestinationFolder="$(_ModDir)" />
+        <Copy SourceFiles="@(_CopyItemsGameData)" DestinationFolder="$(_ModDir)\GameData\%(RecursiveDir)" />
+        <Copy SourceFiles="@(_CopyItemsAbout)" DestinationFolder="$(_ModDir)\About\%(RecursiveDir)" />
+        <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(_ModDir)"
+              Condition="'$(Configuration)' == 'Debug' and Exists('$(TargetDir)$(TargetName).pdb')" />
     </Target>
 </Project>
