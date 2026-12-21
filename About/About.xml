@@ -48,6 +48,9 @@ Titan has its own terrain, modelled on features of the real moon:
 [/list]
 Six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank), plus new named regions, points of interest and deep mining regions.
 
+[h2]Rocket map[/h2]
+From [b]Titan Orbit[/b], follow the A, B and C rings to Saturn, or fly via [b]Enceladus[/b] and [b]Mimas[/b] to Phoebe and Fornjot. Look for water in the polar plumes of Enceladus and cobalt in the debris from Herschel crater on Mimas.
+
 [h2]Development note[/h2]
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
 
@@ -69,6 +72,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [*]New named regions and points of interest, each with a short description.
 [*]Six new start locations: Dragonfly Fields, Selk Crater, Mayda Insula, Winnipeg Pits, Doom Mons Flank and Ligeia Shore.
 [*]New orange-brown sand ground with wind ripples and ice pebbles, and a much smaller download.
+[*]The rocket map starts in Titan Orbit. Mimas is now a destination beyond Enceladus.
 [/list]
 
 [h3]Seas of liquid methane[/h3]

@@ -569,7 +569,7 @@
         <Sprite Id="Eris" Magnitude="2.50"/>
         <Sprite Id="Haumea" Magnitude="2.50"/>
       </CelestialBodies>
-      <SpaceMap Id="MimasSpaceMap"/>
+      <SpaceMap Id="TitanVTSpaceMap"/>
 
       <PreviewScene fov="60">
         <SkyBoxMaterial>SceneSkyMars</SkyBoxMaterial>
