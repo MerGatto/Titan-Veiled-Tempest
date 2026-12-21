@@ -12,7 +12,7 @@ public class SeaWaveTests
     const float Cell = 8, Edge = (N - 1) * Cell / 2;
     readonly Vector3 _eye = new(0, 2, 0);
 
-    static SeaWaves Ocean()
+    static SeaWaves Ocean(float level = 0)
     {
         var points = new Vector3[N * N];
         var triangles = new List<int>();
@@ -20,7 +20,7 @@ public class SeaWaveTests
             for (int x = 0; x < N; x++)
             {
                 int i = z * N + x;
-                points[i] = new Vector3(x * Cell - Edge, 0, z * Cell - Edge);
+                points[i] = new Vector3(x * Cell - Edge, level, z * Cell - Edge);
                 if (x + 1 == N || z + 1 == N) continue;
                 triangles.AddRange(new[] { i, i + N, i + N + 1, i, i + N + 1, i + 1 });
             }
@@ -31,7 +31,16 @@ public class SeaWaveTests
     public void FineGridJoinsTheCoarseSeaWithoutGapsOrOverdraw()
     {
         var sea = Ocean();
-        sea.Recentre(_eye);
+        foreach (var eye in new[] { _eye, _eye + new Vector3(-8, 0, 8), _eye + new Vector3(8, 0, -8),
+                                    _eye + Vector3.up * 100, _eye })
+        {
+            Assert.True(sea.Recentre(eye));
+            CheckFaces(sea);
+        }
+    }
+
+    static void CheckFaces(SeaWaves sea)
+    {
         var edges = new HashSet<(Vector3, Vector3)>();
         void EdgeOfTriangle(Vector3 a, Vector3 b)
         {
@@ -39,8 +48,13 @@ public class SeaWaveTests
         }
         double area = 0;
         var indices = sea.Triangles;
+        var underside = sea.Underside;
+        Assert.Equal(indices.Count, underside.Count);
         for (int i = 0; i < indices.Count; i += 3)
         {
+            Assert.Equal(indices[i], underside[i + 2]);
+            Assert.Equal(indices[i + 1], underside[i + 1]);
+            Assert.Equal(indices[i + 2], underside[i]);
             Vector3 a = sea.Flat[indices[i]], b = sea.Flat[indices[i + 1]], c = sea.Flat[indices[i + 2]];
             float twice = Vector3.Cross(b - a, c - a).y;
             Assert.True(twice > 0);
@@ -54,12 +68,140 @@ public class SeaWaveTests
         Assert.All(edges, edge => Assert.True(Math.Abs(edge.Item1.x) == Edge || Math.Abs(edge.Item1.z) == Edge));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void VerticalTravelSleepsTheFineGridButKeepsTheWavePhase(float direction)
+    {
+        const float level = 80;
+        var sea = Ocean(level);
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        var p = new Vector3(6, level, 3);
+        var near = new Vector3(0, level + 2 * direction, 0);
+        var far = new Vector3(0, level + 70 * direction, 0);
+        Assert.True(sea.Recentre(near));
+        sea.Steer(0, false, Vector3.zero);
+        sea.Advance(0, 0, near, sea.Flat, positions, normals);
+        var before = sea.WaveA;
+        Assert.NotEqual(0, sea.Offset(p));
+
+        Assert.True(sea.Recentre(far));
+        Assert.False(sea.Active);
+        Assert.Equal(0, sea.Offset(p));
+        Assert.Equal((N - 1) * (N - 1) * 6, sea.Triangles.Count);
+        Assert.False(sea.Recentre(far));
+        Array.Clear(positions);
+        Array.Clear(normals);
+        sea.Advance(1, 0, far, sea.Flat, positions, normals);
+        Assert.NotEqual(before.z, sea.WaveA.z);
+        Assert.All(positions, v => Assert.Equal(Vector3.zero, v));
+        Assert.All(normals, v => Assert.Equal(Vector3.zero, v));
+
+        Assert.True(sea.Recentre(near));
+        Assert.True(sea.Active);
+        sea.Advance(0, 0, near, sea.Flat, positions, normals);
+        float Height(Vector4 wave) => wave.w * Mathf.Sin(wave.x * p.x + wave.y * p.z - wave.z);
+        Assert.Equal(Height(sea.WaveA) + Height(sea.WaveB), sea.Offset(p), 6);
+    }
+
+    [Fact]
+    public void FlyingAcrossCellsOnlySubmitsTheCoarseSeaOnce()
+    {
+        var sea = Ocean();
+        var high = new Vector3(-16, 60, 0);
+        Assert.True(sea.Recentre(high));
+        Assert.False(sea.Active);
+        Assert.False(sea.Recentre(high + Vector3.right * 8));
+        Assert.False(sea.Recentre(high + Vector3.right * 16));
+        Assert.False(sea.Recentre(new Vector3(0, 27.1f, 0)));
+        Assert.True(sea.Recentre(new Vector3(0, 26.9f, 0)));
+        Assert.True(sea.Active);
+        Assert.False(sea.Recentre(new Vector3(0, 27.1f, 0)));
+        Assert.True(sea.Recentre(new Vector3(0, 28.1f, 0)));
+        Assert.False(sea.Active);
+    }
+
+    [Fact]
+    public void PartialUploadsAndSlidingSamplesMatchAFreshMeshAcrossTheShore()
+    {
+        var sea = Ocean();
+        var uploaded = new int[sea.Triangles.Array.Length];
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        // Cross the shore, reverse direction, jump beyond the overlap, then return from dry land.
+        foreach (var cell in new[] { (0, 0), (1, -1), (2, -1), (3, 0), (5, 3), (4, 2), (-6, -2), (-12, 0), (0, 0) })
+        {
+            var eye = _eye + new Vector3(cell.Item1 * Cell, 0, cell.Item2 * Cell);
+            Assert.True(sea.Recentre(eye));
+            int first = sea.FirstChanged, tail = sea.CoarseIndexCount;
+            Array.Copy(sea.Triangles.Array, first, uploaded, first, sea.EndChanged - first);
+            Array.Copy(sea.Triangles.Array, tail, uploaded, tail, sea.Triangles.Count - tail);
+            var fresh = Ocean();
+            fresh.Recentre(eye);
+            Assert.Equal(fresh.Triangles, uploaded.Take(sea.Triangles.Count));
+            sea.Advance(0, 1, eye, sea.Flat, positions, normals);
+            var expected = new Vector3[positions.Length];
+            fresh.Advance(0, 1, eye, fresh.Flat, expected, new Vector3[normals.Length]);
+            foreach (int i in fresh.Triangles.Distinct())
+                Assert.Equal(expected[i], positions[i]);
+        }
+    }
+
+    [Fact]
+    public void CurvatureAppliesOrbitalShiftLiftAndBothBendsOnlyToDrawnVertices()
+    {
+        var curve = new SeaSurface.Curvature
+        {
+            Origin = new Vector3(15, -45, -10),
+            Start = 100, Amount = 0.25f, FoldStart = 800, Fold = 0.5f, Lift = 2,
+        };
+        var source = new[]
+        {
+            new Vector3(0, 80, 0), new Vector3(100, 80, 0), new Vector3(0, 80, -800),
+            new Vector3(600, 80, 800), new Vector3(900, 80, 900),
+        };
+        var bent = new Vector3[source.Length];
+        curve.Apply(source, bent, 4, new Vector3(15, 150, -10));
+        Assert.Equal(new Vector3(15, 82, -10), bent[0]);
+        Assert.Equal(new Vector3(115, 82, -10), bent[1]);
+        Assert.Equal(51.375f, bent[2].y, 4);
+        Assert.Equal(615, bent[3].x);
+        Assert.Equal(790, bent[3].z);
+        // At 1 km the two drops are 50.625 m and 10 m, with 2 m of lift.
+        Assert.Equal(21.375f, bent[3].y, 4);
+        Assert.Equal(Vector3.zero, bent[4]);
+    }
+
+    [Fact]
+    public void WaveFadeTracksTheEyeEvenWithoutACellChange()
+    {
+        var sea = Ocean();
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        sea.Recentre(_eye);
+        float Height(Vector3 eye)
+        {
+            Assert.False(sea.Recentre(eye));
+            sea.Advance(0, 1, eye, sea.Flat, positions, normals);
+            return sea.Offset(Vector3.zero);
+        }
+        float full = Height(_eye);
+        Assert.NotEqual(0, full);
+        Assert.Equal(full, Height(_eye));
+        Assert.Equal(0, Height(Vector3.zero));
+        Assert.Equal(0, Height(Vector3.up * 27));
+        Assert.Equal(full, Height(_eye));
+    }
+
     [Fact]
     public void SlopedHalfCellStaysOnTheSameSideOfTheShore()
     {
         var sea = new SeaWaves(new[] { Vector3.zero, new Vector3(0, 2, 8), new Vector3(8, 3, 8) },
             new[] { Vector3.up, Vector3.up, Vector3.up }, new[] { 0, 1, 2 }, Cell);
-        sea.Recentre(_eye);
+        // The high end is still in reach even with the low end over 27 m below us.
+        sea.Recentre(new Vector3(0, 29, 0));
+        Assert.True(sea.Active);
         foreach (int i in sea.Triangles)
         {
             var p = sea.Flat[i];
