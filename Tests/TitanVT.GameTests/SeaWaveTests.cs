@@ -78,9 +78,18 @@ public class SeaWaveTests
         sea.Recentre(_eye);
         var positions = (Vector3[])sea.Flat.Clone();
         var normals = new Vector3[positions.Length];
-        sea.Advance(1, wind, 1, 27, _eye, sea.Flat, positions, normals);
-        Assert.InRange(positions.Max(p => p.y), limit * 0.95f, limit + 1e-6f);
-        Assert.InRange(positions.Min(p => p.y), -limit - 1e-6f, -limit * 0.95f);
+        sea.Steer(0, wind > 0, new Vector3(3, 0, 4));
+        // Parallel wave trains can reinforce one another at the crest and cancel at
+        // the trough in a single frame. Sample both extremes as the crests pass.
+        float high = 0, low = 0;
+        for (int step = 0; step < 32; step++)
+        {
+            sea.Advance(0.25f, wind, _eye, sea.Flat, positions, normals);
+            high = Math.Max(high, positions.Max(p => p.y));
+            low = Math.Min(low, positions.Min(p => p.y));
+        }
+        Assert.InRange(high, limit * 0.95f, limit + 1e-6f);
+        Assert.InRange(low, -limit - 1e-6f, -limit * 0.95f);
         Assert.Contains(normals, n => Math.Abs(n.x) > limit * 0.25f);
         var indices = sea.Triangles;
         for (int i = 0; i < indices.Count; i += 3)
@@ -88,6 +97,67 @@ public class SeaWaveTests
             Vector3 p = (positions[indices[i]] + positions[indices[i + 1]] + positions[indices[i + 2]]) / 3;
             Assert.InRange(Math.Abs(p.y - sea.Offset(p)), 0, 2e-6f);
         }
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(-1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(3, -4)]
+    public void StormWavesAndRippleTexturesRunDownwind(float x, float z)
+    {
+        var sea = Ocean();
+        sea.Recentre(_eye);
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        var downwind = new Vector2(x, z).normalized;
+        sea.Steer(0, true, new Vector3(downwind.x, -0.6f, downwind.y).normalized);
+        sea.Advance(0, 2f / 15, _eye, sea.Flat, positions, normals);
+        var a = sea.WaveA;
+        var b = sea.WaveB;
+        sea.Advance(0.25f, 2f / 15, _eye, sea.Flat, positions, normals);
+
+        Assert.Equal(1, sea.Shown);
+        Assert.True(sea.WaveA.z > a.z && sea.WaveB.z > b.z);
+        foreach (var wave in new[] { sea.WaveA, sea.WaveB })
+            Assert.Equal(1, Vector2.Dot(downwind, new Vector2(wave.x, wave.y).normalized), 6);
+        // Undo the mesh UV rotation to recover the texture's world-space motion.
+        float angle = sea.UvTurn * Mathf.Deg2Rad, c = Mathf.Cos(angle), s = Mathf.Sin(angle);
+        Vector2 uv = SeaWaves.WindUv;
+        var drift = new Vector2(uv.x * c + uv.y * s, uv.y * c - uv.x * s);
+        Assert.Equal(1, Vector2.Dot(downwind, drift), 6);
+    }
+
+    [Fact]
+    public void StormChainKeepsItsHeadingAndEvenASmallTurnUpdatesTheMesh()
+    {
+        var sea = Ocean();
+        sea.Recentre(_eye);
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        sea.Steer(0, true, Vector3.right);
+        sea.Advance(0, 1, _eye, sea.Flat, positions, normals);
+        sea.Steer(0.5f, true, new Vector3(1, -0.6f, 0).normalized);
+        sea.Steer(0.5f, true, Vector3.zero);
+        Assert.Equal(1, sea.Shown);
+
+        var turn = new Vector3(1, 0, 0.1f).normalized;
+        sea.Steer(0.75f, true, turn);
+        Assert.Equal(0.5f, sea.Shown);
+        sea.Steer(0.75f, true, turn);
+        Assert.Equal(0, sea.Shown);
+        sea.Steer(1.5f, true, turn);
+        sea.Advance(0, 1, _eye, sea.Flat, positions, normals);
+        Assert.Equal(turn.z, new Vector2(sea.WaveA.x, sea.WaveA.y).normalized.y, 6);
+        float Height(Vector4 wave) => wave.w * Mathf.Sin(wave.x * 2 + wave.y * 8 - wave.z);
+        Assert.Equal(Height(sea.WaveA) + Height(sea.WaveB), sea.Offset(new Vector3(2, 0, 8)), 6);
+
+        sea.Steer(1.5f, false, turn);
+        sea.Steer(1.5f, false, turn);
+        sea.Advance(0, 0, _eye, sea.Flat, positions, normals);
+        Assert.False(sea.StormDriven);
+        Assert.True(Math.Abs(sea.WaveA.x * sea.WaveB.y - sea.WaveA.y * sea.WaveB.x) > 0.1f);
     }
 
     [Fact]
@@ -100,7 +170,8 @@ public class SeaWaveTests
         float Height(Vector4 wave) => wave.w * Mathf.Sin(wave.x * p.x + wave.y * p.z - wave.z);
 
         sea.Recentre(_eye);
-        sea.Advance(1, 0, 1, 27, _eye, sea.Flat, positions, normals);
+        sea.Steer(0, false, Vector3.zero);
+        sea.Advance(1, 0, _eye, sea.Flat, positions, normals);
         Assert.Equal(sea.Offset(p), Height(sea.WaveA) + Height(sea.WaveB), 6);
         var a = sea.WaveA;
         var b = sea.WaveB;
@@ -108,13 +179,14 @@ public class SeaWaveTests
         var distant = _eye + Vector3.right * 100;
         sea.Recentre(distant);
         Assert.False(sea.Active);
-        sea.Advance(0, 0, 1, 27, distant, sea.Flat, positions, normals);
+        sea.Advance(0, 0, distant, sea.Flat, positions, normals);
         Assert.Equal(a, sea.WaveA);
         Assert.Equal(b, sea.WaveB);
-        sea.Advance(1, 0, 1, 27, distant, sea.Flat, positions, normals);
+        sea.Advance(1, 0, distant, sea.Flat, positions, normals);
         Assert.NotEqual(a.z, sea.WaveA.z);
         Assert.NotEqual(b.z, sea.WaveB.z);
-        sea.Advance(0, 1, 0, 90, distant, sea.Flat, positions, normals);
+        sea.Steer(1.5f, true, Vector3.left);
+        sea.Advance(0, 1, distant, sea.Flat, positions, normals);
         Assert.Equal(0f, sea.WaveA.w);
         Assert.Equal(0f, sea.WaveB.w);
     }
@@ -129,7 +201,7 @@ public class SeaWaveTests
         float AtShore(float dt, Vector3 eye)
         {
             sea.Recentre(eye);
-            sea.Advance(dt, 0, 1, 0, eye, sea.Flat, positions, normals);
+            sea.Advance(dt, 0, eye, sea.Flat, positions, normals);
             return sea.Offset(shore);
         }
         float original = AtShore(0, _eye);
@@ -159,14 +231,16 @@ public class SeaWaveTests
         var normals = new Vector3[positions.Length];
         // A 1 in 10 bank meets the still sea at x = 6. Check a point 10 cm each way.
         bool advanced = false, receded = false;
+        sea.Steer(0, false, Vector3.zero);
         for (int step = 0; step < 32; step++)
         {
-            sea.Advance(0.25f, 0, 1, 0, _eye, sea.Flat, positions, normals);
+            sea.Advance(0.25f, 0, _eye, sea.Flat, positions, normals);
             advanced |= sea.Offset(new Vector3(6.1f, 0, 3)) > 0.01f;
             receded |= sea.Offset(new Vector3(5.9f, 0, 3)) < -0.01f;
         }
         Assert.True(advanced && receded);
-        sea.Advance(0, 1, 0, 90, _eye, sea.Flat, positions, normals);
+        sea.Steer(1.5f, true, Vector3.left);
+        sea.Advance(0, 1, _eye, sea.Flat, positions, normals);
         Assert.Equal(0f, sea.Offset(new Vector3(6, 0, 3)));
     }
 
@@ -178,7 +252,7 @@ public class SeaWaveTests
         var normals = new Vector3[positions.Length];
         var eye = new Vector3(0.35f, 0, 1.1f);
         sea.Recentre(eye);
-        sea.Advance(1, 1, 1, 0, eye, sea.Flat, positions, normals);
+        sea.Advance(1, 1, eye, sea.Flat, positions, normals);
         Assert.Equal(0f, sea.Offset(eye));
     }
 }

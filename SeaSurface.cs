@@ -39,12 +39,6 @@ namespace TitanVT
         const float CalmBroadBump = 0.25f, WindyBroadBump = 0.7f, CalmFineBump = 0.5f, WindyFineBump = 1.1f;
         const float CalmGloss = 0.9f, WindyGloss = 0.78f;
         const float BroadWindShare = 0.45f, FineWindShare = 0.3f;
-        /// The ripple crests mostly lie across one direction of the texture (RippleTextures.Prevailing), and crests
-        /// only show motion across themselves: so the mesh UVs are turned to lay that direction along the wind.
-        /// UVs are world metres turned about the world origin, so any turn reshuffles the whole pattern: the
-        /// ripples flatten over SwapTime seconds, the UVs turn, and they come back. Only for a change of more
-        /// than TurnAbove degrees, which is in practice a new weather event's direction.
-        const float SwapTime = 1.5f, TurnAbove = 10f;
         /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
         /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
         /// points at the sun; searched in GlintStep m steps out to GlintReach m) and ask the game's voxel terrain
@@ -58,12 +52,8 @@ namespace TitanVT
 
         Material _material, _refraction, _stormDepth;
         bool _reportedRefraction;
-        /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
+        /// Wind strength now seen by the sea, 0..1 of FullWind.
         float _wind;
-        Vector2 _windTo = new Vector2(Mathf.Cos(RippleTextures.Prevailing), Mathf.Sin(RippleTextures.Prevailing));
-        /// Degrees the mesh UVs are turned by, the turn waiting for the ripples to flatten (NaN: none), and how
-        /// much of the ripples shows (0 flat, 1 full).
-        float _uvTurn, _pendingTurn = float.NaN, _shown = 1f;
         /// Scrolled texture offsets, integrated since the drift speed changes with the wind.
         Vector2 _broadOffset, _fineOffset, _swellOffset;
         /// Seconds to the next sun check, whether the sun's highlight is off now, and for how many seconds the
@@ -240,7 +230,7 @@ namespace TitanVT
             _underRenderer.enabled = show;
             if (!show) return;
             float dt = state == GameState.Paused ? 0f : Time.deltaTime;
-            if (_material.HasProperty("_BumpMap")) Ripple(dt);
+            Ripple(dt);
             Bend(dt);
             DrawStormDepth();
             CheckSun(Time.deltaTime);
@@ -385,40 +375,20 @@ namespace TitanVT
         void Ripple(float dt)
         {
             _wind = Mathf.Lerp(_wind, WeatherWind(), 1f - Mathf.Exp(-dt / WindLag));
-            // The direction only while an event runs (the game keeps the last one in between): where things are
-            // pushed (DynamicThing.GetStormWindVector) and the rain drifts.
-            var to = WeatherManager.StormDirectionVector;
-            var dir = new Vector2(to.x, to.z);
-            if (WeatherManager.IsWeatherEventRunning && dir.sqrMagnitude > 1e-4f)
-            {
-                _windTo = dir.normalized;
-                float turn = RippleTextures.Prevailing * Mathf.Rad2Deg - Mathf.Atan2(_windTo.y, _windTo.x) * Mathf.Rad2Deg;
-                if (Mathf.Abs(Mathf.DeltaAngle(turn, _uvTurn)) > TurnAbove) _pendingTurn = turn;
-                else _pendingTurn = float.NaN;
-            }
-            if (!float.IsNaN(_pendingTurn))
-            {
-                _shown -= dt / SwapTime;
-                if (_shown <= 0f)
-                {
-                    _shown = 0f;
-                    _uvTurn = _pendingTurn;
-                    _pendingTurn = float.NaN;
-                }
-            }
-            else _shown = Mathf.Min(1f, _shown + dt / SwapTime);
+            _waves.Steer(dt, WeatherManager.IsWeatherEventRunning, WeatherManager.StormDirectionVector);
+            if (!_material.HasProperty("_BumpMap")) return;
 
             // The wind in UV space, and a texture offset moves the pattern the other way: subtract to run
             // downwind. Wrapped, so the offsets stay small however long the game runs.
-            var windUv = Turn(_windTo, _uvTurn);
-            float calm = 1f - Mathf.SmoothStep(0f, 1f, _wind / CalmDriftGone);
+            var windUv = SeaWaves.WindUv;
+            float calm = _waves.StormDriven ? 0f : 1f - Mathf.SmoothStep(0f, 1f, _wind / CalmDriftGone);
             float windSpeed = _wind * FullWind;   // m/s; offsets are in tiles
             _broadOffset = Wrap(_broadOffset + (BroadDrift * calm - windUv * (BroadWindShare * windSpeed / BroadTile)) * dt);
             _fineOffset = Wrap(_fineOffset + (FineDrift * calm - windUv * (FineWindShare * windSpeed / FineTile)) * dt);
             _material.SetTextureOffset("_MainTex", _broadOffset);
             _material.SetTextureOffset("_DetailAlbedoMap", _fineOffset);
-            float broad = _shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
-            float fine = _shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
+            float broad = _waves.Shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
+            float fine = _waves.Shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
             _material.SetFloat("_BumpScale", broad);
             _material.SetFloat("_DetailNormalMapScale", fine);
             _material.SetFloat("_Glossiness", Mathf.Lerp(CalmGloss, WindyGloss, _wind));
@@ -432,13 +402,6 @@ namespace TitanVT
                 _refraction.SetTextureOffset("_Fine", _fineOffset);
                 _refraction.SetVector("_Strength", new Vector4(broad, fine, 0, 0));
             }
-        }
-
-        /// v turned counter-clockwise (x toward z) by degrees.
-        static Vector2 Turn(Vector2 v, float degrees)
-        {
-            float r = degrees * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
-            return new Vector2(c * v.x - s * v.y, s * v.x + c * v.y);
         }
 
         static Vector2 Wrap(Vector2 v) => new Vector2(v.x - Mathf.Floor(v.x), v.y - Mathf.Floor(v.y));
@@ -455,7 +418,7 @@ namespace TitanVT
             float probe = TerrainCurvature.Drop(from + new Vector3(1000f, 0f, 0f), from);
             var moved = new Vector2(from.x - _bentFrom.x, from.z - _bentFrom.z);
             bool bend = changed || probe != _bentProbe || moved.sqrMagnitude >= 0.25f * 0.25f;
-            if (!bend && dt == 0 && _drawnTurn == _uvTurn && from == _bentFrom) return;
+            if (!bend && dt == 0 && _drawnTurn == _waves.UvTurn && from == _bentFrom) return;
             int count = _waves.Active ? _waves.Flat.Length : _waves.CoarseCount;
             if (bend)
             {
@@ -464,7 +427,7 @@ namespace TitanVT
                 for (int i = 0; i < count; i++) _bent[i] = TerrainCurvature.Curve(_waves.Flat[i], from);
                 System.Array.Copy(_bent, _positions, _waves.CoarseCount);
             }
-            _waves.Advance(dt, _wind, _shown, _uvTurn, from, _bent, _positions, _normals);
+            _waves.Advance(dt, _wind, from, _bent, _positions, _normals);
             if (_refraction != null)
             {
                 _refraction.SetVector("_WaveA", _waves.WaveA);
@@ -480,10 +443,10 @@ namespace TitanVT
                 top.SetVertexBufferData(_positions, first, first, count - first);
                 under.SetVertexBufferData(_positions, first, first, count - first);
             }
-            first = _drawnTurn != _uvTurn ? 0 : _waves.CoarseCount;
+            first = _drawnTurn != _waves.UvTurn ? 0 : _waves.CoarseCount;
             if (first < count)
             {
-                _drawnTurn = _uvTurn;
+                _drawnTurn = _waves.UvTurn;
                 Shade(first, count);
                 top.SetVertexBufferData(_above, first, first, count - first, 1);
                 under.SetVertexBufferData(_below, first, first, count - first, 1);
@@ -501,7 +464,7 @@ namespace TitanVT
         // Reverse both the normal and the handedness underneath to keep V pointing the same way.
         void Shade(int first, int count)
         {
-            float r = _uvTurn * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
+            float r = _waves.UvTurn * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
             for (int i = first; i < count; i++)
             {
                 Vector3 p = _waves.Flat[i], n = _normals[i];

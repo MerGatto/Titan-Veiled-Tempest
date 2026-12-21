@@ -15,11 +15,19 @@ namespace TitanVT
         const float Calm = 0.045f;
         public const float MaxHeight = 0.24f;
         const float Tau = 2f * Mathf.PI;
+        const float TurnFade = 1.5f;
+
+        // The UVs rotate so the ripple texture's preferred axis always points downwind.
+        public static readonly Vector2 WindUv = new Vector2(Mathf.Cos(RippleTextures.Prevailing), Mathf.Sin(RippleTextures.Prevailing));
+        Vector2 _downwind = WindUv;
+        bool _started, _refreshAngles = true;
+        public bool StormDriven { get; private set; }
+        public float UvTurn { get; private set; }
+        public float Shown { get; private set; } = 1f;
 
         readonly int[] _original, _near;
         readonly Vector3[] _normal;
         readonly Vector4[] _angles = new Vector4[Width * Width];
-        float _heading = float.NaN;
         readonly float _cell;
         int _centreX = int.MinValue, _centreZ = int.MinValue;
         float _phaseA, _phaseB = 1.7f;
@@ -71,7 +79,7 @@ namespace TitanVT
                 Triangles.AddRange(_original);
                 return true;
             }
-            _heading = float.NaN;
+            _refreshAngles = true;
             Array.Clear(_normal, CoarseCount, Width * Width);
             Array.Clear(_heights, 0, _heights.Length);
             Triangles.Clear();
@@ -124,26 +132,63 @@ namespace TitanVT
             }
         }
 
-        // The UV rotation puts the ripples downwind. Use its inverse for the world-space
-        // wave directions, so a change of heading happens during the same calm as the ripples.
-        public void Advance(float dt, float wind, float shown, float turn, Vector3 eye,
+        // Use the same horizontal direction as the storm and rain. Ignore the rain's downward
+        // slant and round-off when the direction carries over between links of a storm.
+        public void Steer(float dt, bool storm, Vector3 wind)
+        {
+            var target = new Vector2(wind.x, wind.z);
+            if (!storm) target = _downwind;
+            else if (target.sqrMagnitude > 1e-4f) target.Normalize();
+            else
+            {
+                // A missing direction between events must not leave the sea faded out.
+                target = _downwind;
+                storm = StormDriven;
+            }
+
+            if (storm != StormDriven || (target - _downwind).sqrMagnitude > 1e-8f)
+            {
+                // Changing a world-space direction rotates the pattern about the map origin.
+                // Switch both the mesh and the textures together while the waves are flat.
+                if (_started)
+                {
+                    Shown = Mathf.Max(0, Shown - dt / TurnFade);
+                    if (Shown > 0) return;
+                }
+                StormDriven = storm;
+                _downwind = target;
+                UvTurn = (RippleTextures.Prevailing - Mathf.Atan2(target.y, target.x)) * Mathf.Rad2Deg;
+                _refreshAngles = true;
+            }
+            else Shown = Mathf.Min(1, Shown + dt / TurnFade);
+            _started = true;
+        }
+
+        public void Advance(float dt, float wind, Vector3 eye,
                             Vector3[] bent, Vector3[] positions, Vector3[] normals)
         {
             const float kA = Tau / 8.8f, kB = Tau / 6.1f;
             _phaseA = (_phaseA + dt * kA * (1.35f + 0.85f * wind)) % Tau;
             _phaseB = (_phaseB + dt * kB * (1.1f + 0.6f * wind)) % Tau;
-            float direction = RippleTextures.Prevailing - turn * Mathf.Deg2Rad;
-            float ax = kA * Mathf.Cos(direction - 0.19f), az = kA * Mathf.Sin(direction - 0.19f);
-            float bx = kB * Mathf.Cos(direction + 0.51f), bz = kB * Mathf.Sin(direction + 0.51f);
-            float amplitude = shown * Mathf.Lerp(Calm, MaxHeight, wind);
+            // Both storm waves travel downwind, with different wavelengths and speeds.
+            // In calm weather the two trains cross as before, around the last heading.
+            Vector2 aDir = _downwind, bDir = _downwind;
+            if (!StormDriven)
+            {
+                float direction = RippleTextures.Prevailing - UvTurn * Mathf.Deg2Rad;
+                aDir = new Vector2(Mathf.Cos(direction - 0.19f), Mathf.Sin(direction - 0.19f));
+                bDir = new Vector2(Mathf.Cos(direction + 0.51f), Mathf.Sin(direction + 0.51f));
+            }
+            float ax = kA * aDir.x, az = kA * aDir.y, bx = kB * bDir.x, bz = kB * bDir.y;
+            float amplitude = Shown * Mathf.Lerp(Calm, MaxHeight, wind);
             WaveA = new Vector4(ax, az, _phaseA, amplitude * 0.65f);
             WaveB = new Vector4(bx, bz, _phaseB, amplitude * 0.35f);
             if (!Active) return;
             float reach = (Radius - ShiftAt) * _cell;
             // sin(k.p - phase) and its derivative by angle subtraction. The spatial
             // terms only change when the grid moves or the wind turns.
-            bool refresh = direction != _heading;
-            _heading = direction;
+            bool refresh = _refreshAngles;
+            _refreshAngles = false;
             float sinA = Mathf.Sin(_phaseA), cosA = Mathf.Cos(_phaseA);
             float sinB = Mathf.Sin(_phaseB), cosB = Mathf.Cos(_phaseB);
             for (int i = CoarseCount; i < Flat.Length; i++)
