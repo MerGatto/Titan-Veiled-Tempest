@@ -91,6 +91,35 @@ public class SeaWaveTests
     }
 
     [Fact]
+    public void ReflectionsFollowTheMeshAndKeepRollingBeyondItsFineGrid()
+    {
+        var sea = Ocean();
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        var p = new Vector3(6, 0, 3);
+        float Height(Vector4 wave) => wave.w * Mathf.Sin(wave.x * p.x + wave.y * p.z - wave.z);
+
+        sea.Recentre(_eye);
+        sea.Advance(1, 0, 1, 27, _eye, sea.Flat, positions, normals);
+        Assert.Equal(sea.Offset(p), Height(sea.WaveA) + Height(sea.WaveB), 6);
+        var a = sea.WaveA;
+        var b = sea.WaveB;
+
+        var distant = _eye + Vector3.right * 100;
+        sea.Recentre(distant);
+        Assert.False(sea.Active);
+        sea.Advance(0, 0, 1, 27, distant, sea.Flat, positions, normals);
+        Assert.Equal(a, sea.WaveA);
+        Assert.Equal(b, sea.WaveB);
+        sea.Advance(1, 0, 1, 27, distant, sea.Flat, positions, normals);
+        Assert.NotEqual(a.z, sea.WaveA.z);
+        Assert.NotEqual(b.z, sea.WaveB.z);
+        sea.Advance(0, 1, 0, 90, distant, sea.Flat, positions, normals);
+        Assert.Equal(0f, sea.WaveA.w);
+        Assert.Equal(0f, sea.WaveB.w);
+    }
+
+    [Fact]
     public void ShiftingTheGridDoesNotMoveTheWaveAndWalkingAwayRestoresTheCoarseMesh()
     {
         var sea = Ocean();

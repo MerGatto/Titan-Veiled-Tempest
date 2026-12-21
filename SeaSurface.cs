@@ -27,7 +27,7 @@ namespace TitanVT
         /// Metres per tile of the broad ripple layer and of the fine one; their scroll speeds in tiles per second.
         /// Liquid methane is far runnier than water, so the fine, fast wavelets carry the look and the broad
         /// layer only stays faint, to keep glints scattered into small points rather than big blobs.
-        const float BroadTile = 6f, FineTile = 2.2f;
+        const float BroadTile = 6f, FineTile = 2.2f, SwellTile = 144f;
         static readonly Vector2 BroadDrift = new Vector2(0.016f, 0.009f), FineDrift = new Vector2(-0.04f, 0.055f);
         /// Wind roughens the sea: at full wind (FullWind m/s and up, the dust storm) both layers are at their
         /// steepest and the surface dulls a little. They run downwind at a share of the wind's own speed, the
@@ -64,8 +64,8 @@ namespace TitanVT
         /// Degrees the mesh UVs are turned by, the turn waiting for the ripples to flatten (NaN: none), and how
         /// much of the ripples shows (0 flat, 1 full).
         float _uvTurn, _pendingTurn = float.NaN, _shown = 1f;
-        /// Scrolled texture offsets of the two layers, integrated since the drift speed changes with the wind.
-        Vector2 _broadOffset, _fineOffset;
+        /// Scrolled texture offsets, integrated since the drift speed changes with the wind.
+        Vector2 _broadOffset, _fineOffset, _swellOffset;
         /// Seconds to the next sun check, whether the sun's highlight is off now, and for how many seconds the
         /// checks have disagreed with that (see SunHoldFor).
         float _sunCheckIn, _sunDisagreedFor;
@@ -424,6 +424,10 @@ namespace TitanVT
             _material.SetFloat("_Glossiness", Mathf.Lerp(CalmGloss, WindyGloss, _wind));
             if (_refraction != null)
             {
+                // A larger copy of the ripple map breaks up the reflected sky along each
+                // crest. It travels with the swell even in calm weather.
+                _swellOffset = Wrap(_swellOffset - windUv * ((1.2f + 0.8f * _wind) * dt / SwellTile));
+                _refraction.SetVector("_SwellUV", new Vector4(1f / SwellTile, 1f / SwellTile, _swellOffset.x, _swellOffset.y));
                 _refraction.SetTextureOffset("_Broad", _broadOffset);
                 _refraction.SetTextureOffset("_Fine", _fineOffset);
                 _refraction.SetVector("_Strength", new Vector4(broad, fine, 0, 0));
@@ -461,6 +465,11 @@ namespace TitanVT
                 System.Array.Copy(_bent, _positions, _waves.CoarseCount);
             }
             _waves.Advance(dt, _wind, _shown, _uvTurn, from, _bent, _positions, _normals);
+            if (_refraction != null)
+            {
+                _refraction.SetVector("_WaveA", _waves.WaveA);
+                _refraction.SetVector("_WaveB", _waves.WaveB);
+            }
 
             // Separate streams so a moving camera can bend the distant sea without redoing
             // its shading. While stationary only the fine vertices need uploading.

@@ -29,6 +29,10 @@ namespace TitanVT
         public readonly List<int> Triangles;
         public int CoarseCount => _near.Length;
         public bool Active { get; private set; }
+        // World-space wave vector (x,z), phase in radians, amplitude in metres. Reflections
+        // continue the same two waves beyond the reach of the subdivided mesh.
+        public Vector4 WaveA { get; private set; }
+        public Vector4 WaveB { get; private set; }
 
         public SeaWaves(Vector3[] vertices, Vector3[] normals, int[] indices, float cell)
         {
@@ -128,11 +132,13 @@ namespace TitanVT
             const float kA = Tau / 8.8f, kB = Tau / 6.1f;
             _phaseA = (_phaseA + dt * kA * (1.35f + 0.85f * wind)) % Tau;
             _phaseB = (_phaseB + dt * kB * (1.1f + 0.6f * wind)) % Tau;
-            if (!Active) return;
             float direction = RippleTextures.Prevailing - turn * Mathf.Deg2Rad;
             float ax = kA * Mathf.Cos(direction - 0.19f), az = kA * Mathf.Sin(direction - 0.19f);
             float bx = kB * Mathf.Cos(direction + 0.51f), bz = kB * Mathf.Sin(direction + 0.51f);
             float amplitude = shown * Mathf.Lerp(Calm, MaxHeight, wind);
+            WaveA = new Vector4(ax, az, _phaseA, amplitude * 0.65f);
+            WaveB = new Vector4(bx, bz, _phaseB, amplitude * 0.35f);
+            if (!Active) return;
             float reach = (Radius - ShiftAt) * _cell;
             // sin(k.p - phase) and its derivative by angle subtraction. The spatial
             // terms only change when the grid moves or the wind turns.
@@ -162,7 +168,7 @@ namespace TitanVT
                 if (fade > 0)
                 {
                     Vector4 w = _angles[j];
-                    float sa = amplitude * fade * 0.65f, sb = amplitude * fade * 0.35f;
+                    float sa = WaveA.w * fade, sb = WaveB.w * fade;
                     h = sa * (w.x * cosA - w.y * sinA) + sb * (w.z * cosB - w.w * sinB);
                     float da = sa * (w.y * cosA + w.x * sinA), db = sb * (w.w * cosB + w.z * sinB);
                     // The slope moves the sky and sun reflections with the crest.
