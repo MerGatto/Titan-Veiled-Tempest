@@ -12,9 +12,8 @@ namespace TitanVT
     /// The methane sea follows SeaLevel's height field with a finer grid of rolling waves nearby.
     /// The outermost vertices lie under the ground, so waves lap up the bank as they rise.
     /// Dark and glossy on top, with a flipped copy for the underside. See-through both ways.
-    /// Ripples are two procedural normal maps on the Standard shader (main and detail), tiled in world metres
-    /// and scrolled in different directions, so sun and sky break into moving glints. The weather's wind
-    /// steepens them and drives them downwind: glassy between storms, choppy in Strong Winds and the dust storm.
+    /// Two procedural normal maps break sun and sky into glints. Both travel with the
+    /// rolling waves and steepen as the wind rises.
     public class SeaSurface : MonoBehaviour
     {
         // Near-black with a faint wine cast: a nod to the game's red liquid methane, dark enough that the sea
@@ -24,22 +23,14 @@ namespace TitanVT
         /// Keep the surface itself thin. The refraction pass obscures the seabed with distance
         /// through the liquid, using the same tint as the submerged view.
         const float TopAlpha = 0.22f, UnderAlpha = 0.3f;
-        /// Metres per tile of the broad ripple layer and of the fine one; their scroll speeds in tiles per second.
-        /// Liquid methane is far runnier than water, so the fine, fast wavelets carry the look and the broad
-        /// layer only stays faint, to keep glints scattered into small points rather than big blobs.
+        /// Metres per tile for the two ripple layers and the offshore swell.
         const float BroadTile = 6f, FineTile = 2.2f, SwellTile = 144f;
-        static readonly Vector2 BroadDrift = new Vector2(0.016f, 0.009f), FineDrift = new Vector2(-0.04f, 0.055f);
-        /// Wind roughens the sea: at full wind (FullWind m/s and up, the dust storm) both layers are at their
-        /// steepest and the surface dulls a little. They run downwind at a share of the wind's own speed, the
-        /// broad (longer) ripples faster than the fine ones, as longer waves are: ~3 and ~2 m/s in Strong Winds
-        /// (7 m/s), ~7 and ~4.5 m/s in the dust storm. Calm, the sea keeps the values above; the calm drift is
-        /// gone once the wind reaches CalmDriftGone. The look follows the weather's wind over WindLag seconds,
-        /// about as long as the game takes to fade the storm haze in.
-        const float FullWind = 15f, WindLag = 8f, CalmDriftGone = 0.35f;
+        /// At full wind both layers are at their steepest and the surface dulls a little.
+        /// The sea responds over roughly the time it takes the storm haze to fade in.
+        const float FullWind = 15f, WindLag = 8f;
         const float CalmBroadBump = 0.25f, WindyBroadBump = 0.7f, CalmFineBump = 0.5f, WindyFineBump = 1.1f;
         // Spread the sun across more of each ripple while keeping the crests distinct.
         const float CalmGloss = 0.74f, WindyGloss = 0.69f;
-        const float BroadWindShare = 0.45f, FineWindShare = 0.3f;
         /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
         /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
         /// points at the sun; searched in GlintStep m steps out to GlintReach m) and ask the game's voxel terrain
@@ -55,8 +46,6 @@ namespace TitanVT
         bool _reportedRefraction;
         /// Wind strength now seen by the sea, 0..1 of FullWind.
         float _wind;
-        /// Scrolled texture offsets, integrated since the drift speed changes with the wind.
-        Vector2 _broadOffset, _fineOffset, _swellOffset;
         /// Seconds to the next sun check, whether the sun's highlight is off now, and for how many seconds the
         /// checks have disagreed with that (see SunHoldFor).
         float _sunCheckIn, _sunDisagreedFor;
@@ -234,7 +223,7 @@ namespace TitanVT
             _underRenderer.enabled = show;
             if (!show) return;
             float dt = state == GameState.Paused ? 0f : Time.deltaTime;
-            Ripple(dt);
+            UpdateWind(dt);
             Bend(dt);
             DrawStormDepth();
             CheckSun(Time.deltaTime);
@@ -376,21 +365,20 @@ namespace TitanVT
             return Mathf.Clamp01(weather.WindStrength.Value / FullWind);
         }
 
-        void Ripple(float dt)
+        void UpdateWind(float dt)
         {
             _wind = Mathf.Lerp(_wind, WeatherWind(), 1f - Mathf.Exp(-dt / WindLag));
             _waves.Steer(dt, WeatherManager.IsWeatherEventRunning, WeatherManager.StormDirectionVector);
+        }
+
+        void ApplyRipples()
+        {
             if (!_material.HasProperty("_BumpMap")) return;
 
-            // The wind in UV space, and a texture offset moves the pattern the other way: subtract to run
-            // downwind. Wrapped, so the offsets stay small however long the game runs.
-            var windUv = SeaWaves.WindUv;
-            float calm = _waves.StormDriven ? 0f : 1f - Mathf.SmoothStep(0f, 1f, _wind / CalmDriftGone);
-            float windSpeed = _wind * FullWind;   // m/s; offsets are in tiles
-            _broadOffset = Wrap(_broadOffset + (BroadDrift * calm - windUv * (BroadWindShare * windSpeed / BroadTile)) * dt);
-            _fineOffset = Wrap(_fineOffset + (FineDrift * calm - windUv * (FineWindShare * windSpeed / FineTile)) * dt);
-            _material.SetTextureOffset("_MainTex", _broadOffset);
-            _material.SetTextureOffset("_DetailAlbedoMap", _fineOffset);
+            Vector2 broadOffset = _waves.TextureOffset(BroadTile);
+            Vector2 fineOffset = _waves.TextureOffset(FineTile);
+            _material.SetTextureOffset("_MainTex", broadOffset);
+            _material.SetTextureOffset("_DetailAlbedoMap", fineOffset);
             float broad = _waves.Shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
             float fine = _waves.Shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
             _material.SetFloat("_BumpScale", broad);
@@ -398,17 +386,13 @@ namespace TitanVT
             _material.SetFloat("_Glossiness", Mathf.Lerp(CalmGloss, WindyGloss, _wind));
             if (_refraction != null)
             {
-                // A larger copy of the ripple map breaks up the reflected sky along each
-                // crest. It travels with the swell even in calm weather.
-                _swellOffset = Wrap(_swellOffset - windUv * ((1.2f + 0.8f * _wind) * dt / SwellTile));
-                _refraction.SetVector("_SwellUV", new Vector4(1f / SwellTile, 1f / SwellTile, _swellOffset.x, _swellOffset.y));
-                _refraction.SetTextureOffset("_Broad", _broadOffset);
-                _refraction.SetTextureOffset("_Fine", _fineOffset);
+                Vector2 swell = _waves.TextureOffset(SwellTile);
+                _refraction.SetVector("_SwellUV", new Vector4(1f / SwellTile, 1f / SwellTile, swell.x, swell.y));
+                _refraction.SetTextureOffset("_Broad", broadOffset);
+                _refraction.SetTextureOffset("_Fine", fineOffset);
                 _refraction.SetVector("_Strength", new Vector4(broad, fine, 0, 0));
             }
         }
-
-        static Vector2 Wrap(Vector2 v) => new Vector2(v.x - Mathf.Floor(v.x), v.y - Mathf.Floor(v.y));
 
         /// The terrain shader bends the world down with distance from the camera (TerrainSettings Curvature,
         /// ~215 m at 2 km for 0.25), so a flat sea would hang above the distant horizon. Bend the sea the same
@@ -432,6 +416,7 @@ namespace TitanVT
                 System.Array.Copy(_bent, _positions, _waves.CoarseCount);
             }
             _waves.Advance(dt, _wind, from, _bent, _positions, _normals);
+            ApplyRipples();
             if (_refraction != null)
             {
                 _refraction.SetVector("_WaveA", _waves.WaveA);

@@ -124,9 +124,44 @@ public class SeaWaveTests
             Assert.Equal(1, Vector2.Dot(downwind, new Vector2(wave.x, wave.y).normalized), 6);
         // Undo the mesh UV rotation to recover the texture's world-space motion.
         float angle = sea.UvTurn * Mathf.Deg2Rad, c = Mathf.Cos(angle), s = Mathf.Sin(angle);
-        Vector2 uv = SeaWaves.WindUv;
+        Vector2 uv = (Vector2.one - sea.TextureOffset(6f)).normalized;
         var drift = new Vector2(uv.x * c + uv.y * s, uv.y * c - uv.x * s);
         Assert.Equal(1, Vector2.Dot(downwind, drift), 6);
+    }
+
+    [Theory]
+    [InlineData(0, 1.2f)]
+    [InlineData(0.25f, 1.4f)]
+    [InlineData(1, 2f)]
+    public void RipplesAndBothWavePatternsMoveTheSameDistance(float wind, float speed)
+    {
+        var sea = Ocean();
+        sea.Recentre(_eye);
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        var heading = wind == 0 ? SeaWaves.WindUv : new Vector2(-0.6f, 0.8f);
+        sea.Steer(0, wind > 0, new Vector3(heading.x, -0.5f, heading.y));
+        // Follow a point on the moving surface across repeated phase and texture wraps.
+        var tiles = new[] { 6f, 2.2f, 144f };
+        var step = heading * (speed * 0.25f);
+        float angle = sea.UvTurn * Mathf.Deg2Rad, c = Mathf.Cos(angle), s = Mathf.Sin(angle);
+        var uvStep = new Vector2(c * step.x - s * step.y, s * step.x + c * step.y);
+        sea.Advance(0, wind, _eye, sea.Flat, positions, normals);
+        for (int i = 0; i < 40; i++)
+        {
+            var a = sea.WaveA;
+            var b = sea.WaveB;
+            var offsets = tiles.Select(sea.TextureOffset).ToArray();
+            sea.Advance(0.25f, wind, _eye, sea.Flat, positions, normals);
+            Assert.Equal(a.x * step.x + a.y * step.y, Mathf.Repeat(sea.WaveA.z - a.z, 2 * Mathf.PI), 1e-6f);
+            Assert.Equal(b.x * step.x + b.y * step.y, Mathf.Repeat(sea.WaveB.z - b.z, 2 * Mathf.PI), 1e-6f);
+            for (int j = 0; j < tiles.Length; j++)
+            {
+                var delta = offsets[j] - sea.TextureOffset(tiles[j]);
+                var moved = new Vector2(delta.x - Mathf.Round(delta.x), delta.y - Mathf.Round(delta.y)) * tiles[j];
+                Assert.InRange((moved - uvStep).magnitude, 0, 0.00002f);
+            }
+        }
     }
 
     [Fact]

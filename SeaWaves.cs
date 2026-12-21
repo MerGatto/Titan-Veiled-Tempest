@@ -30,7 +30,8 @@ namespace TitanVT
         readonly Vector4[] _angles = new Vector4[Width * Width];
         readonly float _cell;
         int _centreX = int.MinValue, _centreZ = int.MinValue;
-        float _phaseA, _phaseB = 1.7f;
+        // Shared distance in metres. Keep sub-frame precision through long sessions.
+        double _travel;
         readonly float[] _heights = new float[Width * Width];
 
         public readonly Vector3[] Flat;
@@ -164,14 +165,21 @@ namespace TitanVT
             _started = true;
         }
 
+        // Mesh UVs rotate with the heading. Subtract travel in that frame because
+        // increasing the sample offset moves a texture in the opposite direction.
+        public Vector2 TextureOffset(float tileMetres)
+        {
+            double tiles = -_travel / tileMetres;
+            double u = tiles * WindUv.x, v = tiles * WindUv.y;
+            return new Vector2((float)(u - Math.Floor(u)), (float)(v - Math.Floor(v)));
+        }
+
         public void Advance(float dt, float wind, Vector3 eye,
                             Vector3[] bent, Vector3[] positions, Vector3[] normals)
         {
             const float kA = Tau / 8.8f, kB = Tau / 6.1f;
-            _phaseA = (_phaseA + dt * kA * (1.35f + 0.85f * wind)) % Tau;
-            _phaseB = (_phaseB + dt * kB * (1.1f + 0.6f * wind)) % Tau;
-            // Both storm waves travel downwind, with different wavelengths and speeds.
-            // In calm weather the two trains cross as before, around the last heading.
+            _travel += dt * (1.2f + 0.8f * wind);
+            // In calm weather the two trains cross around the last heading.
             Vector2 aDir = _downwind, bDir = _downwind;
             if (!StormDriven)
             {
@@ -180,17 +188,21 @@ namespace TitanVT
                 bDir = new Vector2(Mathf.Cos(direction + 0.51f), Mathf.Sin(direction + 0.51f));
             }
             float ax = kA * aDir.x, az = kA * aDir.y, bx = kB * bDir.x, bz = kB * bDir.y;
+            // Project the same displacement onto both wave vectors so even the
+            // crossed pattern travels with the ripples without sliding sideways.
+            float phaseA = (float)(_travel * (ax * _downwind.x + az * _downwind.y) % Tau);
+            float phaseB = (float)((1.7 + _travel * (bx * _downwind.x + bz * _downwind.y)) % Tau);
             float amplitude = Shown * Mathf.Lerp(Calm, MaxHeight, wind);
-            WaveA = new Vector4(ax, az, _phaseA, amplitude * 0.65f);
-            WaveB = new Vector4(bx, bz, _phaseB, amplitude * 0.35f);
+            WaveA = new Vector4(ax, az, phaseA, amplitude * 0.65f);
+            WaveB = new Vector4(bx, bz, phaseB, amplitude * 0.35f);
             if (!Active) return;
             float reach = (Radius - ShiftAt) * _cell;
             // sin(k.p - phase) and its derivative by angle subtraction. The spatial
             // terms only change when the grid moves or the wind turns.
             bool refresh = _refreshAngles;
             _refreshAngles = false;
-            float sinA = Mathf.Sin(_phaseA), cosA = Mathf.Cos(_phaseA);
-            float sinB = Mathf.Sin(_phaseB), cosB = Mathf.Cos(_phaseB);
+            float sinA = Mathf.Sin(phaseA), cosA = Mathf.Cos(phaseA);
+            float sinB = Mathf.Sin(phaseB), cosB = Mathf.Cos(phaseB);
             for (int i = CoarseCount; i < Flat.Length; i++)
             {
                 Vector3 n = _normal[i], p = Flat[i];
