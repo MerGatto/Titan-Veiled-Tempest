@@ -22,8 +22,7 @@ namespace TitanVT
         /// Real Titan seas are ~94 K, but the game's air here is 127-142 K, cooled to ~110 K in a Methane Tempest
         /// (weather.xml). The sea matches that storm air, so rain is no colder than the sea it falls into. At the
         /// surface (~147 kPa) the game's methane boils above ~123.7 K, so 110 K also leaves the sea, and what a
-        /// drain lifts from it into a pipe, a wide margin before it boils. Deeper it only gets safer (hydrostatic
-        /// pressure).
+        /// drain lifts from it into a pipe, a wide margin before it boils.
         public const float SeaTemperature = 110f;
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
@@ -35,8 +34,6 @@ namespace TitanVT
         internal const float MaxFill = 0.995f;
         /// Cover-gas pressure if the planet's pressure can't be read.
         internal const double FallbackPressureKPa = 150;
-        /// Weight of the methane above a submerged cell: ~450 kg/m³ at Titan's 1.35 m/s².
-        internal const double HydrostaticKPaPerMetre = 0.45 * 1.35;
 
         static PressurekPa _ambient;
         static Atmosphere[] _readOnly;   // what an untouched sea cell reads, per fill step (Mode Global)
@@ -221,9 +218,10 @@ namespace TitanVT
                 liquidAtmospheres.RemoveAll(a => a != null && a.Room == null && Fill(a.WorldGrid.Value.ToVector3()) > 0f);
         }
 
-        /// Pressure in the sea at a point: the air above plus the weight of the methane over it.
-        public static PressurekPa PressureAt(Vector3 position) =>
-            new PressurekPa(_ambient.ToDouble() + HydrostaticKPaPerMetre * SeaLevel.Depth(position));
+        /// Pressure in the sea, the same at every depth: the planet's air pressure. No weight of methane is added
+        /// for depth: shared sea cells (one per fill step) can't hold a pressure per depth, and local cells at a
+        /// different pressure than the shared ones around them never match them, so the game never retires them.
+        public static PressurekPa Pressure => _ambient;
 
         /// Liquid a floor drain takes in per tick, in pipe litres: what the game's drain takes from the world
         /// (Chemistry.LiquidPipeVolume world litres), in the pipe's measure.
@@ -231,7 +229,7 @@ namespace TitanVT
 
         /// A floor drain under the open sea is an intake straight from the sea. It never touches the cells around
         /// it, so it makes no local atmospheres, picks up nothing from the air above and can't drain the sea.
-        /// Each tick it tops the pipe up with sea liquid and holds the pipe's gas at the sea pressure at its depth,
+        /// Each tick it tops the pipe up with sea liquid and holds the pipe's gas at the sea pressure,
         /// as an open pipe in the sea would. Returns false where it isn't one (dry ground, inside a room): there
         /// the game's own drain runs.
         /// `grid` is the cell the drain works on (its WorldGrid, from its CenterPosition): its Position lies on the
@@ -239,7 +237,7 @@ namespace TitanVT
         public static bool TryIntake(Vector3 position, WorldGrid grid, Atmosphere pipe)
         {
             if (pipe == null || !IsUnder(position) || RoomController.World?.GetRoom(grid) != null) return false;
-            double pressure = PressureAt(position).ToDouble();
+            double pressure = Pressure.ToDouble();
 
             // Liquid, up to the share at which the game reads the sea pressure in the pipe.
             double share = IntakeLiquidShare(pressure);
@@ -300,7 +298,7 @@ namespace TitanVT
         /// of a few hundred litres, and anything left to the simulation (a drain emptying the cell, liquid
         /// boiling into the pocket, the refill squeezing that vapour back) swings it by hundreds of kPa and
         /// flings whatever is nearby. So:
-        /// - gas: the nitrogen at the sea pressure for this depth, filling whatever room the liquid
+        /// - gas: the nitrogen at the sea pressure, filling whatever room the liquid
         ///   leaves; vapour and stray gases are taken back into the sea, and the pocket never drops low enough
         ///   for the methane to boil;
         /// - temperature: the sea's; the sea is an endless heat sink;
@@ -316,8 +314,6 @@ namespace TitanVT
                 if (OverSea(atmosphere)) SettleOver(atmosphere);
                 return;
             }
-            var centre = atmosphere.WorldGrid.Value.ToVector3();
-
             var target = worldMix[StepOf(fill)];   // struct: a copy
             target.Scale((atmosphere.Volume / Chemistry.GridVolume).ToDouble());
             atmosphere.GasMixture.LerpLiquids(ref target, RefillPerTick);
@@ -326,7 +322,7 @@ namespace TitanVT
             double have = target.GetTotalMolesGasses.ToDouble();
             if (have > 0)
             {
-                var want = IdealGas.Quantity(PressureAt(centre), atmosphere.GetGasVolume(), temperature);
+                var want = IdealGas.Quantity(Pressure, atmosphere.GetGasVolume(), temperature);
                 target.Scale(want.ToDouble() / have, AtmosphereHelper.MatterState.Gas);
                 atmosphere.GasMixture.LerpGasses(ref target, 1f);
             }

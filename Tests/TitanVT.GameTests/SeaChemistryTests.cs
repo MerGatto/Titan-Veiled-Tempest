@@ -89,13 +89,11 @@ public class SeaChemistryTests
     /// A pipe a floor drain filled (SeaAtmosphere.TryIntake): liquid up to IntakeLiquidShare and the sea's
     /// nitrogen at the sea pressure. The game must read that pressure from it, and its methane must not boil.
     [Theory]
-    [InlineData(147.8, 0, 100)]
-    [InlineData(147.8, 0, 1000)]
-    [InlineData(147.8, 20, 100)]
-    [InlineData(135.0, 0, 100)]
-    public void DrainPipeHoldsTheSeaPressureWithoutBoiling(double surfaceKPa, double depth, double litres)
+    [InlineData(147.8, 100)]
+    [InlineData(147.8, 1000)]
+    [InlineData(135.0, 100)]
+    public void DrainPipeHoldsTheSeaPressureWithoutBoiling(double pressure, double litres)
     {
-        double pressure = surfaceKPa + SeaAtmosphere.HydrostaticKPaPerMetre * depth;
         var pipe = DrainPipe(pressure, litres, Sea);
 
         Assert.Equal(pressure, pipe.LiquidPressureOffset.ToDouble(), 3);
