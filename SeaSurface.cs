@@ -442,11 +442,23 @@ namespace TitanVT
             }
             if (changed)
             {
-                top.SetTriangles(_waves.Triangles, 0, false);
-                _waves.Triangles.Reverse();
-                under.SetTriangles(_waves.Triangles, 0, false);
-                _waves.Triangles.Reverse();
+                SetIndices(top, _waves.Triangles);
+                SetIndices(under, _waves.Underside);
             }
+        }
+
+        void SetIndices(Mesh mesh, System.ArraySegment<int> indices)
+        {
+            int first = _waves.FirstChanged, tail = _waves.CoarseIndexCount;
+            mesh.SetIndexBufferData(indices.Array, first, first, _waves.EndChanged - first);
+            if (indices.Count > tail)
+                mesh.SetIndexBufferData(indices.Array, tail, tail, indices.Count - tail);
+            if (mesh.GetIndexCount(0) == indices.Count) return;
+            mesh.SetSubMesh(0, new SubMeshDescriptor(0, indices.Count)
+            {
+                bounds = mesh.bounds,
+                vertexCount = mesh.vertexCount,
+            }, MeshUpdateFlags.DontRecalculateBounds);
         }
 
         // UVs in world metres. The tangent follows increasing U up the face of the wave.
@@ -495,7 +507,8 @@ namespace TitanVT
             {
                 mesh.Clear(false);
                 mesh.MarkDynamic();
-                mesh.indexFormat = IndexFormat.UInt32;
+                mesh.SetIndexBufferParams(_waves.Triangles.Array.Length, IndexFormat.UInt32);
+                mesh.subMeshCount = 1;
                 mesh.SetVertexBufferParams(count,
                     new VertexAttributeDescriptor(VertexAttribute.Position),
                     new VertexAttributeDescriptor(VertexAttribute.Normal, stream: 1),
@@ -528,6 +541,8 @@ namespace TitanVT
                     vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz); // NaN: never used
                 }
 
+            // SeaWaves looks up rows by the first vertex of each triangle. Emit in (z, x)
+            // order with the low corner first, even for cells with only one wet half.
             var triangles = new System.Collections.Generic.List<int>();
             for (int z = 0; z < grid - 1; z++)
                 for (int x = 0; x < grid - 1; x++)
