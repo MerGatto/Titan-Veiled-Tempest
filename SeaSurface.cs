@@ -37,7 +37,8 @@ namespace TitanVT
         /// about as long as the game takes to fade the storm haze in.
         const float FullWind = 15f, WindLag = 8f, CalmDriftGone = 0.35f;
         const float CalmBroadBump = 0.25f, WindyBroadBump = 0.7f, CalmFineBump = 0.5f, WindyFineBump = 1.1f;
-        const float CalmGloss = 0.9f, WindyGloss = 0.78f;
+        // Spread the sun across more of each ripple while keeping the crests distinct.
+        const float CalmGloss = 0.74f, WindyGloss = 0.69f;
         const float BroadWindShare = 0.45f, FineWindShare = 0.3f;
         /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
         /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
@@ -161,7 +162,10 @@ namespace TitanVT
             {
                 material.SetFloat("_Mode", 3f);
                 material.SetOverrideTag("RenderType", "Transparent");
-                material.SetInt("_SrcBlend", (int)BlendMode.One);
+                // Weight the surface highlights by opacity too. Standard's premultiplied
+                // mode alone leaves them at full strength, clipping the sun glint to white.
+                // Keep the destination factor so the refracted seabed stays just as visible.
+                material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
                 material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
                 material.SetInt("_ZWrite", 0);
                 material.DisableKeyword("_ALPHATEST_ON");
