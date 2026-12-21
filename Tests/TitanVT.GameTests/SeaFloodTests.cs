@@ -34,10 +34,12 @@ public class SeaFloodTests
     }
 
     static bool Open(Vector3Int p) => p.x < -4 && p.y >= 4;
+    static Dictionary<Vector3Int, float> Floors(IEnumerable<Vector3Int> dug) => dug.ToDictionary(p => p, p => (float)p.y);
+
     static SeaFlood Flood(HashSet<Vector3Int> dug, float level = 10)
     {
         var sea = Beach(level);
-        return new SeaFlood(sea, dug, Open, (_, _) => true, dug.Where(p => SeaFlood.NearSea(sea, p)));
+        return new SeaFlood(sea, Floors(dug), Open, (_, _) => true, dug.Where(p => SeaFlood.NearSea(sea, p)));
     }
 
     [Fact]
@@ -53,7 +55,7 @@ public class SeaFloodTests
         Assert.Equal(99, sea.WetAt(inlet.x + 0.5f, inlet.z + 0.5f));
         Assert.True(float.IsNaN(sea.At(end.x, end.z)));
         var channel = Enumerable.Range(1149, 152).Select(x => new Vector3Int(x, 98, 1400)).ToHashSet();
-        SeaFlood Solve() => new(sea, channel, p => p == inlet, (_, _) => true,
+        SeaFlood Solve() => new(sea, Floors(channel), p => p == inlet, (_, _) => true,
             channel.Where(p => SeaFlood.NearSea(sea, p)));
         Assert.Equal(0, Solve().Depth(end));
         channel.Add(inlet + Vector3Int.right);
@@ -86,6 +88,69 @@ public class SeaFloodTests
         Assert.Equal(0, flood.CellFill(new Vector3(13, 11, 3)));
         Assert.Equal(10, flood.MaxLevelIn(new Vector3(12, 0, 3), new Vector3(14, 14, 5), float.NaN));
         Assert.True(float.IsNaN(flood.MaxLevelIn(new Vector3(13, 0, 3), new Vector3(14, 14, 5), float.NaN)));
+    }
+
+    [Fact]
+    public void MinedBankCarriesWaterOverSeveralPartlySolidSamples()
+    {
+        // A row through the square gaps on a mined beach, ordered from the sea inland.
+        byte[] lower = { 70, 159, 186, 170, 129, 64 };
+        byte[] upper = { 0, 20, 32, 0, 0, 0 };
+        byte Current(Vector3Int p) => (p.y == 9 ? lower : upper)[p.x + 4];
+        var dug = new Dictionary<Vector3Int, float>();
+        for (int x = -4; x <= 1; x++)
+        {
+            var p = new Vector3Int(x, 9, 3);
+            float floor = SeaMining.Opening(p, Current, _ => 255);
+            if (!float.IsNaN(floor)) dug.Add(p, floor);
+        }
+        var flood = new SeaFlood(Beach(), dug, Open, (_, _) => true);
+        for (int x = -4; x <= 1; x++) Assert.Equal(10, flood.Shore[new Vector2Int(x, 3)]);
+        Assert.Equal(0.5f, flood.Depth(new Vector3(1.5f, 9.5f, 3.5f)));
+        var shelf = new Vector3(-1.5f, 9.5f, 3.5f);
+        Assert.Equal(0, flood.Depth(shelf, 0.5f));
+        Assert.Equal(0.0625f, flood.Depth(shelf + Vector3.up * 0.4375f));
+        float bottom = 9.5f + (170f - 127f) / 170f;
+        Assert.Equal((10 - bottom) / 2, flood.CellFill(new Vector3(-1, 9, 3)));
+    }
+
+    [Fact]
+    public void AShallowShelfBlocksWaterAtOrBelowItsCrestAndSealsTheTunnelUnderIt()
+    {
+        var shelf = new Vector3Int(-4, 9, 3);
+        var pit = shelf + Vector3Int.right;
+        var tunnel = shelf + Vector3Int.down;
+        var floors = new Dictionary<Vector3Int, float> { [shelf] = 9.75f, [pit] = 9, [tunnel] = 8 };
+        SeaFlood Flow(float level, int inletY) =>
+            new(Beach(level), floors, p => Open(p) && p.y == inletY, (_, _) => true);
+        Assert.Equal(0, Flow(9.7f, 9).Depth(pit));
+        Assert.Equal(0, Flow(9.75f, 9).Depth(pit));
+        var over = Flow(10, 9);
+        Assert.Equal(1, over.Depth(pit));
+        Assert.Equal(0, over.Depth(tunnel));
+        var under = Flow(10, 8);
+        Assert.Equal(2, under.Depth(tunnel));
+        Assert.Equal(0, under.Depth(pit));
+        Assert.Equal(0, under.Depth(shelf + Vector3.up * 0.875f));
+
+        // Even a direct inlet from the original sea below the shelf must stay sealed.
+        var ledge = shelf + Vector3Int.left;
+        var cut = new Dictionary<Vector3Int, float> { [ledge] = 9.75f, [shelf] = 9 };
+        SeaFlood FromBelow() => new(Beach(), cut, p => p == ledge + Vector3Int.down, (_, _) => true);
+        Assert.Equal(0, FromBelow().Depth(shelf));
+        cut[ledge] = 9;
+        Assert.Equal(1, FromBelow().Depth(shelf));
+    }
+
+    [Theory]
+    [InlineData(255, 0)]
+    [InlineData(254, 0)]
+    [InlineData(180, 74)]
+    [InlineData(128, 127)]
+    public void RockReachingTheTopFaceDoesNotOpen(byte lower, byte upper)
+    {
+        float floor = SeaMining.Opening(new(0, 9, 0), p => p.y == 9 ? lower : upper, _ => 255);
+        Assert.True(float.IsNaN(floor));
     }
 
     [Fact]
@@ -139,7 +204,7 @@ public class SeaFloodTests
         float original = sea.Depth(p.x, p.y, p.z);
         Assert.True(original > 0);
         var dug = new HashSet<Vector3Int> { Vector3Int.FloorToInt(p) };
-        var flood = new SeaFlood(sea, dug, _ => false, (_, _) => true);
+        var flood = new SeaFlood(sea, Floors(dug), _ => false, (_, _) => true);
         Assert.Equal(0, flood.Depth(p, original));
         Assert.Equal(original, flood.Depth(p + Vector3.right, original));
     }
@@ -153,11 +218,11 @@ public class SeaFloodTests
         var dug = new HashSet<Vector3Int> { p };
         float mapped = sea.CellFill(cell.x, cell.y, cell.z);
         Assert.Equal(1, mapped);
-        var dry = new SeaFlood(sea, dug, q => q == p, (_, _) => true);
+        var dry = new SeaFlood(sea, Floors(dug), q => q == p, (_, _) => true);
         Assert.Equal(0, SeaLevel.CellFill(sea, dry, cell));
 
         // A genuine patch of the original sea can share the 2 m cell, across a diagonal.
-        var shared = new SeaFlood(sea, dug, q => q == p || q == cell, (_, _) => true);
+        var shared = new SeaFlood(sea, Floors(dug), q => q == p || q == cell, (_, _) => true);
         Assert.Equal(0, shared.Depth(p, 6));
         Assert.Equal(mapped, SeaLevel.CellFill(sea, shared, cell));
     }
@@ -174,7 +239,7 @@ public class SeaFloodTests
             dug.Add(new(x, 13, 7));
         }
         for (int z = 0; z < 7; z++) dug.Add(new(1, 13, z));
-        var flood = new SeaFlood(sea, dug, Open, (_, _) => true);
+        var flood = new SeaFlood(sea, Floors(dug), Open, (_, _) => true);
         Assert.Equal(0.25f, flood.Depth(new Vector3(1, 10, 0)));
         Assert.Equal(0.75f, flood.Depth(new Vector3(1, 13, 0)));
         Assert.Equal(13.75f, flood.Shore[new Vector2Int(1, 0)]);
@@ -185,12 +250,12 @@ public class SeaFloodTests
     {
         var dug = Channel(9);
         var end = new Vector3(12, 9, 3);
-        var wall = new SeaFlood(Beach(), dug, Open, (a, b) => !(a.x == -1 && b.x == 0));
+        var wall = new SeaFlood(Beach(), Floors(dug), Open, (a, b) => !(a.x == -1 && b.x == 0));
         Assert.Equal(0, wall.Depth(end));
         Assert.True(wall.TouchesFace(new Vector3(0, 9, 3)));
         Assert.False(wall.TouchesFace(new Vector3(100, 9, 3)));
         Assert.Equal(1, Flood(dug).Depth(end));
-        var plug = new SeaFlood(Beach(), dug, _ => false, (_, _) => true);
+        var plug = new SeaFlood(Beach(), Floors(dug), _ => false, (_, _) => true);
         Assert.Equal(0, plug.Depth(end));
         Assert.True(plug.TouchesFace(new Vector3(-4, 9, 3)));
         dug.Remove(new(0, 9, 3));
@@ -231,6 +296,26 @@ public class SeaFloodTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void SaveAndJoinRestoreAShelfWhenOnlyTheSampleAboveTheSeaChanged(bool join)
+    {
+        var root = new Node { IsModified = true, Children = Enumerable.Range(0, 8).Select(_ => new Node()).ToArray() };
+        root.Children[2] = new Node { IsModified = true, Density = 20 };
+        var codec = (TerrainCodec)RuntimeHelpers.GetUninitializedObject(typeof(TerrainCodec));
+        var restored = codec.RoundTrip(root, join);
+        var edits = new List<Vector3Int>();
+        byte Before(Vector3Int p) => p.y == 9 ? (byte)159 : (byte)150;
+        SeaMining.ReadEdits(restored, new Vector3Int(-4, 9, 3), 1, 0, 10, p => new NodeInfo(Before(p), default, 1), edits.Add);
+        var top = Assert.Single(edits);
+        Assert.Equal(new Vector3Int(-4, 10, 3), top);
+        var shelf = top + Vector3Int.down;
+        Assert.True(float.IsNaN(SeaMining.Opening(shelf, Before, Before)));
+        float floor = SeaMining.Opening(shelf, p => p == top ? (byte)20 : Before(p), Before);
+        Assert.Equal(9.5f + 32f / 139, floor);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void SaveAndJoinRestoreCollapsedLeavesButSkipUntouchedAir(bool join)
     {
         var root = new Node { IsModified = true, Children = Enumerable.Range(0, 8).Select(_ => new Node()).ToArray() };
@@ -244,14 +329,17 @@ public class SeaFloodTests
             if (p.x >= -2) return new NodeInfo(0, default, 1);
             return new NodeInfo((byte)(p.x == -4 ? 128 : 127), default, 2);
         }
-        var dug = new HashSet<Vector3Int>();
+        var edits = new HashSet<Vector3Int>();
         var codec = (TerrainCodec)RuntimeHelpers.GetUninitializedObject(typeof(TerrainCodec));
         var restored = codec.RoundTrip(root, join);
-        SeaMining.ReadDug(restored, new Vector3Int(-4, 8, 2), 2, 0, 11, Before, dug);
+        SeaMining.ReadEdits(restored, new Vector3Int(-4, 8, 2), 2, 0, 11, Before, p => edits.Add(p));
+        Assert.Equal(10, reads);
+        Assert.Equal(8, edits.Count);
+        byte Current(Vector3Int p) => edits.Contains(p) ? (byte)0 : (byte)255;
+        var dug = edits.Where(p => !float.IsNaN(SeaMining.Opening(p, Current, q => Before(q).Density))).ToHashSet();
         Assert.Equal(4, dug.Count);
         Assert.All(dug, p => Assert.Equal(-4, p.x));
         Assert.Contains(new Vector3Int(-4, 9, 3), dug);
-        Assert.Equal(10, reads);
         var flood = Flood(dug);
         Assert.Equal(1, flood.CellFill(new Vector3(-3, 9, 3)));
         Assert.Equal(1.5f, flood.Depth(new Vector3(-3.5f, 8.5f, 3.5f)));

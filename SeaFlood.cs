@@ -14,7 +14,7 @@ namespace TitanVT
             new Vector3Int(0, 0, -1), new Vector3Int(0, 0, 1)
         };
 
-        readonly Dictionary<Vector3Int, float> _levels = new Dictionary<Vector3Int, float>();
+        readonly Dictionary<Vector3Int, (float level, float floor)> _levels = new Dictionary<Vector3Int, (float, float)>();
         readonly Dictionary<Vector3Int, float> _fills = new Dictionary<Vector3Int, float>();
         readonly HashSet<Vector3Int> _above = new HashSet<Vector3Int>();
         // Overrides of the drawn height field. NaN cuts a dry opening in its buried shore margin.
@@ -44,39 +44,40 @@ namespace TitanVT
 
         // The saved minimum includes the far edges of the column. Retain the original
         // atmosphere only if some part of that sea is actually open inside this cell.
-        static float OriginalFill(SeaGrid sea, Vector3Int cell, HashSet<Vector3Int> dug, Func<Vector3Int, bool> open)
+        static float OriginalFill(SeaGrid sea, Vector3Int cell, Dictionary<Vector3Int, float> dug, Func<Vector3Int, bool> open)
         {
             float mapped = sea.CellFill(cell.x, cell.y, cell.z);
             if (mapped <= 0f) return 0f;
             for (int i = 0; i < 8; i++)
             {
                 var p = cell - new Vector3Int(i & 1, (i >> 1) & 1, i >> 2);
-                if (!dug.Contains(p) && Source(sea, p) > p.y && open(p)) return mapped;
+                if (!dug.ContainsKey(p) && Source(sea, p) > p.y && open(p)) return mapped;
             }
             return 0f;
         }
 
-        public SeaFlood(SeaGrid sea, HashSet<Vector3Int> dug, Func<Vector3Int, bool> open,
+        public SeaFlood(SeaGrid sea, Dictionary<Vector3Int, float> dug, Func<Vector3Int, bool> open,
                         Func<Vector3Int, Vector3Int, bool> canPass, IEnumerable<Vector3Int> nearSea = null)
         {
             // An inlet needs an actual open neighbour in the original sea. The ground saved in
             // SeaGrid is a minimum across a whole 2 m column and cannot rule out a thin rock wall.
             var inlets = new List<(Vector3Int point, float level)>();
-            foreach (var p in nearSea ?? dug)
+            foreach (var p in nearSea ?? dug.Keys)
             {
+                float floor = dug[p];
                 var cell = Centre(p);
                 if (!_fills.ContainsKey(cell)) _fills.Add(cell, OriginalFill(sea, cell, dug, open));
                 float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
-                if (p.y < mapped && p.y + 1 >= mapped)
+                if (floor < mapped && p.y + 1 >= mapped)
                     Shore[new Vector2Int(p.x, p.z)] = float.NaN;
 
                 float best = float.NegativeInfinity;
                 foreach (var face in Faces)
                 {
                     var q = p + face;
-                    if (dug.Contains(q)) continue;
+                    if (dug.ContainsKey(q) || (q.y < p.y && floor > p.y)) continue;
                     float level = Source(sea, q);
-                    if (level > best && p.y < level && open(q) && canPass(p, q)) best = level;
+                    if (level > best && floor < level && open(q) && canPass(p, q)) best = level;
                 }
                 if (best > p.y) inlets.Add((p, best));
             }
@@ -89,13 +90,14 @@ namespace TitanVT
             {
                 if (_levels.ContainsKey(inlet.point)) continue;
                 float level = inlet.level;
-                _levels.Add(inlet.point, level);
+                _levels.Add(inlet.point, (level, dug[inlet.point]));
                 pending.Enqueue(inlet.point);
                 while (pending.Count != 0)
                 {
                     var p = pending.Dequeue();
                     var cell = Centre(p);
-                    float fill = SeaGrid.FillUnder(level, p.y, cell.y);
+                    float floor = dug[p];
+                    float fill = SeaGrid.FillUnder(level, floor, cell.y);
                     if (!_fills.TryGetValue(cell, out float old) || fill > old) _fills[cell] = fill;
                     if (p.y + 1 >= level)
                     {
@@ -112,8 +114,10 @@ namespace TitanVT
                     foreach (var face in Faces)
                     {
                         var q = p + face;
-                        if (q.y >= level || !dug.Contains(q) || _levels.ContainsKey(q) || !canPass(p, q)) continue;
-                        _levels.Add(q, level);
+                        if (q.y >= level || !dug.TryGetValue(q, out float bottom) || bottom >= level || _levels.ContainsKey(q)) continue;
+                        // A sloping shelf admits flow over the top, but still seals the rock underneath.
+                        if ((q.y < p.y && floor > p.y) || (q.y > p.y && bottom > q.y) || !canPass(p, q)) continue;
+                        _levels.Add(q, (level, bottom));
                         pending.Enqueue(q);
                     }
                 }
@@ -121,8 +125,8 @@ namespace TitanVT
 
             // A steep bank can share a ground minimum with open water in the other half of
             // the same column. A known dry excavation there takes precedence for point tests.
-            foreach (var p in nearSea ?? dug)
-                if (!_levels.ContainsKey(p) && Source(sea, p) > p.y) _levels.Add(p, 0f);
+            foreach (var p in nearSea ?? dug.Keys)
+                if (!_levels.ContainsKey(p) && Source(sea, p) > p.y) _levels.Add(p, (0f, p.y));
         }
 
         // WorldGrid centres are odd metres, including on the negative side of the origin.
@@ -144,8 +148,11 @@ namespace TitanVT
             return _fills.ContainsKey(Centre(p)) || _fills.ContainsKey(Centre(p - Vector3Int.one));
         }
 
-        public float Depth(Vector3 position, float original = 0f) =>
-            _levels.TryGetValue(Vector3Int.FloorToInt(position), out float level) ? Math.Max(0, level - position.y) : original;
+        public float Depth(Vector3 position, float original = 0f)
+        {
+            if (!_levels.TryGetValue(Vector3Int.FloorToInt(position), out var water)) return original;
+            return position.y >= water.floor ? Math.Max(0, water.level - position.y) : 0f;
+        }
 
         public bool Above(Vector3 centre) => _above.Contains(Vector3Int.RoundToInt(centre));
 

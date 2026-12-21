@@ -12,16 +12,19 @@ using UnityEngine;
 
 namespace TitanVT
 {
-    /// Keep a sparse set of the terrain samples that changed from rock to air. The save and
-    /// the multiplayer join already carry the delta octree, so neither needs a new data file.
+    /// Keep the floor of each mined opening. Saves and multiplayer joins already carry
+    /// the changes to the terrain octree, so both can rebuild the same openings.
     internal static class SeaMining
     {
         // IsVoxelFaceOpen tests density < 127/255. The game decodes the byte in steps of
         // 1/256, so 127 is still open. Use the same cutoff for saved and live voxels.
-        const byte Solid = 128;
-        static readonly HashSet<Vector3Int> Dug = new HashSet<Vector3Int>();
+        const byte Surface = 127;
+        static readonly Func<Vector3Int, byte> Density = p => VoxelTerrain.GetNodeInfoWorldSpace(p).Density;
+        static readonly Func<Vector3Int, byte> BaseDensity = VoxelTerrain.GetReadonlyDensityWorldSpace;
+        static readonly Dictionary<Vector3Int, float> Dug = new Dictionary<Vector3Int, float>();
         static readonly HashSet<Vector3Int> NearSea = new HashSet<Vector3Int>();
         static readonly ConcurrentQueue<Vector3Int> Changes = new ConcurrentQueue<Vector3Int>();
+        static readonly HashSet<Vector3Int> Dirty = new HashSet<Vector3Int>();
         static Node _root;
         static float _highest;
         static volatile bool _structuresChanged;
@@ -31,13 +34,15 @@ namespace TitanVT
             _root = null;
             Dug.Clear();
             NearSea.Clear();
+            Dirty.Clear();
             while (Changes.TryDequeue(out _)) { }
             SeaLevel.Flood = null;
         }
 
         public static void Changed(Vector3 point)
         {
-            if (SeaLevel.Active && Mathf.FloorToInt(point.y) < _highest)
+            // The first sample above the waterline can lower the sloping bank below it.
+            if (SeaLevel.Active && Mathf.FloorToInt(point.y) - 1 < _highest)
                 Changes.Enqueue(Vector3Int.FloorToInt(point));
         }
 
@@ -76,21 +81,14 @@ namespace TitanVT
                 _root = tree.Root;
                 float span = sea.Cell * (sea.Size - 1);
                 _highest = sea.MaxLevelIn(sea.OriginX, sea.OriginZ, sea.OriginX + span, sea.OriginZ + span);
-                ReadDug(_root, -VoxelConstants.OriginOffsetInt, tree.MaxDepth, 0, _highest, Original, Dug);
-                foreach (var point in Dug)
-                    if (SeaFlood.NearSea(sea, point)) NearSea.Add(point);
+                ReadEdits(_root, -VoxelConstants.OriginOffsetInt, tree.MaxDepth, 0, _highest, Original, MarkDirty);
                 rebuild = true;
             }
-            while (Changes.TryDequeue(out var p))
+            while (Changes.TryDequeue(out var p)) MarkDirty(p);
+            if (Dirty.Count != 0)
             {
-                bool dug = Open(p) && VoxelTerrain.GetReadonlyDensityWorldSpace(p) >= Solid;
-                if (dug) Dug.Add(p);
-                else Dug.Remove(p);
-                bool near = SeaFlood.NearSea(sea, p);
-                if (dug && near) NearSea.Add(p);
-                else NearSea.Remove(p);
-                // A plug can also close the original sea side of an inlet.
-                rebuild = rebuild || near || SeaLevel.Flood?.Touches(p) == true;
+                foreach (var point in Dirty) rebuild |= Refresh(sea, point);
+                Dirty.Clear();
             }
             if (!rebuild) return;
             SeaLevel.Flood = NearSea.Count == 0 ? null : new SeaFlood(sea, Dug, Open, CanPass, NearSea);
@@ -99,23 +97,58 @@ namespace TitanVT
         static NodeInfo Original(Vector3Int p) =>
             VoxelTerrain.ReadOnlyOctree.Get(VoxelTerrain.WorldToOctreeSpace(p), (sbyte)VoxelTerrain.MaxDepth);
 
-        static bool Open(Vector3Int p) => VoxelTerrain.GetDensityWorldSpace(p) < 127f / 255f;
+        static bool Open(Vector3Int p) => Density(p) <= Surface;
+
+        static void MarkDirty(Vector3Int p)
+        {
+            if (p.y < _highest) Dirty.Add(p);
+            if (p.y > 0 && p.y - 1 < _highest) Dirty.Add(p + Vector3Int.down);
+        }
+
+        static bool Refresh(SeaGrid sea, Vector3Int p)
+        {
+            float floor = Opening(p, Density, BaseDensity);
+            bool near = SeaFlood.NearSea(sea, p);
+            if (float.IsNaN(floor)) Dug.Remove(p);
+            else Dug[p] = floor;
+            if (near && !float.IsNaN(floor)) NearSea.Add(p);
+            else NearSea.Remove(p);
+            // A plug can also close the original sea side of an inlet.
+            return near || SeaLevel.Flood?.Touches(p) == true;
+        }
+
+        // MarchingCubes crosses density 127 between samples centred half a metre
+        // above each integer. A solid lower sample can still have an open sliver
+        // above the slope. Only the part below the next metre belongs to this voxel.
+        internal static float Opening(Vector3Int p, Func<Vector3Int, byte> density, Func<Vector3Int, byte> original)
+        {
+            byte lower = density(p);
+            if (lower >= 2 * Surface) return float.NaN;
+            byte before = original(p);
+            if (before <= Surface) return float.NaN;
+            if (lower <= Surface) return p.y;
+            var up = p + Vector3Int.up;
+            byte upper = density(up);
+            // At the top face, halfway between samples, the density must be below the threshold.
+            if (lower + upper >= 2 * Surface || (lower >= before && upper >= original(up))) return float.NaN;
+            return p.y + 0.5f + (float)(lower - Surface) / (lower - upper);
+        }
 
         // Subdivision can mark unchanged, very large siblings as modified. Skip a whole air
         // subtree when the original leaf covers it. Conversely eight mined voxels can collapse
         // into one larger empty leaf, so a saved leaf need not represent a single edit.
-        internal static void ReadDug(Node node, Vector3Int p, int maxDepth, int depth, float highest,
-                                     Func<Vector3Int, NodeInfo> original, HashSet<Vector3Int> dug)
+        internal static void ReadEdits(Node node, Vector3Int p, int maxDepth, int depth, float highest,
+                                       Func<Vector3Int, NodeInfo> original, Action<Vector3Int> changed)
         {
-            if (!node.IsModified || p.y >= highest) return;
+            if (!node.IsModified || p.y - 1 >= highest) return;
             if (node.IsLeaf)
             {
-                if (node.Density >= Solid) return;
+                if (node.Density == byte.MaxValue) return;
                 var before = original(p);
-                if (before.Density < Solid && before.Depth <= depth) return;
+                if (before.Depth <= depth && node.Density >= before.Density) return;
                 if (depth == maxDepth)
                 {
-                    dug.Add(p);
+                    changed(p);
                     return;
                 }
             }
@@ -124,7 +157,7 @@ namespace TitanVT
             for (int i = 0; i < 8; i++)
             {
                 var offset = new Vector3Int(i & 1, (i >> 1) & 1, i >> 2) * half;
-                ReadDug(node.IsLeaf ? node : node.Children[i], p + offset, maxDepth, depth + 1, highest, original, dug);
+                ReadEdits(node.IsLeaf ? node : node.Children[i], p + offset, maxDepth, depth + 1, highest, original, changed);
             }
         }
 
