@@ -113,10 +113,23 @@ public class SeaGridTests
     {
         // Every column of cell (0, 0) at 30 m: the level runs over it, but it is ground.
         var sea = Sample(ground: Enumerable.Repeat(30f, 16).ToArray());
-        Assert.False(float.IsNaN(sea.At(102, 202)));
+        float level = sea.At(102, 202);
+        Assert.False(float.IsNaN(level));
         Assert.True(float.IsNaN(sea.WetAt(102, 202)));
-        Assert.Equal(0f, sea.Depth(102, 0, 202));
-        Assert.Equal(0f, sea.CellFill(102, 0, 202));
+        Assert.Equal(0f, sea.Depth(102, 30, 202));          // standing on the bank
+        Assert.Equal(0f, sea.CellFill(102, 31, 202));       // the air over it
+        Assert.Equal(0f, sea.CellFill(102, level + 1, 202)); // dug out, but above the level
+    }
+
+    [Fact]
+    public void BankDugOutBelowTheLevelFloods()
+    {
+        // A pit mined into the bank below the level is sea, like ground dug out under the seabed.
+        var sea = Sample(ground: Enumerable.Repeat(30f, 16).ToArray());
+        float level = sea.At(102, 202);
+        Assert.Equal(3f, sea.Depth(102, level - 3, 202), 4);
+        Assert.Equal(1f, sea.CellFill(102, level - 4, 202));
+        Assert.Equal(0.5f, sea.CellFill(102, level, 202), 4);
     }
 
     [Fact]
@@ -131,8 +144,10 @@ public class SeaGridTests
 
     [Theory]
     [InlineData(float.NaN, 0, 5, 0)]      // no sea
-    [InlineData(10, 10, 5, 0)]            // ground at the level: bank
-    [InlineData(10, 12, 5, 0)]            // ground over the level: bank
+    [InlineData(10, 10, 11, 0)]           // ground at the level: bank, the cell on it is dry
+    [InlineData(10, 12, 11, 0)]           // ground over the level: bank, the cell it cuts is dry
+    [InlineData(10, 12, 5, 1)]            // dug out under the bank, below the level: floods
+    [InlineData(10, 12, 9.5f, 0.75f)]     // dug out under the bank, the level cuts it
     [InlineData(10, 0, 5, 1)]             // deep under the surface
     [InlineData(10, 0, 9.5f, 0.75f)]      // surface cuts the cell: 8.5 .. 10 of 8.5 .. 10.5
     [InlineData(10, 0, 11, 0)]            // cell above the surface
