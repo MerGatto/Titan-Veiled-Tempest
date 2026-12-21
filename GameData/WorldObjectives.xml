@@ -5,7 +5,8 @@
       the ones that don't fit Titan's start kit and air:
         - Power: the kit has wind turbines, no solid fuel generator or solar panel (Europa's goal, not Mars').
         - Rooms: a sealed room fills with Titan air (nitrogen + methane), so vent it before adding oxygen
-          (Vulcan's order, with Titan wording).
+          (Vulcan's order, with Titan wording). The planting hint follows Titan's oxygen fill, since the
+          vanilla one waits on the vanilla fill objective, which Titan doesn't use.
         - Concepts: methane in the air makes leaked oxygen a fire risk.
       Objectives used here unchanged are the vanilla ones, referenced by id.
   -->
@@ -31,7 +32,7 @@
     <Objective Id="BuildRoomWithDoor" />
     <Objective Id="VacuumOutRoomTitanVT" />
     <Objective Id="FillRoomWithOxygenTitanVT" />
-    <Objective Id="GrowPlantsForOxygenAndFood" />
+    <Objective Id="GrowPlantsForOxygenAndFoodTitanVT" />
     <Objective Id="BuildWaterBottleFiller" />
     <Objective Id="PlantsNeedLight" />
     <Objective Id="PlantsNeedDarkness" />
@@ -94,6 +95,32 @@
       <Gas Type="Oxygen" PartialPressure="16" Compare="EqualOrGreater" />
       <Pressure kPa="75" Compare="EqualOrGreater" />
     </Room>
+  </Objective>
+
+  <!-- Vanilla GrowPlantsForOxygenAndFood, triggered by Titan's oxygen fill instead of the vanilla one. -->
+  <Objective Id="GrowPlantsForOxygenAndFoodTitanVT">
+    <Name Key="WorldObjectiveGrowFood" />
+    <Trigger>
+      <ObjectiveComplete Id="FillRoomWithOxygenTitanVT" />
+    </Trigger>
+    <Conditions Operator="Any">
+      <Prefab Id="StructureHydroponicsTray">
+        <Gas Type="Water" Moles="1" Compare="EqualOrGreater" />
+        <Conditions Operator="Any">
+          <Item Id="ItemPotato" />
+          <Item Id="ItemWheat" />
+          <Item Id="ItemSoybean" />
+        </Conditions>
+      </Prefab>
+      <Prefab Id="StructureHydroponicsTrayData" Hidden="true">
+        <Gas Type="Water" Moles="1" Compare="EqualOrGreater" />
+        <Conditions Operator="Any">
+          <Item Id="ItemPotato" />
+          <Item Id="ItemWheat" />
+          <Item Id="ItemSoybean" />
+        </Conditions>
+      </Prefab>
+    </Conditions>
   </Objective>
 
   <Objective Id="AtmosphericCombustionTitanVT">
