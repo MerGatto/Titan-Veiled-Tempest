@@ -27,7 +27,7 @@
     </PropertyGroup>
     <Import Project="TitanVeiledTempest.VS.props" />
     <ItemGroup>
-        <!-- Offline terrain generator, a separate console project -->
+        <!-- Terrain and shader build tools are separate console projects. -->
         <Compile Remove="Tools\**" />
         <None Remove="Tools\**" />
         <!-- Regression tests, run with dotnet test Tests/TitanVT.Tests -->
@@ -38,6 +38,7 @@
         <None Remove=".claude\**" />
     </ItemGroup>
     <ItemGroup>
+        <EmbeddedResource Include="Tools\SeaRefraction\searefraction.bundle" LogicalName="TitanVT.SeaRefraction" />
         <_CopyItemsGameData Include="$(ProjectDir)\GameData\**\*.*" />
         <_CopyItemsAbout Include="$(ProjectDir)\About\**\*.*" />
     </ItemGroup>
@@ -52,6 +53,10 @@
         </Reference>
         <Reference Include="UnityEngine.CoreModule">
           <HintPath>$(StationeersDirectory)\rocketstation_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+          <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.AssetBundleModule">
+          <HintPath>$(StationeersDirectory)\rocketstation_Data\Managed\UnityEngine.AssetBundleModule.dll</HintPath>
           <Private>False</Private>
         </Reference>
         <Reference Include="UnityEngine.PhysicsModule">

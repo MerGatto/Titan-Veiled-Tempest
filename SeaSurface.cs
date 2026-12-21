@@ -21,11 +21,9 @@ namespace TitanVT
         // reads as dark glass, mostly reflection, rather than an opaque red or brown surface.
         static readonly Color Methane = new Color(0.04f, 0.02f, 0.024f, 1f);
         const string UndersideName = "TitanVT_MethaneUnderside";
-        /// The sea is see-through, from above and from below: its dark body hides only SeeThroughAlpha of what lies
-        /// beyond it (the seabed, or the land and sky). Transparent mode with premultiplied alpha, so reflections
-        /// and glints stay whole. Transparent things are drawn after the game's terrain fog (an
-        /// [ImageEffectOpaque] pass), so only the thin dark body is unfogged; what shows through is fogged.
-        const float SeeThroughAlpha = 0.3f;
+        /// Keep the surface itself thin. The refraction pass obscures the seabed with distance
+        /// through the liquid, using the same tint as the submerged view.
+        const float TopAlpha = 0.22f, UnderAlpha = 0.3f;
         /// Metres per tile of the broad ripple layer and of the fine one; their scroll speeds in tiles per second.
         /// Liquid methane is far runnier than water, so the fine, fast wavelets carry the look and the broad
         /// layer only stays faint, to keep glints scattered into small points rather than big blobs.
@@ -58,7 +56,8 @@ namespace TitanVT
         /// the camera bobbing, single checks flip back and forth, and the whole sea's glint flashed on and off.
         const float SunCheckEvery = 0.1f, SunHoldFor = 0.5f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
 
-        Material _material, _stormDepth;
+        Material _material, _refraction, _stormDepth;
+        bool _reportedRefraction;
         /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
         float _wind;
         Vector2 _windTo = new Vector2(Mathf.Cos(RippleTextures.Prevailing), Mathf.Sin(RippleTextures.Prevailing));
@@ -108,6 +107,15 @@ namespace TitanVT
             _filter = GetComponent<MeshFilter>();
             _renderer = GetComponent<MeshRenderer>();
             Setup(_renderer, material, receiveShadows: true);
+            if (material != null && material.HasProperty("_SrcBlend"))
+            {
+                var top = new MaterialPropertyBlock();
+                var colour = Methane;
+                colour.a = TopAlpha;
+                top.SetColor("_Color", colour);
+                _renderer.SetPropertyBlock(top);
+                _refraction = CreateRefraction();
+            }
 
             var under = new GameObject(UndersideName, typeof(MeshFilter), typeof(MeshRenderer)).transform;
             under.SetParent(transform, false);
@@ -124,6 +132,7 @@ namespace TitanVT
 
         void OnDestroy()
         {
+            if (_refraction != null) Destroy(_refraction);
             if (_stormDepth != null) Destroy(_stormDepth);
         }
 
@@ -159,7 +168,7 @@ namespace TitanVT
                 material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
                 material.renderQueue = (int)RenderQueue.Transparent;
                 var c = Methane;
-                c.a = SeeThroughAlpha;
+                c.a = UnderAlpha;
                 material.color = c;
             }
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", CalmGloss);
@@ -185,6 +194,43 @@ namespace TitanVT
             return material;
         }
 
+        static Shader LoadRefractionShader()
+        {
+            using (var stream = typeof(SeaSurface).Assembly.GetManifestResourceStream("TitanVT.SeaRefraction"))
+            {
+                if (stream == null) return null;
+                var bundle = AssetBundle.LoadFromStream(stream);
+                if (bundle == null) return null;
+                try { return bundle.LoadAsset<Shader>("Assets/SeaRefraction.shader"); }
+                finally { bundle.Unload(false); } // Keep the loaded shader after closing the stream.
+            }
+        }
+
+        static Material CreateRefraction()
+        {
+            try
+            {
+                var shader = LoadRefractionShader();
+                if (shader == null || !shader.isSupported)
+                {
+                    Debug.LogWarning("[TitanVT] sea refraction shader unavailable, using the clear surface");
+                    return null;
+                }
+                var pass = new Material(shader) { name = "TitanVT_SeaRefraction" };
+                pass.SetColor("_Murk", MethaneTint.Murk);
+                pass.SetTexture("_Broad", RippleTextures.Broad);
+                pass.SetTextureScale("_Broad", Vector2.one / BroadTile);
+                pass.SetTexture("_Fine", RippleTextures.Fine);
+                pass.SetTextureScale("_Fine", Vector2.one / FineTile);
+                return pass;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[TitanVT] could not load sea refraction, using the clear surface: {e.Message}");
+                return null;
+            }
+        }
+
         void LateUpdate()
         {
             var state = GameManager.GameState;
@@ -193,13 +239,37 @@ namespace TitanVT
             show &= _filter.sharedMesh != null && _renderer.sharedMaterial != null;
             _renderer.enabled = show;
             _underRenderer.enabled = show;
-            if (show)
+            if (!show) return;
+            Bend();
+            DrawStormDepth();
+            if (_material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
+            CheckSun(Time.deltaTime);
+            DrawRefraction();
+        }
+
+        /// Only the top mesh, after the game's opaque terrain fog and before the transparent surface.
+        /// Leave the storm camera and the underwater view alone. The shader needs perspective depth.
+        void DrawRefraction()
+        {
+            var camera = Camera.main;
+            if (_refraction == null || camera == null || camera.orthographic ||
+                SeaLevel.IsUnder(camera.transform.position)) return;
+            if (camera.actualRenderingPath != RenderingPath.DeferredShading &&
+                (camera.depthTextureMode & DepthTextureMode.Depth) == 0) return;
+
+            var draw = new RenderParams(_refraction)
             {
-                Bend();
-                DrawStormDepth();
+                camera = camera,
+                layer = gameObject.layer,
+                worldBounds = _renderer.bounds,
+            };
+            Graphics.RenderMesh(draw, _filter.sharedMesh, 0, _renderer.localToWorldMatrix);
+            if (!_reportedRefraction)
+            {
+                Debug.Log($"[TitanVT] submitted sea refraction and methane tint to {camera.name} " +
+                          $"({camera.actualRenderingPath}, {camera.pixelWidth}x{camera.pixelHeight})");
+                _reportedRefraction = true;
             }
-            if (show && _material != null && _material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
-            if (show && _material != null) CheckSun(Time.deltaTime);
         }
 
         /// The storm marches to the nearer of the main camera's depth and the storm card camera's room
@@ -348,9 +418,17 @@ namespace TitanVT
             _fineOffset = Wrap(_fineOffset + (FineDrift * calm - windUv * (FineWindShare * windSpeed / FineTile)) * dt);
             _material.SetTextureOffset("_MainTex", _broadOffset);
             _material.SetTextureOffset("_DetailAlbedoMap", _fineOffset);
-            _material.SetFloat("_BumpScale", _shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind));
-            _material.SetFloat("_DetailNormalMapScale", _shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind));
+            float broad = _shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
+            float fine = _shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
+            _material.SetFloat("_BumpScale", broad);
+            _material.SetFloat("_DetailNormalMapScale", fine);
             _material.SetFloat("_Glossiness", Mathf.Lerp(CalmGloss, WindyGloss, _wind));
+            if (_refraction != null)
+            {
+                _refraction.SetTextureOffset("_Broad", _broadOffset);
+                _refraction.SetTextureOffset("_Fine", _fineOffset);
+                _refraction.SetVector("_Strength", new Vector4(broad, fine, 0, 0));
+            }
         }
 
         /// v turned counter-clockwise (x toward z) by degrees.
@@ -619,7 +697,7 @@ namespace TitanVT
     /// beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
-        static readonly Color Murk = new Color(0.2f, 0.1f, 0.05f, 1f);
+        internal static readonly Color Murk = new Color(0.2f, 0.1f, 0.05f, 1f);
         const float SurfaceAlpha = 0.6f, DeepAlpha = 0.88f, DeepAt = 12f;
 
         static MethaneTint _instance;

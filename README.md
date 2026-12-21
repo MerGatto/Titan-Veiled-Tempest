@@ -39,14 +39,21 @@ Titan has its own terrain, modelled on features of the real moon:
 There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Huygens Rest), plus new named regions, points of interest and deep mining regions.
 
 ## Building the mod
-Use the .NET 10 SDK for development. TerrainGen and both test projects run on .NET 10. The mod DLL targets .NET Framework 4.8 (`net48`) for the Mono runtime bundled with Stationeers. Players do not need to install .NET 10.
+Use the .NET 10 SDK for development. TerrainGen, the sea shader build tool and both test projects run on .NET 10. The mod DLL targets .NET Framework 4.8 (`net48`) for the Mono runtime bundled with Stationeers. Players do not need to install .NET 10.
 
 Set `StationeersDirectory` in `TitanVeiledTempest.VS.props` to your Stationeers installation with BepInEx and StationeersLaunchPad. This command builds the DLL without changing your installed mod.
 ```
 dotnet build TitanVT.sln -p:DeployMod=false
 ```
 
-To deploy, close the game and run `dotnet build TitanVT.sln`. This replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder with the newly built DLL, mod metadata and game data. The VS Code **Build & deploy mod** task also regenerates the terrain first.
+To deploy, close the game and run `dotnet build TitanVT.sln`. This replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder with the newly built DLL, mod metadata and game data. The default VS Code **Build & deploy mod** task first rebuilds the sea shader with Unity and regenerates the terrain, then builds and deploys the mod.
+
+### Rebuilding the sea shader
+Plain `dotnet build` embeds the existing Windows shader bundle from `Tools/SeaRefraction`. To rebuild the bundle alone, use the VS Code **Build sea shader** task or run
+```
+dotnet run -c Release --project Tools/SeaRefraction
+```
+The tool uses Unity 2022.3.7f1 from the default Unity Hub installation. For a custom location, set `UNITY_EDITOR_PATH` to the full path of `Unity.exe` before starting VS Code or append `-- --unity "C:\path\to\Unity.exe"` to the command. Include the updated `searefraction.bundle` with shader source changes.
 
 ### Regenerating the terrain
 Run the following command to generate the terrain chunks, macro textures, minimap and region maps.

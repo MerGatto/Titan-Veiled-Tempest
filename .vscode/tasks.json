@@ -27,9 +27,25 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "Build sea shader",
+      "detail": "Rebuilds the methane sea shader bundle with the Unity editor.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "-c", "Release", "--project", "Tools/SeaRefraction"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
       "label": "Build & deploy mod",
-      "detail": "Regenerates the terrain, builds the plugin and copies DLL, GameData and About to the Stationeers mods folder. Close the game first.",
-      "dependsOn": "Generate terrain",
+      "detail": "Rebuilds the sea shader, regenerates the terrain, builds the plugin and deploys the mod to Stationeers. Close the game first.",
+      "dependsOn": ["Build sea shader", "Generate terrain"],
+      "dependsOrder": "sequence",
       "type": "process",
       "command": "dotnet",
       "args": [
