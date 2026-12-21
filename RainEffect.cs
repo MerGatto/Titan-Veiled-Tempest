@@ -27,7 +27,6 @@ namespace TitanVT
         private const float FadeInSeconds = 6f;
         private const float FadeOutSeconds = 3f;
         private const float NightBrightness = 0.2f;
-        private const float OverlayFarClip = 100f;      // drops never get further away than this
         private const string BorrowedLayerName = "CharacterCreation";
         private const int DefaultLayer = 0;
         // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are drawn
@@ -56,6 +55,17 @@ namespace TitanVT
         // the drops. So the rain lives on its own layer and is drawn by an overlay camera after the haze.
         private int _rainLayer = -1;
         private Camera _overlayCamera;
+
+        // The overlay starts from an empty depth buffer, so on its own it would draw drops over terrain and
+        // walls in front of them (e.g. rain falling above a tunnel's ceiling). The main camera's depth is
+        // copied each frame and the drop shader's soft-particle test fades out drops behind it.
+        private static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
+        private const float DepthFadeSharpness = 10f;   // 1/m: a drop 10 cm behind the ground is gone
+        private Material _rainMaterial;
+        private Material _splashMaterial;
+        private RenderTexture _depthCopy;
+        private UnityEngine.Rendering.CommandBuffer _depthCopyCommands;
+        private Camera _depthCopyCamera;
 
         // Indoors the overlay can't be used: it has no depth from the main camera, so drops would be drawn
         // over walls. There the main camera draws the rain (depth-tested, so it shows through open doors
@@ -151,12 +161,16 @@ namespace TitanVT
             }
 
             _overlayCamera.enabled = visible;
+            // Indoors the main camera depth-tests the drops itself; the copy would only be a frame late there.
+            UpdateDepthTest(main, visible);
             if (!visible)
                 return;
 
             _overlayCamera.fieldOfView = main.fieldOfView;
+            // Same clip planes as the main camera: the depth test decodes the main camera's depth with the
+            // overlay's _ZBufferParams. The drops are all within EmitterSize anyway.
             _overlayCamera.nearClipPlane = main.nearClipPlane;
-            _overlayCamera.farClipPlane = Mathf.Min(main.farClipPlane, OverlayFarClip);
+            _overlayCamera.farClipPlane = main.farClipPlane;
             _overlayCamera.rect = main.rect;
             _overlayCamera.targetTexture = main.targetTexture;
             _overlayCamera.depth = main.depth + 0.01f; // right after the main camera, before UI/helmet cameras
@@ -182,6 +196,93 @@ namespace TitanVT
         {
             if (_overlayCamera != null)
                 _overlayCamera.enabled = on;
+            if (!on)
+                UpdateDepthTest(null, false);
+        }
+
+        /// <summary>
+        /// While the overlay draws the rain, copies the main camera's depth texture (after its transparents,
+        /// while the texture still exists) into our own texture and has the drop materials fade out drops
+        /// behind it. The materials get the copy as their own _CameraDepthTexture, which wins over whatever
+        /// the overlay camera binds globally.
+        /// </summary>
+        private void UpdateDepthTest(Camera main, bool on)
+        {
+            const UnityEngine.Rendering.CameraEvent copyEvent = UnityEngine.Rendering.CameraEvent.AfterForwardAlpha;
+            if (!on || main != _depthCopyCamera)
+            {
+                if (_depthCopyCamera != null && _depthCopyCommands != null)
+                    _depthCopyCamera.RemoveCommandBuffer(copyEvent, _depthCopyCommands);
+                _depthCopyCamera = null;
+                SetDepthFade(false);
+            }
+            if (!on || main == null)
+                return;
+
+            main.depthTextureMode |= DepthTextureMode.Depth;
+            int width = Mathf.Max(1, main.pixelWidth), height = Mathf.Max(1, main.pixelHeight);
+            if (_depthCopy == null || _depthCopy.width != width || _depthCopy.height != height)
+            {
+                if (_depthCopyCamera != null)
+                    _depthCopyCamera.RemoveCommandBuffer(copyEvent, _depthCopyCommands);
+                _depthCopyCamera = null;
+                if (_depthCopy != null)
+                {
+                    _depthCopy.Release();
+                    Destroy(_depthCopy);
+                }
+                _depthCopy = new RenderTexture(width, height, 0, RenderTextureFormat.RFloat)
+                {
+                    name = "TitanVT_RainDepth",
+                    filterMode = FilterMode.Point,
+                    useMipMap = false,
+                };
+                _depthCopy.Create();
+                _depthCopyCommands?.Release();
+                _depthCopyCommands = new UnityEngine.Rendering.CommandBuffer { name = "TitanVT rain depth copy" };
+                _depthCopyCommands.Blit(new UnityEngine.Rendering.RenderTargetIdentifier(CameraDepthTextureId), _depthCopy);
+                // Put the camera's own target back for whatever it draws next (image effects).
+                _depthCopyCommands.SetRenderTarget(UnityEngine.Rendering.BuiltinRenderTextureType.CameraTarget);
+            }
+            if (_depthCopyCamera == null)
+            {
+                main.AddCommandBuffer(copyEvent, _depthCopyCommands);
+                _depthCopyCamera = main;
+                Debug.Log("[TitanVT] RainEffect: depth-testing the overlay rain against the main camera's depth.");
+            }
+            SetDepthFade(true);
+        }
+
+        private void SetDepthFade(bool on)
+        {
+            foreach (Material material in new[] { _rainMaterial, _splashMaterial })
+            {
+                if (material == null)
+                    continue;
+                // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses _FADING_ON.
+                SetKeyword(material, "SOFTPARTICLES_ON", on);
+                SetKeyword(material, "_FADING_ON", on);
+                material.SetTexture(CameraDepthTextureId, on ? _depthCopy : null);
+            }
+        }
+
+        private static void SetKeyword(Material material, string keyword, bool on)
+        {
+            if (on)
+                material.EnableKeyword(keyword);
+            else
+                material.DisableKeyword(keyword);
+        }
+
+        private void OnDestroy()
+        {
+            UpdateDepthTest(null, false);
+            _depthCopyCommands?.Release();
+            if (_depthCopy != null)
+            {
+                _depthCopy.Release();
+                Destroy(_depthCopy);
+            }
         }
 
         private static int FindRainLayer(Camera main)
@@ -392,8 +493,8 @@ namespace TitanVT
             else
                 Debug.Log($"[TitanVT] RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
 
-            Material rainMaterial = CreateMaterial(shader, CreateStreakTexture());
-            Material splashMaterial = CreateMaterial(shader, CreateSplashTexture());
+            Material rainMaterial = _rainMaterial = CreateMaterial(shader, CreateStreakTexture());
+            Material splashMaterial = _splashMaterial = CreateMaterial(shader, CreateSplashTexture());
 
             var rainObject = new GameObject("TitanVT_Rain");
             rainObject.transform.SetParent(transform, false);
@@ -525,6 +626,10 @@ namespace TitanVT
                 material.SetInt("_ZWrite", 0);
                 material.EnableKeyword("_ALPHABLEND_ON");
             }
+            // Depth-fade strength for when the overlay depth-tests the drops (see UpdateDepthTest). The legacy
+            // shaders fade by _InvFade * distance in front of the scene; Standard Unlit by (near, 1/range).
+            material.SetFloat("_InvFade", DepthFadeSharpness);
+            material.SetVector("_SoftParticleFadeParams", new Vector4(0f, DepthFadeSharpness, 0f, 0f));
             material.renderQueue = DropRenderQueue;
             return material;
         }
