@@ -16,14 +16,6 @@ namespace TitanVT
     public class RainEffect : MonoBehaviour
     {
         // --- Tunables -------------------------------------------------------
-        private const float EmitterHeight = 18f;        // metres above camera
-        private const float EmitterSize = 40f;          // width/depth of the spawn box
-        private const float FallSpeed = 20f;            // m/s downward
-        private const float WindSpeed = 7f;             // m/s horizontal drift at full storm direction
-        private const float DropsPerSecond = 9000f;
-        private const int MaxDrops = 14000;
-        private const float DropWidth = 0.05f;
-        private const float DropVelocityScale = 0.035f; // streak length per m/s
         private const float FadeInSeconds = 6f;
         private const float FadeOutSeconds = 3f;
         private const float NightBrightness = 0.2f;
@@ -32,8 +24,6 @@ namespace TitanVT
         // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are drawn
         // before window glass, so the glass blends over them instead of hiding them via its depth.
         private const int DropRenderQueue = 2501;
-        private static readonly Color DropColor = new Color(0.95f, 0.95f, 0.75f, 0.8f);   // pale hydrocarbon tint
-        private static readonly Color SplashColor = new Color(0.95f, 0.95f, 0.75f, 0.6f);
 
         private static readonly int MethaneTempestHash = Animator.StringToHash(Const.TitanMethaneTempestId);
 
@@ -44,12 +34,9 @@ namespace TitanVT
             "Particles/Standard Unlit",
         };
 
-        private ParticleSystem _rain;
-        private ParticleSystem _splash;
-        private ParticleSystemRenderer _rainRenderer;
-        private ParticleSystemRenderer _splashRenderer;
+        private RainEmitter[] _emitters;
         private bool _buildFailed;
-        private float _intensity;
+        private float _fade;
 
         // The game's storm haze is a full-screen pass drawn after the main camera's particles, which buries
         // the drops. So the rain lives on its own layer and is drawn by an overlay camera after the haze.
@@ -79,55 +66,53 @@ namespace TitanVT
             if (camera == null)
             {
                 // Left the world / camera torn down: drop everything immediately.
-                _intensity = 0f;
-                SetOverlayEnabled(false);
-                if (_rain != null && (_rain.isPlaying || _rain.particleCount > 0))
-                    _rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                _fade = 0f;
+                StopRain(ParticleSystemStopBehavior.StopEmittingAndClear);
                 return;
             }
 
             bool shouldRain = IsMethaneTempestActive(camera.transform.position);
+            if (_buildFailed || (!shouldRain && _fade <= 0f))
+                return;
+
             float target = shouldRain ? 1f : 0f;
-            float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
-            _intensity = Mathf.MoveTowards(_intensity, target, rate);
+            float rate = Time.deltaTime / (shouldRain ? FadeInSeconds : FadeOutSeconds);
+            _fade = Mathf.MoveTowards(_fade, target, rate);
 
-            if (_buildFailed)
-                return;
-
-            if (_rain == null)
+            if (_fade <= 0f)
             {
-                if (!shouldRain)
-                    return;
-                if (!Build(camera))
-                {
-                    _buildFailed = true;
-                    return;
-                }
-            }
-
-            if (_intensity <= 0f)
-            {
-                if (_rain.isPlaying)
-                    _rain.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-                SetOverlayEnabled(false);
+                StopRain(ParticleSystemStopBehavior.StopEmitting);
                 return;
             }
 
-            if (!_rain.isPlaying)
-                _rain.Play(true);
-
-            UpdateRain(camera);
+            if (_emitters == null && !Build(camera))
+            {
+                _buildFailed = true;
+                return;
+            }
 
             // Under the sea the drops would be drawn over the murk (the overlay camera even after it): hide
             // them, but keep them falling so the rain is all there again on surfacing.
             bool submerged = MethaneTint.Submerged(camera.transform.position);
-            _rainRenderer.enabled = !submerged;
-            _splashRenderer.enabled = !submerged;
+            UpdateRain(camera.transform.position, !submerged);
             _shownFrames = submerged ? 0 : _shownFrames + 1;
             if (submerged)
                 SetOverlayEnabled(false);
             else
                 UpdateOverlayCamera(camera, !_sheltered);
+        }
+
+        private void StopRain(ParticleSystemStopBehavior behavior)
+        {
+            _shownFrames = 0;
+            SetOverlayEnabled(false);
+            if (_emitters == null)
+                return;
+            foreach (var emitter in _emitters)
+            {
+                if (emitter.Rain.isPlaying || emitter.Rain.particleCount > 0 || emitter.Splash.particleCount > 0)
+                    emitter.Rain.Stop(true, behavior);
+            }
         }
 
         private void UpdateOverlayCamera(Camera main, bool visible)
@@ -143,10 +128,13 @@ namespace TitanVT
             // Moving the drops is more reliable than adding our layer to the main camera's mask, which the
             // game may overwrite later in the frame.
             int dropLayer = visible ? _rainLayer : DefaultLayer;
-            if (_rain.gameObject.layer != dropLayer)
+            if (_emitters[0].Rain.gameObject.layer != dropLayer)
             {
-                _rain.gameObject.layer = dropLayer;
-                _splash.gameObject.layer = dropLayer;
+                foreach (var emitter in _emitters)
+                {
+                    emitter.Rain.gameObject.layer = dropLayer;
+                    emitter.Splash.gameObject.layer = dropLayer;
+                }
                 Debug.Log($"[TitanVT] RainEffect: {(visible ? "outdoors, overlay camera" : "sheltered, main camera")} draws the rain (layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
             }
 
@@ -165,7 +153,7 @@ namespace TitanVT
 
             _overlayCamera.fieldOfView = main.fieldOfView;
             // Same clip planes as the main camera: the depth test decodes the main camera's depth with the
-            // overlay's _ZBufferParams. The drops are all within EmitterSize anyway.
+            // overlay's _ZBufferParams.
             _overlayCamera.nearClipPlane = main.nearClipPlane;
             _overlayCamera.farClipPlane = main.farClipPlane;
             _overlayCamera.rect = main.rect;
@@ -342,37 +330,22 @@ namespace TitanVT
             return !WeatherManager.IsAboveStormHeight(cameraPosition.y);
         }
 
-        private void UpdateRain(Camera camera)
+        private void UpdateRain(Vector3 cameraPosition, bool visible)
         {
-            Vector3 cameraPosition = camera.transform.position;
-
-            // Horizontal drift follows the storm direction (the same vector that pushes players around).
-            Vector3 stormDir = WeatherManager.StormDirectionVector;
-            Vector3 wind = new Vector3(stormDir.x, 0f, stormDir.z) * WindSpeed;
-            Vector3 velocity = wind + Vector3.down * FallSpeed;
-
-            // Spawn upwind so drops land centred on the camera.
-            float fallTime = EmitterHeight / FallSpeed;
-            _rain.transform.position = cameraPosition + Vector3.up * EmitterHeight - wind * fallTime;
-
-            var vol = _rain.velocityOverLifetime;
-            vol.x = new ParticleSystem.MinMaxCurve(velocity.x);
-            vol.y = new ParticleSystem.MinMaxCurve(velocity.y);
-            vol.z = new ParticleSystem.MinMaxCurve(velocity.z);
-
-            var emission = _rain.emission;
-            emission.rateOverTime = DropsPerSecond * _intensity;
-
-            // Dim drops at night; unlit particles would otherwise glow in the dark.
+            float now = Time.time;
+            Vector3 wind = RainEmitter.WindAt(WeatherManager.StormDirectionVector, now);
+            float rate = _fade * RainEmitter.RateAt(now);
             float brightness = Mathf.Lerp(NightBrightness, 1f, Mathf.Clamp01(OrbitalSimulation.SolarIntensity));
-            // Colour goes through particle vertex colour so it works with every candidate shader.
-            var rainMain = _rain.main;
-            rainMain.startColor = Dim(DropColor, brightness);
-            var splashMain = _splash.main;
-            splashMain.startColor = Dim(SplashColor, brightness);
-
             _sheltered = IsSheltered(cameraPosition);
-            CullDrops(_sheltered ? RoomController.World : null, SeaSurface.Shown, IsCovered(cameraPosition));
+            RoomController rooms = _sheltered ? RoomController.World : null;
+            bool sea = SeaSurface.Shown;
+            bool covered = IsCovered(cameraPosition);
+            foreach (var emitter in _emitters)
+            {
+                emitter.Update(cameraPosition, wind, rate, brightness, visible);
+                if (rooms != null || sea || covered)
+                    CullDrops(emitter, rooms, sea, covered);
+            }
         }
 
         private static int _coverMask;
@@ -415,9 +388,10 @@ namespace TitanVT
         /// - under the first surface above them, when the camera is under cover itself: particle collision
         ///   misses some of the fast drops, which then fall on through the rock or roof, in front of it.
         /// </summary>
-        private void CullDrops(RoomController rooms, bool sea, bool covered)
+        private void CullDrops(RainEmitter emitter, RoomController rooms, bool sea, bool covered)
         {
-            int count = _rain.particleCount;
+            ParticleSystem rain = emitter.Rain;
+            int count = rain.particleCount;
             if (count == 0)
                 return;
             // Only the sea under the drops matters: the highest surface below where they are now (the bounds
@@ -426,7 +400,7 @@ namespace TitanVT
             float seaTop = float.NaN;
             if (sea)
             {
-                Bounds drops = _rainRenderer.bounds;
+                Bounds drops = emitter.RainRenderer.bounds;
                 drops.Expand(2f * DropBoundsPadding);
                 // A hidden renderer may not keep its bounds up to date: until it has been drawn for a frame
                 // again, check every drop against the sea.
@@ -438,9 +412,9 @@ namespace TitanVT
             bool checkSea = !float.IsNaN(seaTop);
             if (rooms == null && !checkSea && !covered)
                 return;
-            if (_particles == null || _particles.Length < _rain.main.maxParticles)
-                _particles = new ParticleSystem.Particle[_rain.main.maxParticles];
-            count = _rain.GetParticles(_particles, count);
+            if (_particles == null || _particles.Length < count)
+                _particles = new ParticleSystem.Particle[rain.main.maxParticles];
+            count = rain.GetParticles(_particles, count);
 
             float now = Time.time;
             bool changed = false;
@@ -454,7 +428,7 @@ namespace TitanVT
                 {
                     position.y = level;
                     _splashEmit.position = position;
-                    _splash.Emit(_splashEmit, Random.Range(1, 4));
+                    emitter.Splash.Emit(_splashEmit, Random.Range(1, 4));
                 }
                 else if (covered && position.y < _coverColumns.CoverAt(position, now))
                 {
@@ -466,11 +440,11 @@ namespace TitanVT
                 changed = true;
             }
             if (changed)
-                _rain.SetParticles(_particles, count);
+                rain.SetParticles(_particles, count);
         }
 
-        /// Metres the drop bounds are padded by on every side: well over a frame's fall at FallSpeed.
-        private const float DropBoundsPadding = 2f;
+        /// Pad the last frame's bounds by over 100 ms of travel at 26 m/s.
+        private const float DropBoundsPadding = 3f;
 
         private readonly RoomCellCache _roomCells = new RoomCellCache();
         private readonly CoverColumnCache _coverColumns = new CoverColumnCache();
@@ -568,113 +542,10 @@ namespace TitanVT
             else
                 Debug.Log($"[TitanVT] RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
 
-            Material rainMaterial = _rainMaterial = CreateMaterial(shader, CreateStreakTexture());
-            Material splashMaterial = _splashMaterial = CreateMaterial(shader, CreateSplashTexture());
-
-            var rainObject = new GameObject("TitanVT_Rain");
-            rainObject.transform.SetParent(transform, false);
-            if (_rainLayer >= 0)
-                rainObject.layer = _rainLayer;
-            _rain = rainObject.AddComponent<ParticleSystem>();
-            _rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-
-            var main = _rain.main;
-            main.loop = true;
-            main.playOnAwake = false;
-            main.duration = 1f;
-            main.startLifetime = (EmitterHeight / FallSpeed) * 1.6f;
-            main.startSpeed = 0f;
-            main.startSize = DropWidth;
-            main.startColor = Color.white;
-            main.gravityModifier = 0f;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = MaxDrops;
-
-            var emission = _rain.emission;
-            emission.rateOverTime = 0f;
-
-            var shape = _rain.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(EmitterSize, 0.5f, EmitterSize);
-
-            var vol = _rain.velocityOverLifetime;
-            vol.enabled = true;
-            vol.space = ParticleSystemSimulationSpace.World;
-            vol.x = new ParticleSystem.MinMaxCurve(0f);
-            vol.y = new ParticleSystem.MinMaxCurve(-FallSpeed);
-            vol.z = new ParticleSystem.MinMaxCurve(0f);
-
-            // Drops die on terrain, roofs and structures.
-            var collision = _rain.collision;
-            collision.enabled = true;
-            collision.type = ParticleSystemCollisionType.World;
-            collision.mode = ParticleSystemCollisionMode.Collision3D;
-            collision.quality = ParticleSystemCollisionQuality.Medium;
-            collision.collidesWith = Physics.DefaultRaycastLayers;
-            collision.enableDynamicColliders = false;
-            collision.bounce = 0f;
-            collision.dampen = 1f;
-            collision.lifetimeLoss = 1f;
-            collision.radiusScale = 0.5f;
-            collision.colliderForce = 0f;
-            collision.sendCollisionMessages = false;
-
-            _rainRenderer = rainObject.GetComponent<ParticleSystemRenderer>();
-            _rainRenderer.renderMode = ParticleSystemRenderMode.Stretch;
-            _rainRenderer.lengthScale = 1f;
-            _rainRenderer.velocityScale = DropVelocityScale;
-            _rainRenderer.cameraVelocityScale = 0f;
-            _rainRenderer.sharedMaterial = rainMaterial;
-            _rainRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _rainRenderer.receiveShadows = false;
-
-            _splash = BuildSplash(rainObject.transform, splashMaterial);
-            var subEmitters = _rain.subEmitters;
-            subEmitters.enabled = true;
-            subEmitters.AddSubEmitter(_splash,ParticleSystemSubEmitterType.Collision, ParticleSystemSubEmitterProperties.InheritNothing);
-
+            _rainMaterial = CreateMaterial(shader, CreateStreakTexture());
+            _splashMaterial = CreateMaterial(shader, CreateSplashTexture());
+            _emitters = RainEmitter.Create(transform, _rainLayer, _rainMaterial, _splashMaterial);
             return true;
-        }
-
-        private ParticleSystem BuildSplash(Transform parent, Material material)
-        {
-            var splashObject = new GameObject("TitanVT_RainSplash");
-            splashObject.transform.SetParent(parent, false);
-            if (_rainLayer >= 0)
-                splashObject.layer = _rainLayer;
-            var splash = splashObject.AddComponent<ParticleSystem>();
-            splash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-
-            var main = splash.main;
-            main.loop = false;
-            main.playOnAwake = false;
-            main.duration = 0.2f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.3f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
-            main.startColor = Color.white;
-            main.gravityModifier = 1f;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 5000;
-
-            var emission = splash.emission;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 1, 3) });
-
-            var shape = splash.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Hemisphere;
-            shape.radius = 0.05f;
-            shape.rotation = new Vector3(-90f, 0f, 0f); // hemisphere emits along +Z; point it up
-
-            _splashRenderer = splashObject.GetComponent<ParticleSystemRenderer>();
-            _splashRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            _splashRenderer.sharedMaterial = material;
-            _splashRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _splashRenderer.receiveShadows = false;
-
-            return splash;
         }
 
         private static Shader FindShader()
@@ -709,29 +580,23 @@ namespace TitanVT
             return material;
         }
 
-        private static Color Dim(Color color, float brightness)
-        {
-            return new Color(color.r * brightness, color.g * brightness, color.b * brightness, color.a);
-        }
-
         private static Texture2D CreateStreakTexture()
         {
-            const int width = 8;
-            const int height = 64;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            // Fade all the way to transparent on all four edges. Even a wide, stretched drop
+            // passing close to the camera should have soft tips.
+            const int size = 32;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
             };
-            for (int y = 0; y < height; y++)
+            for (int y = 0; y < size; y++)
             {
-                float v = y / (height - 1f);
-                float lengthFade = Mathf.Sin(v * Mathf.PI);           // soft head and tail
-                for (int x = 0; x < width; x++)
+                float fadeY = Mathf.Sin(y * Mathf.PI / (size - 1));
+                for (int x = 0; x < size; x++)
                 {
-                    float u = (x + 0.5f) / width * 2f - 1f;
-                    float widthFade = Mathf.Clamp01(1f - u * u);       // soft edges
-                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, lengthFade * widthFade));
+                    float fadeX = Mathf.Sin(x * Mathf.PI / (size - 1));
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, fadeX * fadeY));
                 }
             }
             texture.Apply();

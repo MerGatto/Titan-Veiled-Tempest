@@ -12,7 +12,7 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 - The **first weather event** occurs **after 3 days** instead of 7.
 - For the **first 7 days** every weather event is a **Methane Tempest**.
 - Storms come as a chain: **Strong Winds** (a light dust haze and a rising wind, harmless) turn into a **Dust Storm**, and its **Methane Tempest** follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
-- **Visible Methane Rain** - Falling, wind-blown rain drops with splashes on terrain and structures. Stationeers no longer renders rain particles for weather events, so the mod brings its own. The rain stops at roofs and is hidden while you are inside a room.
+- **Visible Methane Rain** - Rainfall eases and builds throughout a tempest. Gusts sweep fine droplets sideways while heavier drops fall faster in longer, brighter streaks. Rain splashes on terrain, structures and the sea. Roofs keep it out, and you can watch it through windows from inside a sealed room.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
 [Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)
