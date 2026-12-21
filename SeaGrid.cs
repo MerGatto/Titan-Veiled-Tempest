@@ -108,10 +108,8 @@ namespace TitanVT
             return max;
         }
 
-        /// Lowest original ground (m) in the 2 m column over world (x, z), or -infinity if not known. Digging only
-        /// lowers the ground, so ground at or above the sea level there means the column is bank: the level field
-        /// runs flat for up to one vertex spacing onto the shore. Anything under the level in such a column is
-        /// below its original ground, so it is rock or was dug out next to the sea, and then floods.
+        /// Lowest original ground (m) in the 2 m column over world (x, z), or -infinity if not known.
+        /// The level field extends under the shore to hide the mesh edge. SeaFlood handles excavations.
         public float Ground(float x, float z)
         {
             int grid = Size, columns = Columns;
@@ -123,33 +121,26 @@ namespace TitanVT
             return block[cz * columns + cx];
         }
 
-        /// Liquid surface over world (x, z) where the original ground of its column is under it, else NaN: where the
-        /// sea's surface lies open (a dug-out bank floods too, but under its own ground; see Depth).
+        /// Liquid surface where the original ground of the column is under it, else NaN.
         public float WetAt(float x, float z)
         {
             float level = At(x, z);
             return float.IsNaN(level) || Ground(x, z) >= level ? float.NaN : level;
         }
 
-        /// How far a point lies below the surface (m); 0 when above it or where there is no sea. Under the bank the
-        /// level field reaches onto, a point below the level is in ground dug out next to the sea: it is under too.
+        /// Depth in the original sea. Rock between a tunnel and the seabed can keep the tunnel dry.
         public float Depth(float x, float y, float z)
         {
             float level = At(x, z);
-            return float.IsNaN(level) ? 0f : Math.Max(0f, level - y);
+            return y < level && y >= Ground(x, z) ? level - y : 0f;
         }
 
         /// Liquid share of the 2 m cell centred at `centreY`, 0..1, under a surface at `level` (NaN = none) over
-        /// ground at `ground`. In a cell the original ground cuts through, only the part above the ground counts, so
-        /// the bank the level field reaches onto (ground at or above the level) stays dry. A cell wholly below the
-        /// original ground was dug out and fills from the bottom, under the bank too: a pit mined into the shore
-        /// below the level is sea, held at the sea's pressure like the rest. Counted dry, it was fed from the sea
-        /// without end, filled past its volume and squeezed its gas to tens of MPa.
+        /// ground at `ground`. Only the part above the ground counts.
         public static float FillUnder(float level, float ground, float centreY)
         {
-            if (float.IsNaN(level)) return 0f;
-            float bottom = centreY - 1f;
-            if (centreY + 1f > ground) bottom = Math.Max(bottom, ground);
+            if (float.IsNaN(level) || centreY + 1f <= ground) return 0f;
+            float bottom = Math.Max(centreY - 1f, ground);
             float fill = (level - bottom) * 0.5f;
             return fill < 0f ? 0f : fill > 1f ? 1f : fill;
         }

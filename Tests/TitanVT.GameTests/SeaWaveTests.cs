@@ -28,6 +28,68 @@ public class SeaWaveTests
     }
 
     [Fact]
+    public void MinedShoreReplacesBuriedWaterAndExtendsBothFacesAtAnyDistance()
+    {
+        var sea = Ocean();
+        sea.Recentre(_eye);
+        var edits = new Dictionary<Vector2Int, float>
+        {
+            [new(-1, -3)] = float.NaN,
+            [new(48, 0)] = 0,
+            [new(49, 0)] = 0,
+        };
+        sea.SetShore(edits);
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        foreach (var eye in new[] { _eye, _eye + Vector3.right * 48, _eye + Vector3.right * 72,
+                                    _eye + Vector3.up * 100, _eye })
+        {
+            Assert.True(sea.Recentre(eye));
+            sea.Advance(0.25f, 1, eye, sea.Flat, positions, normals);
+            float area = 0;
+            var top = sea.Triangles;
+            var under = sea.Underside;
+            for (int i = 0; i < top.Count; i += 3)
+            {
+                Assert.Equal(top[i], under[i + 2]);
+                Assert.Equal(top[i + 1], under[i + 1]);
+                Assert.Equal(top[i + 2], under[i]);
+                Vector3 a = sea.Flat[top[i]], b = sea.Flat[top[i + 1]], c = sea.Flat[top[i + 2]];
+                area += Vector3.Cross(b - a, c - a).y * 0.5f;
+                var middle = (a + b + c) / 3;
+                Assert.False(Math.Floor(middle.x) == -1 && Math.Floor(middle.z) == -3);
+                if (middle.x > Edge)
+                {
+                    var drawn = (positions[top[i]] + positions[top[i + 1]] + positions[top[i + 2]]) / 3;
+                    Assert.Equal(drawn.y, sea.Offset(drawn), 5);
+                }
+            }
+            Assert.Equal(4 * Edge * Edge + 1, area);
+        }
+        sea.SetShore(null);
+        Assert.True(sea.Recentre(_eye));
+        CheckFaces(sea);
+    }
+
+    [Fact]
+    public void SurfaceBeyondWaveGridGetsWavesAndRestoresWithoutMovingTheCamera()
+    {
+        var sea = Ocean();
+        var eye = new Vector3(100, 2, 0);
+        sea.Recentre(eye);
+        sea.SetShore(new Dictionary<Vector2Int, float> { [new(106, 0)] = 0 });
+        Assert.True(sea.Recentre(eye));
+        Assert.False(sea.Active);
+        var positions = new Vector3[sea.Flat.Length];
+        sea.Advance(1, 1, eye, sea.Flat, positions, new Vector3[positions.Length]);
+        Assert.NotEqual(0, sea.Offset(new Vector3(106, 0, 0)));
+        Assert.Equal(sea.CoarseIndexCount + 6, sea.Triangles.Count);
+        sea.SetShore(null);
+        Assert.True(sea.Recentre(eye));
+        Assert.Equal(sea.CoarseIndexCount, sea.Triangles.Count);
+    }
+
+    [Fact]
     public void FineGridJoinsTheCoarseSeaWithoutGapsOrOverdraw()
     {
         var sea = Ocean();

@@ -19,6 +19,7 @@ For an added challenge, consider using **Free Lunch's Structure Thermodynamics m
 [Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)
 
 ## Gameplay Tips
+- **Mining can expand the methane seas.** Cut a channel through a beach below the waterline and the sea extends into it. A tunnel under the seabed stays dry until you open a path to the sea. The path must run through adjoining 1 m terrain voxels below the waterline. Plugging the last opening cuts off the refill. Liquid already in local atmosphere cells can remain.
 - **Wind power is a reliable source of power** on this world due to the frequent weather events, while **solar power is ineffective**.
 - **Prepare early!** Weather events will start quickly, so prioritize creating a **safe storage space**.
 - **Beware of airlocks!** Methane Tempests leave **liquid methane puddles**: they do *not* count towards room pressure, and they are **flammable** once they meet your base's oxygen. Use a **custom airlock script** or a **manual airlock with a liquid drain**.

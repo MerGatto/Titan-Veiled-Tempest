@@ -401,13 +401,15 @@ namespace TitanVT
         {
             TerrainCurvature.Refresh();
             var from = CameraController.CameraPosition;
+            _waves.SetShore(SeaLevel.Flood?.Shore);
+            if (_positions.Length != _waves.Flat.Length) ConfigureBuffers(_renderer.localBounds);
             bool changed = _waves.Recentre(from);
             // Drop 1 km out: changes when the curvature settings do (orbital view), not only when the camera moves.
             float probe = TerrainCurvature.Drop(from + new Vector3(1000f, 0f, 0f), from);
             var moved = new Vector2(from.x - _bentFrom.x, from.z - _bentFrom.z);
             bool bend = changed || probe != _bentProbe || moved.sqrMagnitude >= 0.25f * 0.25f;
             if (!bend && dt == 0 && _drawnTurn == _waves.UvTurn && from == _bentFrom) return;
-            int count = _waves.Active ? _waves.Flat.Length : _waves.CoarseCount;
+            int count = _waves.VertexCount;
             if (bend)
             {
                 _bentFrom = from;
@@ -426,14 +428,14 @@ namespace TitanVT
             // Separate streams so a moving camera can bend the distant sea without redoing
             // its shading. While stationary only the fine vertices need uploading.
             Mesh top = _filter.sharedMesh, under = _underFilter.sharedMesh;
-            int first = bend ? 0 : _waves.CoarseCount;
+            int first = bend ? 0 : _waves.FirstAnimated;
             if (first < count)
             {
                 top.SetVertexBufferData(_positions, first, first, count - first);
                 under.SetVertexBufferData(_positions, first, first, count - first);
             }
             bool turned = _drawnTurn != _waves.UvTurn;
-            first = turned ? 0 : _waves.CoarseCount;
+            first = turned ? 0 : _waves.FirstAnimated;
             if (first < count)
             {
                 _drawnTurn = _waves.UvTurn;
@@ -546,6 +548,19 @@ namespace TitanVT
             if (top == null) return;
             _normals = top.normals;
             _waves = new SeaWaves(top.vertices, _normals, top.triangles, SeaLevel.Cell);
+            _waves.SetShore(SeaLevel.Flood?.Shore);
+            // Generous bounds, so the sea is never culled while any part of it is in view; deep below too, for
+            // the curvature drop.
+            var bounds = top.bounds;
+            bounds.Expand(new Vector3(bounds.size.x, 2 * SeaWaves.MaxHeight, bounds.size.z));
+            bounds.Encapsulate(bounds.min - new Vector3(0f, 3000f, 0f));
+            ConfigureBuffers(bounds);
+            gameObject.layer = Mathf.Max(0, _seaLayer);
+            _underFilter.gameObject.layer = Mathf.Max(0, _seaLayer);
+        }
+
+        void ConfigureBuffers(Bounds bounds)
+        {
             int count = _waves.Flat.Length;
             System.Array.Resize(ref _normals, count);
             _bent = new Vector3[count];
@@ -553,11 +568,7 @@ namespace TitanVT
             _above = new Shading[count];
             _below = new Shading[count];
             _drawnTurn = _bentProbe = float.NaN;
-            // Generous bounds, so the sea is never culled while any part of it is in view; deep below too, for
-            // the curvature drop.
-            var bounds = top.bounds;
-            bounds.Expand(new Vector3(bounds.size.x, 2 * SeaWaves.MaxHeight, bounds.size.z));
-            bounds.Encapsulate(bounds.min - new Vector3(0f, 3000f, 0f));
+            var top = _filter.sharedMesh;
             foreach (var mesh in new[] { top, _underFilter.sharedMesh })
             {
                 mesh.Clear(false);
@@ -573,8 +584,6 @@ namespace TitanVT
             }
             _renderer.localBounds = bounds;
             _underRenderer.localBounds = bounds;
-            gameObject.layer = Mathf.Max(0, _seaLayer);
-            _underFilter.gameObject.layer = Mathf.Max(0, _seaLayer);
         }
 
         static void Replace(MeshFilter filter, Mesh mesh)

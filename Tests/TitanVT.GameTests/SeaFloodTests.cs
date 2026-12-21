@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using TerrainSystem;
+using UnityEngine;
+using Xunit;
+
+namespace TitanVT.GameTests;
+
+public class SeaFloodTests
+{
+    // One 8 m square. Sea from x = -8 to -4, buried margin from -4 to 0, dry beyond.
+    static SeaGrid Beach(float level = 10)
+    {
+        var file = new MemoryStream();
+        using (var w = new BinaryWriter(file, System.Text.Encoding.ASCII, leaveOpen: true))
+        {
+            w.Write("TVSEA"u8);
+            w.Write((byte)2);
+            w.Write(2);
+            w.Write(-8f);
+            w.Write(0f);
+            w.Write(8f);
+            for (int i = 0; i < 4; i++) w.Write(level);
+            w.Write(1);
+            w.Write(0);
+            for (int i = 0; i < 16; i++) w.Write((ushort)(i % 4 < 2 ? 400 : 1200));
+        }
+        file.Position = 0;
+        return SeaGrid.Read(file);
+    }
+
+    static bool Open(Vector3Int p) => p.x < -4 && p.y >= 4;
+    static SeaFlood Flood(HashSet<Vector3Int> dug, float level = 10)
+    {
+        var sea = Beach(level);
+        return new SeaFlood(sea, dug, Open, (_, _) => true, dug.Where(p => SeaFlood.NearSea(sea, p)));
+    }
+
+    [Fact]
+    public void LigeiaChannelCrossesTheBuriedMeshAndReachesDryLand()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "TitanVT.sln"))) root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar));
+        var sea = SeaGrid.Read(File.OpenRead(Path.Combine(root, "GameData", "Worlds", "TitanVT", "titan_methane_sea.bin")));
+        // Along z = 1400 in Terrain45, the last open voxel just below Ligeia is x = 1147.
+        // Leave the last metre intact, then mine it from the landward side.
+        var inlet = new Vector3Int(1147, 98, 1400);
+        var end = new Vector3(1300.5f, 98.5f, 1400.5f);
+        Assert.Equal(99, sea.WetAt(inlet.x + 0.5f, inlet.z + 0.5f));
+        Assert.True(float.IsNaN(sea.At(end.x, end.z)));
+        var channel = Enumerable.Range(1149, 152).Select(x => new Vector3Int(x, 98, 1400)).ToHashSet();
+        SeaFlood Solve() => new(sea, channel, p => p == inlet, (_, _) => true,
+            channel.Where(p => SeaFlood.NearSea(sea, p)));
+        Assert.Equal(0, Solve().Depth(end));
+        channel.Add(inlet + Vector3Int.right);
+        var flood = Solve();
+        Assert.Equal(0.5f, flood.Depth(end));
+        Assert.Equal(0.5f, flood.CellFill(new Vector3(1301, 99, 1401)));
+        Assert.True(flood.Above(new Vector3(1301, 101, 1401)));
+        Assert.Equal(153, flood.Shore.Count);
+        Assert.All(flood.Shore.Values, level => Assert.Equal(99, level));
+    }
+
+    static HashSet<Vector3Int> Channel(int y) =>
+        Enumerable.Range(-4, 17).Select(x => new Vector3Int(x, y, 3)).ToHashSet();
+
+    [Fact]
+    public void ExcavatingTheBeachExtendsTheWaterlineAndTheAtmosphere()
+    {
+        var flood = Flood(Channel(9));
+        foreach (int x in new[] { -4, -1, 0, 12 })
+        {
+            var p = new Vector3(x + 0.1f, 9.5f, 3.5f);
+            Assert.Equal(0.5f, flood.Depth(p));
+            Assert.True(flood.Surface(p, out float level));
+            Assert.Equal(10, level);
+            Assert.Equal(0, flood.Depth(p + Vector3.up));
+            Assert.Equal(0, flood.Depth(p - Vector3.forward));
+        }
+        Assert.Equal(0.5f, flood.CellFill(new Vector3(-3, 9, 3)));
+        Assert.Equal(0.5f, flood.CellFill(new Vector3(13, 9, 3)));
+        Assert.Equal(0, flood.CellFill(new Vector3(13, 11, 3)));
+        Assert.Equal(10, flood.MaxLevelIn(new Vector3(12, 0, 3), new Vector3(14, 14, 5), float.NaN));
+        Assert.True(float.IsNaN(flood.MaxLevelIn(new Vector3(13, 0, 3), new Vector3(14, 14, 5), float.NaN)));
+    }
+
+    [Fact]
+    public void ASealedTunnelFloodsOnlyOnBreakthroughAndLosesItsSourceWhenPlugged()
+    {
+        var dug = Channel(1);
+        dug.Add(new(-5, 1, 3));
+        dug.Add(new(-5, 2, 3));
+        var tunnel = new Vector3(-4.5f, 1.5f, 3.5f);
+        var end = new Vector3(12.5f, 1.5f, 3.5f);
+        var sealedTunnel = Flood(dug);
+        Assert.Equal(0, Beach().Depth(tunnel.x, tunnel.y, tunnel.z));
+        Assert.Equal(0, sealedTunnel.Depth(tunnel));
+        Assert.Equal(0, sealedTunnel.Depth(end));
+
+        dug.Add(new(-5, 3, 3));
+        var wet = Flood(dug);
+        Assert.Equal(8.5f, wet.Depth(tunnel));
+        Assert.Equal(8.5f, wet.Depth(end));
+        Assert.Equal(1, wet.CellFill(new Vector3(13, 1, 3)));
+        Assert.Equal(0, wet.Depth(end + Vector3.up * 3));
+        Assert.Empty(wet.Shore);
+        Assert.False(wet.Above(new Vector3(13, 3, 3)));
+        Assert.Equal(0, sealedTunnel.Depth(tunnel)); // old snapshot still in use on a worker
+
+        dug.Remove(new(0, 1, 3));
+        Assert.Equal(0, Flood(dug).Depth(end));
+        Assert.Equal(8.5f, wet.Depth(end));
+    }
+
+    [Fact]
+    public void TheBuriedMeshEdgeAndDiagonalContactCannotSupplyAnIsolatedPit()
+    {
+        var dug = Channel(9);
+        dug.Remove(new(-3, 9, 3));
+        dug.Add(new(-3, 9, 4));
+        var flood = Flood(dug);
+        Assert.Equal(1, flood.Depth(new Vector3(-4, 9, 3)));
+        var pit = new Vector3(-2, 9, 3);
+        Assert.Equal(0, flood.Depth(pit));
+        Assert.True(flood.Surface(pit, out float level));
+        Assert.True(float.IsNaN(level));
+        Assert.Equal(0, flood.CellFill(new Vector3(-1, 9, 3)));
+    }
+
+    [Fact]
+    public void SteepSeabedDoesNotMakeAnIsolatedOpeningWetFromTheColumnMinimum()
+    {
+        var sea = Beach();
+        var p = new Vector3(-5.5f, 4.5f, 3.5f);
+        float original = sea.Depth(p.x, p.y, p.z);
+        Assert.True(original > 0);
+        var dug = new HashSet<Vector3Int> { Vector3Int.FloorToInt(p) };
+        var flood = new SeaFlood(sea, dug, _ => false, (_, _) => true);
+        Assert.Equal(0, flood.Depth(p, original));
+        Assert.Equal(original, flood.Depth(p + Vector3.right, original));
+    }
+
+    [Fact]
+    public void AHighSillOrClosedFaceStopsTheSea()
+    {
+        var dug = Channel(9);
+        var end = new Vector3(12, 9, 3);
+        var wall = new SeaFlood(Beach(), dug, Open, (a, b) => !(a.x == -1 && b.x == 0));
+        Assert.Equal(0, wall.Depth(end));
+        var plug = new SeaFlood(Beach(), dug, _ => false, (_, _) => true);
+        Assert.Equal(0, plug.Depth(end));
+        dug.Remove(new(0, 9, 3));
+        for (int x = -1; x <= 1; x++) dug.Add(new(x, 10, 3));
+        Assert.Equal(0, Flood(dug).Depth(end));
+        Assert.Equal(1.25f, Flood(dug, 10.25f).Depth(end));
+    }
+
+    [Fact]
+    public void SaveAndJoinRestoreCollapsedLeavesButSkipUntouchedAir()
+    {
+        var root = new Node { IsModified = true, Children = Enumerable.Range(0, 8).Select(_ => new Node()).ToArray() };
+        root.Children[0] = new Node { IsModified = true, Density = 0 };
+        root.Children[1] = new Node { IsModified = true, Density = 0 };
+        root.Children[2] = new Node { IsModified = true, Density = 255 };
+        int reads = 0;
+        NodeInfo Before(Vector3Int p)
+        {
+            reads++;
+            if (p.x >= 0) return new NodeInfo(0, default, 1);
+            return new NodeInfo((byte)(p.x == -2 ? 128 : 127), default, 2);
+        }
+        var dug = new HashSet<Vector3Int>();
+        SeaMining.ReadDug(root, new Vector3Int(-2, 8, 2), 2, 0, 11, Before, dug);
+        Assert.Equal(4, dug.Count);
+        Assert.All(dug, p => Assert.Equal(-2, p.x));
+        Assert.Contains(new Vector3Int(-2, 9, 3), dug);
+        Assert.Equal(10, reads);
+    }
+}

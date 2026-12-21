@@ -10,13 +10,15 @@ namespace TitanVT
     /// Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where there is none. Between vertices the
     /// surface follows triangles with a level at all three corners. SeaSurface subdivides these near the camera
     /// for visual waves. Swimming and atmosphere cells always use the undisturbed level here.
-    /// The file and its geometry are SeaGrid; this holds the one for the loaded world.
+    /// SeaFlood adds connected mining edits to that original sea.
     public static class SeaLevel
     {
         /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled mods).
         const string WorldDirectory = "GameData/Worlds/TitanVT", FileName = "titan_methane_sea.bin";
         static WorldSetting _world;   // the world the data was loaded for
         static SeaGrid _sea;
+        internal static SeaGrid GridData => _sea;
+        internal static volatile SeaFlood Flood;
 
         /// Bumped on every load, so the surface knows to rebuild.
         public static int Version { get; private set; }
@@ -37,6 +39,7 @@ namespace TitanVT
         {
             var world = WorldSetting.Current;
             if (ReferenceEquals(world, _world) && _sea != null) return;
+            SeaMining.Clear();
             _world = null;
             _sea = null;
             Version++;
@@ -62,11 +65,13 @@ namespace TitanVT
             }
         }
 
-        /// Liquid surface height (m) over a point, or NaN where there is no sea. Safe from worker threads.
+        /// Drawn surface height (m), including the buried margin and edits that reach the waterline.
         public static float At(Vector3 position)
         {
             var sea = _sea;
-            return sea == null || !Active ? float.NaN : sea.At(position.x, position.z);
+            if (sea == null || !Active) return float.NaN;
+            var flood = Flood;
+            return flood != null && flood.Surface(position, out float level) ? level : sea.At(position.x, position.z);
         }
 
         /// Highest surface (m) over a world-space box's x/z footprint, or NaN where there is no sea (see SeaGrid.MaxLevelIn).
@@ -75,7 +80,8 @@ namespace TitanVT
             var sea = _sea;
             if (sea == null || !Active) return float.NaN;
             Vector3 min = bounds.min, max = bounds.max;
-            return sea.MaxLevelIn(min.x, min.z, max.x, max.z);
+            float level = sea.MaxLevelIn(min.x, min.z, max.x, max.z);
+            return Flood?.MaxLevelIn(min, max, level) ?? level;
         }
 
         /// Lowest original ground (m) in the 2 m column over a point (the game's atmosphere cells), or -infinity if
@@ -86,18 +92,28 @@ namespace TitanVT
             return sea == null ? float.NegativeInfinity : sea.Ground(position.x, position.z);
         }
 
-        /// Liquid surface over a point where the original ground of its column is under it, else NaN (see SeaGrid.WetAt).
+        /// Open water at the surface, or the source level while submerged in a connected tunnel.
         public static float WetAt(Vector3 position)
         {
-            float level = At(position);
-            return float.IsNaN(level) || Ground(position) >= level ? float.NaN : level;
+            var sea = _sea;
+            if (sea == null || !Active) return float.NaN;
+            var flood = Flood;
+            if (flood != null)
+            {
+                float depth = flood.Depth(position);
+                if (depth > 0) return position.y + depth;
+                if (flood.Surface(position, out float level)) return position.y >= level ? level : float.NaN;
+            }
+            return position.y < sea.Ground(position.x, position.z) ? float.NaN : sea.WetAt(position.x, position.z);
         }
 
         /// How far a point lies below the surface (m); 0 when above it or where there is no sea (see SeaGrid.Depth).
         public static float Depth(Vector3 position)
         {
             var sea = _sea;
-            return sea == null || !Active ? 0f : sea.Depth(position.x, position.y, position.z);
+            if (sea == null || !Active) return 0f;
+            float original = sea.Depth(position.x, position.y, position.z);
+            return Flood?.Depth(position, original) ?? original;
         }
 
         public static bool IsUnder(Vector3 position) => Depth(position) > 0f;
@@ -106,7 +122,8 @@ namespace TitanVT
         public static float CellFill(Vector3 centre)
         {
             var sea = _sea;
-            return sea == null || !Active ? 0f : sea.CellFill(centre.x, centre.y, centre.z);
+            if (sea == null || !Active) return 0f;
+            return Math.Max(sea.CellFill(centre.x, centre.y, centre.z), Flood?.CellFill(centre) ?? 0f);
         }
     }
 }

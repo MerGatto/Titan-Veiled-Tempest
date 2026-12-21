@@ -122,14 +122,14 @@ public class SeaGridTests
     }
 
     [Fact]
-    public void BankDugOutBelowTheLevelFloods()
+    public void OriginalSeaStopsAtTheBankAndSeabed()
     {
-        // A pit mined into the bank below the level is sea, like ground dug out under the seabed.
-        var sea = Sample(ground: Enumerable.Repeat(30f, 16).ToArray());
-        float level = sea.At(102, 202);
-        Assert.Equal(3f, sea.Depth(102, level - 3, 202), 4);
-        Assert.Equal(1f, sea.CellFill(102, level - 4, 202));
-        Assert.Equal(0.5f, sea.CellFill(102, level, 202), 4);
+        foreach (float ground in new[] { 30f, 8f })
+        {
+            var sea = Sample(ground: Enumerable.Repeat(ground, 16).ToArray());
+            Assert.Equal(0f, sea.Depth(102, 5, 202));
+            Assert.Equal(0f, sea.CellFill(102, 5, 202));
+        }
     }
 
     [Fact]
@@ -146,13 +146,13 @@ public class SeaGridTests
     [InlineData(float.NaN, 0, 5, 0)]      // no sea
     [InlineData(10, 10, 11, 0)]           // ground at the level: bank, the cell on it is dry
     [InlineData(10, 12, 11, 0)]           // ground over the level: bank, the cell it cuts is dry
-    [InlineData(10, 12, 5, 1)]            // dug out under the bank, below the level: floods
-    [InlineData(10, 12, 9.5f, 0.75f)]     // dug out under the bank, the level cuts it
+    [InlineData(10, 12, 5, 0)]            // below the bank
+    [InlineData(10, 12, 9.5f, 0)]         // even where the level cuts through
     [InlineData(10, 0, 5, 1)]             // deep under the surface
     [InlineData(10, 0, 9.5f, 0.75f)]      // surface cuts the cell: 8.5 .. 10 of 8.5 .. 10.5
     [InlineData(10, 0, 11, 0)]            // cell above the surface
     [InlineData(10, 9, 9, 0.5f)]          // ground cuts the cell: liquid from 9 to 10
-    [InlineData(10, 9, 7, 1)]             // cell wholly below the ground (dug out): fills from its bottom
+    [InlineData(10, 9, 7, 0)]             // wholly below the seabed
     [InlineData(10, float.NegativeInfinity, 9.5f, 0.75f)]   // ground not known
     public void FillUnder(float level, float ground, float centreY, float expected)
     {

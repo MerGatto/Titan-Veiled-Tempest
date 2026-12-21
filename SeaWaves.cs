@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TitanVT
@@ -26,25 +27,31 @@ namespace TitanVT
 
         // CreateMesh emits triangles in (z, x) cell order, starting at the cell's low corner.
         // Keep their slots stable. A subdivided triangle uses its own slot plus a shared tail.
-        readonly int[] _original, _near, _top, _under;
+        readonly int[] _original, _near;
+        int[] _top, _under;
         readonly Vector2Int[] _grid;
         // At most two triangles per cell, including one ring of neighbours for the seam.
         const int PatchSide = 2 * Radius + 2;
         readonly int[] _patch = new int[2 * PatchSide * PatchSide];
-        int _patchCount, _indexCount;
+        int _patchCount, _indexCount, _shoreEnd, _shoreCount;
+        readonly HashSet<int> _replaced = new HashSet<int>();
+        Dictionary<Vector2Int, float> _shore;
         float _lowest, _highest;
-        readonly Vector3[] _normal;
-        readonly Vector4[] _angles = new Vector4[Width * Width];
+        Vector3[] _normal;
+        Vector4[] _angles = new Vector4[Width * Width];
         readonly float _cell, _reach;
         int _centreX = int.MinValue, _centreZ = int.MinValue;
         // Shared distance in metres. Keep sub-frame precision through long sessions.
         double _travel;
-        readonly float[] _heights = new float[Width * Width];
-        readonly float[] _fade = new float[Width * Width];
+        float[] _heights = new float[Width * Width];
+        float[] _fade = new float[Width * Width];
         Vector3 _fadeFrom;
         bool _fadeValid;
 
-        public readonly Vector3[] Flat;
+        public Vector3[] Flat;
+        int ShoreStart => CoarseCount + Width * Width;
+        public int FirstAnimated => Active ? CoarseCount : ShoreStart;
+        public int VertexCount => _shoreCount > 0 ? ShoreStart + _shoreCount : Active ? ShoreStart : CoarseCount;
         public ArraySegment<int> Triangles => new ArraySegment<int>(_top, 0, _indexCount);
         public ArraySegment<int> Underside => new ArraySegment<int>(_under, 0, _indexCount);
         public int CoarseCount => _near.Length;
@@ -76,7 +83,105 @@ namespace TitanVT
             _under = new int[_top.Length];
             for (int i = 0; i < indices.Length; i += 3)
                 Write(i, indices[i], indices[i + 1], indices[i + 2]);
-            _indexCount = indices.Length;
+            _indexCount = _shoreEnd = indices.Length;
+        }
+
+        // A cut into the buried mesh can expose dry ground as well as new sea. Replace just
+        // the touched 8 m tiles, at terrain resolution, in both the near and distant mesh.
+        // Their triangles live between the fixed indices and the moving patch. The original
+        // slots stay in place as zero-area triangles so the row lookup still works.
+        public void SetShore(Dictionary<Vector2Int, float> shore)
+        {
+            if (ReferenceEquals(_shore, shore)) return;
+            var old = _shore;
+            _shore = shore;
+            if (SameShore(old, shore)) return;
+            if (Active) RestorePatch();
+            Active = false;
+            _fadeValid = false;
+            _centreX = _centreZ = int.MinValue; // next Recentre refreshes both buffers
+            foreach (int i in _replaced) Write(i, _original[i], _original[i + 1], _original[i + 2]);
+            _replaced.Clear();
+            _shoreCount = 0;
+            _shoreEnd = _indexCount = _original.Length;
+            if (shore == null || shore.Count == 0) return;
+
+            var tiles = new HashSet<Vector2Int>();
+            foreach (var p in shore.Keys)
+                tiles.Add(new Vector2Int(Mathf.FloorToInt(p.x / _cell), Mathf.FloorToInt(p.y / _cell)));
+            ReserveShore(tiles.Count);
+
+            // Share the waterline vertices with the unchanged parts of each tile.
+            var points = new Dictionary<Vector2Int, int>();
+            int Point(Vector3 p, Vector3 normal)
+            {
+                var key = new Vector2Int((int)p.x, (int)p.z);
+                if (points.TryGetValue(key, out int index)) return index;
+                index = ShoreStart + _shoreCount++;
+                points.Add(key, index);
+                Flat[index] = p;
+                _normal[index] = normal;
+                _angles[index - CoarseCount] = default;
+                return index;
+            }
+
+            foreach (var pair in shore)
+            {
+                if (float.IsNaN(pair.Value)) continue;
+                var p = new Vector3(pair.Key.x, pair.Value, pair.Key.y);
+                int a = Point(p, Vector3.up), b = Point(p + Vector3.right, Vector3.up);
+                int c = Point(p + Vector3.forward, Vector3.up), d = Point(p + Vector3.forward + Vector3.right, Vector3.up);
+                Add(a, c, d);
+                Add(a, d, b);
+            }
+
+            void Keep(Vector3 a, Vector3 b, Vector3 c, Vector3 normal)
+            {
+                var corner = Vector3.Min(a, Vector3.Min(b, c));
+                if (!shore.ContainsKey(new Vector2Int((int)corner.x, (int)corner.z)))
+                    Add(Point(a, normal), Point(b, normal), Point(c, normal));
+            }
+            foreach (var tile in tiles)
+                for (int i = FirstTriangle(tile.x, tile.y); i < _original.Length && _grid[_original[i]] == tile; i += 3)
+                {
+                    _replaced.Add(i);
+                    Write(i, 0, 0, 0);
+                    Vector3 a = Flat[_original[i]];
+                    Vector3 du = (Flat[_original[i + 1]] - a) / Steps, dv = (Flat[_original[i + 2]] - a) / Steps;
+                    Vector3 normal = Vector3.Cross(du, dv).normalized;
+                    for (int u = 0; u < Steps; u++)
+                        for (int v = 0; v < Steps - u; v++)
+                        {
+                            Vector3 p = a + u * du + v * dv;
+                            Keep(p, p + du, p + dv, normal);
+                            if (u + v < Steps - 1) Keep(p + du, p + du + dv, p + dv, normal);
+                        }
+                }
+            _shoreEnd = _indexCount;
+        }
+
+        static bool SameShore(Dictionary<Vector2Int, float> a, Dictionary<Vector2Int, float> b)
+        {
+            if ((a?.Count ?? 0) != (b?.Count ?? 0)) return false;
+            if (a == null || a.Count == 0) return true;
+            foreach (var p in a)
+                if (!b.TryGetValue(p.Key, out float value) || !value.Equals(p.Value)) return false;
+            return true;
+        }
+
+        void ReserveShore(int tiles)
+        {
+            int capacity = (Flat.Length - ShoreStart) / ((Steps + 1) * (Steps + 1));
+            if (tiles <= capacity) return;
+            capacity = Math.Max(tiles, Math.Max(8, capacity * 2));
+            int vertices = ShoreStart + capacity * (Steps + 1) * (Steps + 1);
+            Array.Resize(ref Flat, vertices);
+            Array.Resize(ref _normal, vertices);
+            Array.Resize(ref _angles, vertices - CoarseCount);
+            Array.Resize(ref _fade, vertices - CoarseCount);
+            Array.Resize(ref _heights, vertices - CoarseCount);
+            Array.Resize(ref _top, _original.Length + 6 * (Width * Width + capacity * Steps * Steps));
+            Array.Resize(ref _under, _top.Length);
         }
 
         /// Reuse the original triangles everywhere except in the square. Keep the existing
@@ -125,7 +230,7 @@ namespace TitanVT
                 int i = _patch[k];
                 Write(i, _original[i], _original[i + 1], _original[i + 2]);
             }
-            _indexCount = _original.Length;
+            _indexCount = _shoreEnd;
         }
 
         void RefinePatch()
@@ -188,6 +293,7 @@ namespace TitanVT
                 {
                     var cell = _grid[_original[i]];
                     if (cell.y != z || cell.x > _centreX + Radius) break;
+                    if (_replaced.Contains(i)) continue;
                     int inside = Map(_original[i]) + Map(_original[i + 1]) + Map(_original[i + 2]);
                     if (inside >= 2) _patch[_patchCount++] = i;
                 }
@@ -335,7 +441,7 @@ namespace TitanVT
             float amplitude = Shown * Mathf.Lerp(Calm, MaxHeight, wind);
             WaveA = new Vector4(ax, az, phaseA, amplitude * 0.65f);
             WaveB = new Vector4(bx, bz, phaseB, amplitude * 0.35f);
-            if (!Active) return;
+            if (!Active && _shoreCount == 0) return;
             // The fade follows the camera, independent of wave motion and wind direction.
             bool moved = !_fadeValid || !_fadeFrom.Equals(eye);
             _fadeFrom = eye;
@@ -343,7 +449,7 @@ namespace TitanVT
             // sin(k.p - phase) and its derivative by angle subtraction.
             float sinA = Mathf.Sin(phaseA), cosA = Mathf.Cos(phaseA);
             float sinB = Mathf.Sin(phaseB), cosB = Mathf.Cos(phaseB);
-            for (int i = CoarseCount; i < Flat.Length; i++)
+            for (int i = FirstAnimated; i < VertexCount; i++)
             {
                 Vector3 n = _normal[i], p = Flat[i];
                 if (n.y == 0) continue;
@@ -369,6 +475,12 @@ namespace TitanVT
                     n.z -= n.y * (az * da + bz * db);
                 }
                 _heights[j] = h;
+                if (i >= ShoreStart)
+                {
+                    // Keep the splash sampler on the same 1 m grid, even beyond the old shore.
+                    int x = (int)p.x - (_centreX - Radius) * Steps, z = (int)p.z - (_centreZ - Radius) * Steps;
+                    if ((uint)x < Width && (uint)z < Width) _heights[x + z * Width] = h;
+                }
                 positions[i] = bent[i];
                 positions[i].y += h;
                 float inv = 1f / Mathf.Sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
@@ -392,10 +504,10 @@ namespace TitanVT
         }
 
         /// Sample the two drawn triangles in a fine cell for rain splashes. Called only
-        /// where the original sea exists. The outer edge of the square has zero displacement.
+        /// where there is a surface. The outer edge of the square has zero displacement.
         public float Offset(Vector3 p)
         {
-            if (!Active) return 0;
+            if (!Active && _shoreCount == 0) return 0;
             float u = (p.x / _cell - _centreX + Radius) * Steps;
             float v = (p.z / _cell - _centreZ + Radius) * Steps;
             if (u < 0 || v < 0 || u >= Width - 1 || v >= Width - 1) return 0;

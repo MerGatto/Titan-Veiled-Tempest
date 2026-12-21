@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TitanVT
+{
+    /// A snapshot for the atmosphere workers and the renderer. Only the main thread building it
+    /// reads the live world. Positions are the lower corners of the game's 1 m terrain voxels.
+    internal sealed class SeaFlood
+    {
+        static readonly Vector3Int[] Faces =
+        {
+            Vector3Int.left, Vector3Int.right, Vector3Int.down, Vector3Int.up,
+            new Vector3Int(0, 0, -1), new Vector3Int(0, 0, 1)
+        };
+
+        readonly Dictionary<Vector3Int, float> _levels = new Dictionary<Vector3Int, float>();
+        readonly Dictionary<Vector3Int, float> _fills = new Dictionary<Vector3Int, float>();
+        readonly HashSet<Vector3Int> _above = new HashSet<Vector3Int>();
+        // Overrides of the drawn height field. NaN cuts a dry opening in its buried shore margin.
+        internal readonly Dictionary<Vector2Int, float> Shore = new Dictionary<Vector2Int, float>();
+
+        // Only these samples can start a flood or expose the buried mesh. Keep the rest of
+        // the mine for traversal, without retesting every inland tunnel for possible inlets.
+        internal static bool NearSea(SeaGrid sea, Vector3Int p)
+        {
+            float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
+            if (p.y < mapped && (p.y + 1 >= mapped || p.y + 1 > sea.Ground(p.x + 0.5f, p.z + 0.5f))) return true;
+            foreach (var face in Faces)
+                if (Source(sea, p + face) > p.y) return true;
+            return false;
+        }
+
+        static float Source(SeaGrid sea, Vector3Int p)
+        {
+            float x = p.x + 0.5f, z = p.z + 0.5f;
+            float level = sea.At(x, z);
+            if (!(p.y < level)) return float.NaN;
+            float ground = sea.Ground(x, z);
+            return ground < level && ground < p.y + 1 ? level : float.NaN;
+        }
+
+        public SeaFlood(SeaGrid sea, HashSet<Vector3Int> dug, Func<Vector3Int, bool> open,
+                        Func<Vector3Int, Vector3Int, bool> canPass, IEnumerable<Vector3Int> nearSea = null)
+        {
+            // An inlet needs an actual open neighbour in the original sea. The ground saved in
+            // SeaGrid is a minimum across a whole 2 m column and cannot rule out a thin rock wall.
+            var inlets = new List<(Vector3Int point, float level)>();
+            foreach (var p in nearSea ?? dug)
+            {
+                float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
+                if (p.y < mapped && p.y + 1 >= mapped)
+                    Shore[new Vector2Int(p.x, p.z)] = float.NaN;
+
+                float best = float.NegativeInfinity;
+                foreach (var face in Faces)
+                {
+                    var q = p + face;
+                    if (dug.Contains(q)) continue;
+                    float level = Source(sea, q);
+                    if (level > best && p.y < level && open(q) && canPass(p, q)) best = level;
+                }
+                if (best > p.y) inlets.Add((p, best));
+            }
+
+            // Higher inlets can cross every sill a lower one could. Visit them first so each
+            // excavated voxel is flooded at most once, independent of mining order.
+            inlets.Sort((a, b) => b.level.CompareTo(a.level));
+            var pending = new Queue<Vector3Int>();
+            foreach (var inlet in inlets)
+            {
+                if (_levels.ContainsKey(inlet.point)) continue;
+                float level = inlet.level;
+                _levels.Add(inlet.point, level);
+                pending.Enqueue(inlet.point);
+                while (pending.Count != 0)
+                {
+                    var p = pending.Dequeue();
+                    var cell = Centre(p);
+                    float fill = SeaGrid.FillUnder(level, p.y, cell.y);
+                    if (!_fills.TryGetValue(cell, out float old) || fill > old) _fills[cell] = fill;
+                    if (p.y + 1 >= level)
+                    {
+                        Shore[new Vector2Int(p.x, p.z)] = level;
+                        _above.Add(cell + Vector3Int.up * 2);
+                    }
+                    foreach (var face in Faces)
+                    {
+                        var q = p + face;
+                        if (q.y >= level || !dug.Contains(q) || _levels.ContainsKey(q) || !canPass(p, q)) continue;
+                        _levels.Add(q, level);
+                        pending.Enqueue(q);
+                    }
+                }
+            }
+
+            // A steep bank can share a ground minimum with open water in the other half of
+            // the same column. A known dry excavation there takes precedence for point tests.
+            foreach (var p in nearSea ?? dug)
+                if (!_levels.ContainsKey(p) && Source(sea, p) > p.y) _levels.Add(p, 0f);
+        }
+
+        // WorldGrid centres are odd metres, including on the negative side of the origin.
+        internal static Vector3Int Centre(Vector3Int p) => new Vector3Int(p.x | 1, p.y | 1, p.z | 1);
+
+        internal bool Touches(Vector3Int p)
+        {
+            if (_levels.ContainsKey(p)) return true;
+            foreach (var face in Faces)
+                if (_levels.ContainsKey(p + face)) return true;
+            return false;
+        }
+
+        public float Depth(Vector3 position, float original = 0f) =>
+            _levels.TryGetValue(Vector3Int.FloorToInt(position), out float level) ? Math.Max(0, level - position.y) : original;
+
+        public bool Above(Vector3 centre) => _above.Contains(Vector3Int.RoundToInt(centre));
+
+        public float CellFill(Vector3 centre) =>
+            _fills.TryGetValue(Vector3Int.RoundToInt(centre), out float fill) ? fill : 0f;
+
+        public bool Surface(Vector3 p, out float level) =>
+            Shore.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)), out level);
+
+        public float MaxLevelIn(Vector3 min, Vector3 max, float level)
+        {
+            foreach (var pair in Shore)
+            {
+                var p = pair.Key;
+                if (p.x <= max.x && p.x + 1 > min.x && p.y <= max.z && p.y + 1 > min.z &&
+                    !float.IsNaN(pair.Value) && !(pair.Value <= level)) level = pair.Value;
+            }
+            return level;
+        }
+    }
+}

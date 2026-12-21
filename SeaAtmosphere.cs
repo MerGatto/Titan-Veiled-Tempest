@@ -132,15 +132,15 @@ namespace TitanVT
         /// a sea cell. Once something (digging, a drain) makes local cells there, they trade gas and heat with the
         /// colder sea every tick and never match the planet's air again: the game then keeps them forever, spreads
         /// new ones along the surface, and draws their pressure differences as endless wind and condensing fog.
-        /// The whole level field counts, the bank it reaches onto included: a pit mined there floods (see
-        /// SeaGrid.FillUnder) and needs the same layer over it.
         public static bool OverSea(Atmosphere atmosphere)
         {
             if (!Enabled || atmosphere == null || atmosphere.Mode != AtmosphereHelper.AtmosphereMode.World
                 || atmosphere.Room != null) return false;
             var centre = atmosphere.WorldGrid.Value.ToVector3();
+            // A 1 m channel can run through the half of the 2 m cell that misses its centre.
+            if (SeaLevel.Flood?.Above(centre) == true) return Fill(centre) <= 0f;
             float level = SeaLevel.At(centre);
-            return !float.IsNaN(level) && Fill(centre) <= 0f && centre.y - 1f < level + 2f;
+            return centre.y - 1f >= level && centre.y - 1f < level + 2f && level > SeaLevel.Ground(centre);
         }
 
         /// Share of the way back to the planet's air the layer over the sea goes per atmospherics tick. Enough to
