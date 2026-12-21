@@ -53,25 +53,30 @@ namespace TitanVT
         /// The answer only switches the glint once it has held for SunHoldFor seconds: near a ridge's edge, or with
         /// the camera bobbing, single checks flip back and forth, and the whole sea's glint flashed on and off.
         const float SunCheckEvery = 0.1f, SunHoldFor = 0.5f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
-        /// Near the camera the sea is see-through for a few metres. The game's terrain fog (AtmosphericScattering)
-        /// is an [ImageEffectOpaque] pass, so it never fogs transparent things: the far sea stays opaque and
-        /// fogged, and only triangles within ClearRadius m of the camera (their centre) use a transparent copy of
-        /// the material (premultiplied: reflections and glints stay, the dark body covers only ClearAlpha of what
-        /// lies below). The split is redone when the camera has moved ClearRedoAfter m.
-        /// Under the clear patch lie MurkLayers lit, translucent murk sheets, MurkStep m apart from MurkTop m
-        /// down, each hiding MurkAlpha of what lies below, and under them an opaque murk floor FloorDepth m down.
-        /// The seabed cuts through them, so the deeper it is the more of them cover it: sharp in the shallows,
-        /// gone below the floor. Being opaque, the floor is fogged like the far sea; toward the patch's edge (from
-        /// ClearFadeFrom of its radius) it rises to FloorEdgeDepth, hiding the unfogged sheets, so the patch meets
-        /// the far sea without a dark band. Lit (Standard), so the sun, the helmet light and lamps light them.
-        const float ClearRadius = 40f, ClearFadeFrom = 0.3f, ClearRedoAfter = 4f, ClearAlpha = 0.15f;
-        const int MurkLayers = 7;
-        const float MurkTop = 0.25f, MurkStep = 0.5f, MurkAlpha = 0.3f, FloorDepth = 3.75f, FloorEdgeDepth = 0.15f;
-        /// Colour of the murk in the light.
-        internal static readonly Color Murk = new Color(0.3f, 0.17f, 0.08f, 1f);
+        /// Near the camera the sea is see-through for a few metres. Only triangles within ClearRadius m of the
+        /// camera (their centre) use a transparent copy of the surface material (premultiplied: reflections and
+        /// glints stay, the dark body covers only ClearAlpha of what lies below); the far sea stays opaque. The
+        /// split is redone when the camera has moved ClearRedoAfter m.
+        /// Under the clear patch lie MurkLayers translucent murk sheets, MurkStep m apart from MurkTop m down,
+        /// each hiding MurkAlpha of what lies below, and under them an opaque murk floor FloorDepth m down. The
+        /// seabed cuts through them, so the deeper it is the more of them cover it: sharp in the shallows, gone
+        /// below the floor. Toward the patch's edge (from ClearFadeFrom of its radius) the floor rises to
+        /// FloorEdgeDepth, so at the edge the patch looks like the opaque sea around it.
+        /// The game's terrain fog (AtmosphericScattering) is an [ImageEffectOpaque] pass: it fogs what is drawn
+        /// in the opaque queues only. So the sheets are drawn there too (MurkQueue, with a forward-only lit alpha
+        /// shader: Standard would go to the deferred G-buffer and lose its blending), and get fogged with the
+        /// seabed or floor behind them. Lit, so the sun, the helmet light and lamps light the murk.
+        const float ClearRadius = 40f, ClearFadeFrom = 0.3f, ClearRedoAfter = 4f, ClearAlpha = 0.05f;
+        const int MurkLayers = 14;
+        const float MurkTop = 0.25f, MurkStep = 0.25f, MurkAlpha = 0.16f, FloorDepth = 3.75f, FloorEdgeDepth = 0.02f;
+        const int MurkQueue = (int)RenderQueue.AlphaTest;
+        /// How much the underside hides of what lies above the sea, seen from below.
+        const float UnderAlpha = 0.3f;
+        /// Colour of the murk in the light: dark, like the sea itself.
+        static readonly Color Murk = new Color(0.05f, 0.03f, 0.026f, 1f);
         const string MurkName = "TitanVT_MethaneMurk", FloorName = "TitanVT_MethaneFloor";
 
-        Material _material, _clearMaterial;
+        Material _material, _clearMaterial, _underMaterial;
         BentMesh _murk, _floor;
         /// All triangles of the top mesh (vertex indices), the flat centre of each, and the camera position the
         /// clear patch was split around (NaN: not yet).
@@ -135,16 +140,39 @@ namespace TitanVT
             under.SetParent(transform, false);
             _underFilter = under.GetComponent<MeshFilter>();
             _underRenderer = under.GetComponent<MeshRenderer>();
-            // See-through from below as well, so a swimmer sees out of the sea (MethaneTint murks the water only).
-            Setup(_underRenderer, _clearMaterial != null ? _clearMaterial : material, receiveShadows: false);
+            // See-through from below as well, so a swimmer sees what lies above the sea.
+            if (_clearMaterial != null)
+            {
+                _underMaterial = new Material(_clearMaterial) { name = "TitanVT_MethaneUnder" };
+                var u = Methane;
+                u.a = UnderAlpha;
+                _underMaterial.color = u;
+            }
+            Setup(_underRenderer, _underMaterial != null ? _underMaterial : material, receiveShadows: false);
 
-            var sheets = Matte("TitanVT_MethaneMurk", new Color(Murk.r, Murk.g, Murk.b, MurkAlpha), RenderQueue.Transparent);
+            var sheets = CreateMurkMaterial();
             var floor = Matte("TitanVT_MethaneFloor", Murk, null);
             if (_clearMaterial != null && sheets != null && floor != null)
             {
                 _murk = new BentMesh(transform, MurkName, sheets, receiveShadows: false);
                 _floor = new BentMesh(transform, FloorName, floor, receiveShadows: true);
             }
+        }
+
+        /// The murk sheets: lit, alpha-blended, forward only, in MurkQueue so the terrain fog covers them.
+        /// Without such a shader, Standard in the transparent queue: then unfogged.
+        static Material CreateMurkMaterial()
+        {
+            var colour = new Color(Murk.r, Murk.g, Murk.b, MurkAlpha);
+            foreach (var name in new[] { "Legacy Shaders/Transparent/Diffuse", "Transparent/Diffuse" })
+            {
+                var shader = Shader.Find(name);
+                if (shader == null) continue;
+                Debug.Log("[TitanVT] sea murk uses " + shader.name);
+                return new Material(shader) { name = MurkName, color = colour, renderQueue = MurkQueue };
+            }
+            Debug.Log("[TitanVT] no forward alpha shader for the sea murk, using Standard (not fogged)");
+            return Matte(MurkName, colour, RenderQueue.Transparent);
         }
 
         /// A matte Standard material: opaque (deferred, fogged) without a queue, else transparent in that queue.
@@ -244,7 +272,7 @@ namespace TitanVT
             if (show) Bend();
             if (show && _material != null && _material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
             if (show && _material != null) CheckSun(Time.deltaTime);
-            // Seen from below, the floor would wall in the underwater view: MethaneTint murks the water then.
+            // Seen from below, the floor would wall in the underwater view: under the sea only the tint shows.
             bool murk = show && _murk != null && !MethaneTint.Submerged(CameraController.CameraPosition);
             _murk?.Show(murk);
             _floor?.Show(murk);
@@ -373,7 +401,7 @@ namespace TitanVT
             float windSpeed = _wind * FullWind;   // m/s; offsets are in tiles
             _broadOffset = Wrap(_broadOffset + (BroadDrift * calm - windUv * (BroadWindShare * windSpeed / BroadTile)) * dt);
             _fineOffset = Wrap(_fineOffset + (FineDrift * calm - windUv * (FineWindShare * windSpeed / FineTile)) * dt);
-            foreach (var material in new[] { _material, _clearMaterial })
+            foreach (var material in new[] { _material, _clearMaterial, _underMaterial })
             {
                 if (material == null) continue;
                 material.SetTextureOffset("_MainTex", _broadOffset);
@@ -486,7 +514,9 @@ namespace TitanVT
                 }
                 foreach (int v in used)
                 {
-                    float edge = Mathf.InverseLerp(ClearFadeFrom * ClearRadius, ClearRadius, Vector3.Distance(_flat[v], from));
+                    // Up at the patch's outermost vertices (up to a cell past its triangles' centres), whichever
+                    // side of ClearRadius they are, so no gap opens toward the opaque sea.
+                    float edge = Mathf.InverseLerp(ClearFadeFrom * ClearRadius, ClearRadius - SeaLevel.Cell, Vector3.Distance(_flat[v], from));
                     float depth = Mathf.Lerp(FloorDepth, FloorEdgeDepth, Mathf.SmoothStep(0f, 1f, edge));
                     _floorVertices.Add(_flat[v] - new Vector3(0f, depth, 0f));
                 }
@@ -778,32 +808,16 @@ namespace TitanVT
         }
     }
 
-    /// Murky view while the camera is below the methane surface: camera-facing quads covering the view, in
-    /// matte, lit (Standard) murk, so the sun, the helmet light and lamps light the murk in front of them. The
-    /// first lies just beyond the near plane and tints everything, thicker the deeper the camera is. Behind it
-    /// ViewLayers more, ViewStep m apart, each hide ViewAlpha of what lies beyond them; the farthest, at
-    /// ViewLayers * ViewStep m, is opaque. Depth-tested against the scene, so the farther something is the more
-    /// of them cover it. Each quad is cut off at the sea's surface: only the water murks the view, and the land
-    /// and sky beyond the surface (seen through the see-through underside) stay in sight from shallow water.
-    /// (The game's fog cannot do this: deferred shading ignores Unity's fog.)
+    /// Murky red view while the camera is below the methane surface: an unlit, alpha-blended quad just
+    /// beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
-        const float SurfaceAlpha = 0.25f, DeepAlpha = 0.5f, DeepAt = 12f;
-        const int ViewLayers = 8;
-        const float ViewStep = 0.5f, ViewAlpha = 0.3f;
-        /// Quad normals lean this far toward the camera from straight up: lit by the sun from above, and by
-        /// the helmet light shining away from the camera.
-        const float FacingShare = 0.6f;
+        static readonly Color Murk = new Color(0.2f, 0.1f, 0.05f, 1f);
+        const float SurfaceAlpha = 0.6f, DeepAlpha = 0.88f, DeepAt = 12f;
 
         static MethaneTint _instance;
         MeshRenderer _renderer;
-        Material _far, _middle, _near;
-        Mesh _mesh;
-        readonly System.Collections.Generic.List<Vector3> _vertices = new System.Collections.Generic.List<Vector3>(),
-            _normals = new System.Collections.Generic.List<Vector3>(), _polygon = new System.Collections.Generic.List<Vector3>(),
-            _clipped = new System.Collections.Generic.List<Vector3>();
-        readonly System.Collections.Generic.List<int>[] _triangles =
-            { new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>() };
+        Material _material;
 
         /// True when a camera at this point sees the underwater view. Weather effects (storm haze, rain) hide
         /// exactly then: drawn after the tint, they would otherwise show through it. Not in a room (a seabed
@@ -814,7 +828,9 @@ namespace TitanVT
         public static void Ensure()
         {
             if (_instance != null) return;
-            var go = new GameObject("TitanVT_MethaneTint", typeof(MeshFilter), typeof(MeshRenderer));
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "TitanVT_MethaneTint";
+            Object.DestroyImmediate(go.GetComponent<Collider>());
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<MethaneTint>();
         }
@@ -822,24 +838,22 @@ namespace TitanVT
         void Awake()
         {
             _renderer = GetComponent<MeshRenderer>();
-            // Drawn after everything, farthest first: the order sets the queues.
-            _far = SeaSurface.Matte("TitanVT_MethaneTintFar", SeaSurface.Murk, RenderQueue.Overlay);
-            _middle = SeaSurface.Matte("TitanVT_MethaneTintMiddle", new Color(SeaSurface.Murk.r, SeaSurface.Murk.g, SeaSurface.Murk.b, ViewAlpha), RenderQueue.Overlay + 1);
-            _near = SeaSurface.Matte("TitanVT_MethaneTintNear", SeaSurface.Murk, RenderQueue.Overlay + 2);
-            if (_far == null)
+            // Unity objects: compare with ==, not ??, so a destroyed/missing shader counts as null.
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("UI/Default");
+            if (shader == null)
             {
-                Debug.LogWarning("[TitanVT] no Standard shader found, no underwater murk");
+                Debug.LogWarning("[TitanVT] no unlit transparent shader found, no underwater tint");
                 enabled = false;
                 _renderer.enabled = false;
                 return;
             }
-            _renderer.sharedMaterials = new[] { _far, _middle, _near };
+            Debug.Log("[TitanVT] underwater tint uses " + shader.name);
+            _material = new Material(shader) { name = "TitanVT_MethaneTint", renderQueue = 4000 };
+            _renderer.sharedMaterial = _material;
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
             _renderer.enabled = false;
-            _mesh = new Mesh { name = "TitanVT_MethaneTint" };
-            _mesh.MarkDynamic();
-            GetComponent<MeshFilter>().sharedMesh = _mesh;
         }
 
         void LateUpdate()
@@ -850,74 +864,24 @@ namespace TitanVT
             {
                 depth = SeaLevel.Depth(cam.transform.position);
             }
-            float level = cam != null ? SeaLevel.At(cam.transform.position) : float.NaN;
-            if (depth <= 0 || float.IsNaN(level))
+            if (depth <= 0)
             {
                 _renderer.enabled = false;
                 return;
             }
 
-            // World-space quads, at the origin's transform; quad 0 just past the near plane.
+            // Cover the whole view just past the near plane.
             var t = cam.transform;
-            transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            transform.localScale = Vector3.one;
+            float d = cam.nearClipPlane * 1.5f;
+            float h = 2.2f * d * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            transform.SetPositionAndRotation(t.position + t.forward * d, t.rotation);
+            transform.localScale = new Vector3(h * cam.aspect, h, 1);
             gameObject.layer = cam.gameObject.layer;
-            var normal = (Vector3.up * (1f - FacingShare) - t.forward * FacingShare).normalized;
-            float tan = 1.1f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            _vertices.Clear();
-            _normals.Clear();
-            foreach (var list in _triangles) list.Clear();
-            for (int q = ViewLayers; q >= 0; q--)
-            {
-                float d = q == 0 ? cam.nearClipPlane * 1.5f : Mathf.Min(q * ViewStep, cam.farClipPlane * 0.9f);
-                float h = d * tan, w = h * cam.aspect;
-                var centre = t.position + t.forward * d;
-                _polygon.Clear();
-                // Clockwise as seen from the camera: the front faces it.
-                _polygon.Add(centre - t.right * w - t.up * h);
-                _polygon.Add(centre - t.right * w + t.up * h);
-                _polygon.Add(centre + t.right * w + t.up * h);
-                _polygon.Add(centre + t.right * w - t.up * h);
-                ClipBelow(_polygon, level, _clipped);
-                if (_clipped.Count < 3) continue;
-                var triangles = _triangles[q == ViewLayers ? 0 : q == 0 ? 2 : 1];
-                int first = _vertices.Count;
-                foreach (var v in _clipped)
-                {
-                    _vertices.Add(v);
-                    _normals.Add(normal);
-                }
-                for (int i = 1; i + 1 < _clipped.Count; i++)
-                {
-                    triangles.Add(first);
-                    triangles.Add(first + i);
-                    triangles.Add(first + i + 1);
-                }
-            }
-            _mesh.Clear();
-            _mesh.SetVertices(_vertices);
-            _mesh.SetNormals(_normals);
-            _mesh.subMeshCount = 3;
-            for (int i = 0; i < 3; i++) _mesh.SetTriangles(_triangles[i], i, false);
-            _mesh.bounds = new Bounds(t.position, Vector3.one * 1e4f);
 
-            var c = SeaSurface.Murk;
+            var c = Murk;
             c.a = Mathf.Lerp(SurfaceAlpha, DeepAlpha, depth / DeepAt);
-            _near.color = c;
+            _material.color = c;
             _renderer.enabled = true;
-        }
-
-        /// The part of a convex polygon at or below height level (Sutherland-Hodgman, one plane).
-        static void ClipBelow(System.Collections.Generic.List<Vector3> polygon, float level, System.Collections.Generic.List<Vector3> result)
-        {
-            result.Clear();
-            for (int i = 0; i < polygon.Count; i++)
-            {
-                Vector3 a = polygon[i], b = polygon[(i + 1) % polygon.Count];
-                bool aIn = a.y <= level, bIn = b.y <= level;
-                if (aIn) result.Add(a);
-                if (aIn != bIn) result.Add(Vector3.Lerp(a, b, (level - a.y) / (b.y - a.y)));
-            }
         }
     }
 
