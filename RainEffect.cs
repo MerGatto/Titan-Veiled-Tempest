@@ -59,13 +59,10 @@ namespace TitanVT
         // The overlay starts from an empty depth buffer, so on its own it would draw drops over terrain and
         // walls in front of them (e.g. rain falling above a tunnel's ceiling). The main camera's depth is
         // copied each frame and the drop shader's soft-particle test fades out drops behind it.
-        private static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
+        internal static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
         private const float DepthFadeSharpness = 10f;   // 1/m: a drop 10 cm behind the ground is gone
         private Material _rainMaterial;
         private Material _splashMaterial;
-        private RenderTexture _depthCopy;
-        private UnityEngine.Rendering.CommandBuffer _depthCopyCommands;
-        private Camera _depthCopyCamera;
 
         // Indoors the overlay can't be used: it has no depth from the main camera, so drops would be drawn
         // over walls. There the main camera draws the rain (depth-tested, so it shows through open doors
@@ -201,67 +198,66 @@ namespace TitanVT
         }
 
         /// <summary>
-        /// While the overlay draws the rain, copies the main camera's depth texture (after its transparents,
-        /// while the texture still exists) into our own texture and has the drop materials fade out drops
-        /// behind it. The materials get the copy as their own _CameraDepthTexture, which wins over whatever
-        /// the overlay camera binds globally.
+        /// While the overlay draws the rain, has the drop materials fade out drops behind the main camera's
+        /// depth. RainDepthGrab copies that depth during the main camera's image effects (where the storm
+        /// haze reads it too); a command buffer on the overlay binds the copy as _CameraDepthTexture right
+        /// before the drops are drawn, replacing whatever the overlay camera bound under that name. The fade
+        /// is only on while the copy works, so if it ever fails the rain is drawn as it was without it.
         /// </summary>
         private void UpdateDepthTest(Camera main, bool on)
         {
-            const UnityEngine.Rendering.CameraEvent copyEvent = UnityEngine.Rendering.CameraEvent.AfterForwardAlpha;
-            if (!on || main != _depthCopyCamera)
+            if (!on || main == null || _overlayCamera == null)
             {
-                if (_depthCopyCamera != null && _depthCopyCommands != null)
-                    _depthCopyCamera.RemoveCommandBuffer(copyEvent, _depthCopyCommands);
-                _depthCopyCamera = null;
+                if (_depthGrab != null)
+                    _depthGrab.enabled = false;
                 SetDepthFade(false);
-            }
-            if (!on || main == null)
                 return;
+            }
 
             main.depthTextureMode |= DepthTextureMode.Depth;
-            int width = Mathf.Max(1, main.pixelWidth), height = Mathf.Max(1, main.pixelHeight);
-            if (_depthCopy == null || _depthCopy.width != width || _depthCopy.height != height)
+            if (_depthGrab == null || _depthGrab.gameObject != main.gameObject)
             {
-                if (_depthCopyCamera != null)
-                    _depthCopyCamera.RemoveCommandBuffer(copyEvent, _depthCopyCommands);
-                _depthCopyCamera = null;
-                if (_depthCopy != null)
-                {
-                    _depthCopy.Release();
-                    Destroy(_depthCopy);
-                }
-                _depthCopy = new RenderTexture(width, height, 0, RenderTextureFormat.RFloat)
-                {
-                    name = "TitanVT_RainDepth",
-                    filterMode = FilterMode.Point,
-                    useMipMap = false,
-                };
-                _depthCopy.Create();
-                // Start out at "far everywhere", so if the copy ever fails the drops are all drawn, not hidden.
-                RenderTexture previous = RenderTexture.active;
-                RenderTexture.active = _depthCopy;
-                GL.Clear(false, true, SystemInfo.usesReversedZBuffer ? Color.black : Color.white);
-                RenderTexture.active = previous;
-                _depthCopyCommands?.Release();
-                _depthCopyCommands = new UnityEngine.Rendering.CommandBuffer { name = "TitanVT rain depth copy" };
-                // BuiltinRenderTextureType.Depth, not the _CameraDepthTexture id: the game renders deferred,
-                // where the depth texture is not a temporary texture by that name and the Blit finds nothing.
-                _depthCopyCommands.Blit(UnityEngine.Rendering.BuiltinRenderTextureType.Depth, _depthCopy);
-                // Put the camera's own target back for whatever it draws next (image effects).
-                _depthCopyCommands.SetRenderTarget(UnityEngine.Rendering.BuiltinRenderTextureType.CameraTarget);
+                if (_depthGrab != null)
+                    Destroy(_depthGrab);
+                _depthGrab = main.gameObject.AddComponent<RainDepthGrab>();
             }
-            if (_depthCopyCamera == null)
+            _depthGrab.enabled = true;
+
+            RenderTexture depth = _depthGrab.Target;
+            if (depth != null && (_depthBindCamera != _overlayCamera || _depthBindTarget != depth))
             {
-                main.AddCommandBuffer(copyEvent, _depthCopyCommands);
-                _depthCopyCamera = main;
+                if (_depthBindCamera != null && _depthBindCommands != null)
+                    _depthBindCamera.RemoveCommandBuffer(DepthBindEvent, _depthBindCommands);
+                _depthBindCommands?.Release();
+                _depthBindCommands = new UnityEngine.Rendering.CommandBuffer { name = "TitanVT rain depth bind" };
+                _depthBindCommands.SetGlobalTexture(CameraDepthTextureId, depth);
+                _overlayCamera.AddCommandBuffer(DepthBindEvent, _depthBindCommands);
+                _depthBindCamera = _overlayCamera;
+                _depthBindTarget = depth;
                 Debug.Log("[TitanVT] RainEffect: depth-testing the overlay rain against the main camera's depth.");
             }
-            SetDepthFade(true);
+
+            // Copied this frame or the last (this runs before the frame is rendered).
+            bool copied = depth != null && _depthGrab.LastCopyFrame >= Time.frameCount - 2;
+            SetDepthFade(copied);
         }
+
+        private const UnityEngine.Rendering.CameraEvent DepthBindEvent = UnityEngine.Rendering.CameraEvent.BeforeForwardAlpha;
+        private RainDepthGrab _depthGrab;
+        private UnityEngine.Rendering.CommandBuffer _depthBindCommands;
+        private Camera _depthBindCamera;
+        private RenderTexture _depthBindTarget;
+        private bool _depthFadeOn;
+        private RenderTexture _depthFadeTarget;
 
         private void SetDepthFade(bool on)
         {
+            // The target is recreated when the screen size changes, so compare it too.
+            RenderTexture depth = on ? _depthGrab.Target : null;
+            if (on == _depthFadeOn && depth == _depthFadeTarget)
+                return;
+            _depthFadeOn = on;
+            _depthFadeTarget = depth;
             foreach (Material material in new[] { _rainMaterial, _splashMaterial })
             {
                 if (material == null)
@@ -269,7 +265,7 @@ namespace TitanVT
                 // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses _FADING_ON.
                 SetKeyword(material, "SOFTPARTICLES_ON", on);
                 SetKeyword(material, "_FADING_ON", on);
-                material.SetTexture(CameraDepthTextureId, on ? _depthCopy : null);
+                material.SetTexture(CameraDepthTextureId, depth);
             }
         }
 
@@ -283,13 +279,11 @@ namespace TitanVT
 
         private void OnDestroy()
         {
-            UpdateDepthTest(null, false);
-            _depthCopyCommands?.Release();
-            if (_depthCopy != null)
-            {
-                _depthCopy.Release();
-                Destroy(_depthCopy);
-            }
+            if (_depthBindCamera != null && _depthBindCommands != null)
+                _depthBindCamera.RemoveCommandBuffer(DepthBindEvent, _depthBindCommands);
+            _depthBindCommands?.Release();
+            if (_depthGrab != null)
+                Destroy(_depthGrab);
         }
 
         private static int FindRainLayer(Camera main)
@@ -692,4 +686,56 @@ namespace TitanVT
             return texture;
         }
     }
-}
+
+    /// <summary>
+    /// On the main camera: copies its depth texture into Target during its image effects, the one point
+    /// where the deferred camera's _CameraDepthTexture is certain to be bound (the storm haze reads it there).
+    /// RainEffect enables it only while the overlay camera draws the rain.
+    /// </summary>
+    public class RainDepthGrab : MonoBehaviour
+    {
+        public RenderTexture Target { get; private set; }
+        public int LastCopyFrame { get; private set; } = -10;
+        private bool _reportedMissing;
+
+        private void OnRenderImage(RenderTexture source, RenderTexture destination)
+        {
+            Texture depth = Shader.GetGlobalTexture(RainEffect.CameraDepthTextureId);
+            if (depth != null)
+            {
+                if (Target == null || Target.width != source.width || Target.height != source.height)
+                    CreateTarget(source.width, source.height);
+                Graphics.Blit(depth, Target);
+                LastCopyFrame = Time.frameCount;
+            }
+            else if (!_reportedMissing)
+            {
+                _reportedMissing = true;
+                Debug.LogWarning("[TitanVT] RainEffect: the main camera has no depth texture, rain is not depth-tested.");
+            }
+            Graphics.Blit(source, destination);
+        }
+
+        private void CreateTarget(int width, int height)
+        {
+            ReleaseTarget();
+            Target = new RenderTexture(width, height, 0, RenderTextureFormat.RFloat)
+            {
+                name = "TitanVT_RainDepth",
+                filterMode = FilterMode.Point,
+                useMipMap = false,
+            };
+            Target.Create();
+        }
+
+        private void ReleaseTarget()
+        {
+            if (Target == null)
+                return;
+            Target.Release();
+            Destroy(Target);
+            Target = null;
+        }
+
+        private void OnDestroy() => ReleaseTarget();
+    }}
