@@ -34,8 +34,7 @@
       "command": "dotnet",
       "args": [
         "build",
-        "TitanVeiledTempest.csproj",
-        "-p:SolutionDir=${workspaceFolder}\\"
+        "TitanVeiledTempest.csproj"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
