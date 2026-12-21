@@ -241,7 +241,14 @@ namespace TitanVT
             bool murk = show && _murkMaterial != null && _murkFilter.sharedMesh != null && _murkFilter.sharedMesh.vertexCount > 0 &&
                         !MethaneTint.Submerged(CameraController.CameraPosition);
             _murkRenderer.enabled = murk;
-            if (murk) _murkMaterial.color = Murk * Daylight();
+            if (murk) _murkMaterial.color = Dimmed(Murk);
+        }
+
+        /// c with its colour (not its alpha) scaled by Daylight.
+        internal static Color Dimmed(Color c)
+        {
+            float day = Daylight();
+            return new Color(c.r * day, c.g * day, c.b * day, c.a);
         }
 
         /// How lit the murk is: MurkNight at night, 1 with a strong sun high in the sky.
@@ -740,16 +747,25 @@ namespace TitanVT
         }
     }
 
-    /// Murky red view while the camera is below the methane surface: an unlit, alpha-blended quad just
-    /// beyond the main camera's near plane, thicker the deeper the camera is.
+    /// Murky red view while the camera is below the methane surface: an unlit, alpha-blended mesh on the main
+    /// camera, of camera-facing quads covering the view. The first lies just beyond the near plane and tints
+    /// everything, thicker the deeper the camera is. Behind it ViewLayers more, ViewStep m apart, each hide
+    /// ViewAlpha of what lies beyond them; the farthest, at ViewLayers * ViewStep m, is opaque. Depth-tested
+    /// against the scene, so the farther something is the more of them cover it: seen clearly up close, gone
+    /// in the murk a few metres away. (The game's fog cannot do this: deferred shading ignores Unity's fog.)
     public class MethaneTint : MonoBehaviour
     {
         static readonly Color Murk = new Color(0.2f, 0.1f, 0.05f, 1f);
-        const float SurfaceAlpha = 0.6f, DeepAlpha = 0.88f, DeepAt = 12f;
+        const float SurfaceAlpha = 0.25f, DeepAlpha = 0.5f, DeepAt = 12f;
+        const int ViewLayers = 8;
+        const float ViewStep = 0.5f, ViewAlpha = 0.3f;
 
         static MethaneTint _instance;
         MeshRenderer _renderer;
         Material _material;
+        Mesh _mesh;
+        readonly Vector3[] _vertices = new Vector3[4 * (ViewLayers + 1)];
+        readonly Color32[] _colours = new Color32[4 * (ViewLayers + 1)];
 
         /// True when a camera at this point sees the underwater view. Weather effects (storm haze, rain) hide
         /// exactly then: drawn after the tint, they would otherwise show through it. Not in a room (a seabed
@@ -760,9 +776,7 @@ namespace TitanVT
         public static void Ensure()
         {
             if (_instance != null) return;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "TitanVT_MethaneTint";
-            Object.DestroyImmediate(go.GetComponent<Collider>());
+            var go = new GameObject("TitanVT_MethaneTint", typeof(MeshFilter), typeof(MeshRenderer));
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<MethaneTint>();
         }
@@ -786,6 +800,22 @@ namespace TitanVT
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
             _renderer.enabled = false;
+
+            _mesh = new Mesh { name = "TitanVT_MethaneTint" };
+            _mesh.MarkDynamic();
+            var triangles = new int[6 * (ViewLayers + 1)];
+            for (int q = 0; q <= ViewLayers; q++)
+            {
+                int v = 4 * q, t = 6 * q;
+                triangles[t] = v; triangles[t + 1] = v + 1; triangles[t + 2] = v + 2;
+                triangles[t + 3] = v; triangles[t + 4] = v + 2; triangles[t + 5] = v + 3;
+                float alpha = q == ViewLayers ? 1f : ViewAlpha;
+                for (int c = 0; c < 4; c++) _colours[v + c] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+            _mesh.vertices = _vertices;
+            _mesh.colors32 = _colours;
+            _mesh.triangles = triangles;
+            GetComponent<MeshFilter>().sharedMesh = _mesh;
         }
 
         void LateUpdate()
@@ -802,17 +832,30 @@ namespace TitanVT
                 return;
             }
 
-            // Cover the whole view just past the near plane.
+            // On the camera; quad 0 just past the near plane, the others ViewStep apart, each covering the view.
             var t = cam.transform;
-            float d = cam.nearClipPlane * 1.5f;
-            float h = 2.2f * d * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            transform.SetPositionAndRotation(t.position + t.forward * d, t.rotation);
-            transform.localScale = new Vector3(h * cam.aspect, h, 1);
+            transform.SetPositionAndRotation(t.position, t.rotation);
+            transform.localScale = Vector3.one;
             gameObject.layer = cam.gameObject.layer;
+            float tan = 1.1f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            for (int q = 0; q <= ViewLayers; q++)
+            {
+                float d = q == 0 ? cam.nearClipPlane * 1.5f : Mathf.Min(q * ViewStep, cam.farClipPlane * 0.9f);
+                float h = d * tan, w = h * cam.aspect;
+                int v = 4 * q;
+                _vertices[v] = new Vector3(-w, -h, d);
+                _vertices[v + 1] = new Vector3(-w, h, d);
+                _vertices[v + 2] = new Vector3(w, h, d);
+                _vertices[v + 3] = new Vector3(w, -h, d);
+            }
+            byte tint = (byte)Mathf.RoundToInt(Mathf.Lerp(SurfaceAlpha, DeepAlpha, depth / DeepAt) * 255f);
+            for (int c = 0; c < 4; c++) _colours[c].a = tint;
+            _mesh.vertices = _vertices;
+            _mesh.colors32 = _colours;
+            // Always drawn while submerged, wherever the camera's mesh bounds would put it.
+            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e4f);
 
-            var c = Murk;
-            c.a = Mathf.Lerp(SurfaceAlpha, DeepAlpha, depth / DeepAt);
-            _material.color = c;
+            _material.color = SeaSurface.Dimmed(Murk);
             _renderer.enabled = true;
         }
     }
