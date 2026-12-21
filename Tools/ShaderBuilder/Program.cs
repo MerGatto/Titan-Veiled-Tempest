@@ -1,11 +1,11 @@
 using System.Diagnostics;
 
 const string version = "2022.3.7f1";
-const string bundle = "searefraction.bundle";
+const string bundle = "shaders.bundle";
 
 if (args is not ([] or ["--unity", _]))
 {
-    Console.Error.WriteLine("Usage: SeaRefraction [--unity <path to Unity.exe>]");
+    Console.Error.WriteLine("Usage: ShaderBuilder [--unity <path to Unity.exe>]");
     return 1;
 }
 
@@ -18,8 +18,8 @@ if (!File.Exists(unity))
     return 1;
 }
 
-// dotnet run starts in Tools/SeaRefraction. Keep Unity's generated files under the repository's obj.
-var project = Path.GetFullPath("../../obj/SeaShader");
+// dotnet run starts in Tools/ShaderBuilder. Keep Unity's generated files under the repository's obj.
+var project = Path.GetFullPath("../../obj/ShaderBuilder");
 var assets = Path.Combine(project, "Assets");
 Directory.CreateDirectory(Path.Combine(assets, "Editor"));
 Directory.CreateDirectory(Path.Combine(project, "Packages"));
@@ -33,7 +33,7 @@ foreach (var shader in new[] { "SeaRefraction.shader", "Rain.shader" })
     File.Copy(shader, Path.Combine(assets, shader), true);
     File.Copy(shader + ".meta", Path.Combine(assets, shader + ".meta"), true);
 }
-File.Copy("BuildSeaRefraction.cs", Path.Combine(assets, "Editor", "BuildSeaRefraction.cs"), true);
+File.Copy("BuildShaders.cs", Path.Combine(assets, "Editor", "BuildShaders.cs"), true);
 
 var log = Path.Combine(project, "Build.log");
 Console.WriteLine($"Building {bundle} with {unity}");
@@ -43,7 +43,7 @@ using var editor = Process.Start(new ProcessStartInfo(unity)
     CreateNoWindow = true,
     WindowStyle = ProcessWindowStyle.Hidden,
     ArgumentList = { "-batchmode", "-quit", "-projectPath", project, "-logFile", log,
-                     "-executeMethod", "BuildSeaRefraction.Build" }
+                     "-executeMethod", "BuildShaders.Build" }
 })!;
 editor.WaitForExit();
 if (editor.ExitCode != 0)

@@ -38,7 +38,7 @@
         <None Remove=".claude\**" />
     </ItemGroup>
     <ItemGroup>
-        <EmbeddedResource Include="Tools\SeaRefraction\searefraction.bundle" LogicalName="TitanVT.SeaRefraction" />
+        <EmbeddedResource Include="Tools\ShaderBuilder\shaders.bundle" LogicalName="TitanVT.Shaders" />
         <_CopyItemsGameData Include="$(ProjectDir)\GameData\**\*.*" />
         <_CopyItemsAbout Include="$(ProjectDir)\About\**\*.*" />
     </ItemGroup>

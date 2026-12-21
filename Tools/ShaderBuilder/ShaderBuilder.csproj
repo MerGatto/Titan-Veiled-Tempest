@@ -8,6 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Unity compiles this script inside the temporary editor project. -->
-    <Compile Remove="BuildSeaRefraction.cs" />
+    <Compile Remove="BuildShaders.cs" />
   </ItemGroup>
 </Project>

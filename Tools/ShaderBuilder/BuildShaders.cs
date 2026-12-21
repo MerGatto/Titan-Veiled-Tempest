@@ -1,14 +1,14 @@
 using System.IO;
 using UnityEditor;
 
-public static class BuildSeaRefraction
+public static class BuildShaders
 {
     public static void Build()
     {
         Directory.CreateDirectory("Bundles");
         var bundle = new AssetBundleBuild
         {
-            assetBundleName = "searefraction.bundle",
+            assetBundleName = "shaders.bundle",
             assetNames = new[] { "Assets/SeaRefraction.shader", "Assets/Rain.shader" }
         };
         var result = BuildPipeline.BuildAssetBundles("Bundles", new[] { bundle },
