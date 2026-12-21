@@ -47,3 +47,7 @@ Commit only to the session's branch. Never commit directly to `main`. Don't use 
    Always use `git branch -d`, never `-D`: it refuses a branch that is not merged. Only remove the session's own worktree and branch, never ones the user or other sessions made.
 
 Don't push unless the user asks.
+
+## Deploying
+
+Building `TitanVeiledTempest.csproj` copies the mod (DLL, `About`, `GameData`) into the Stationeers mods folder, so every build is a deploy. Whenever a change was deployed, say so plainly in the final message: that it is deployed, which build/branch it came from, and that a running game must be restarted to load it. If a change was not deployed (only committed, or the build failed), say that too.
