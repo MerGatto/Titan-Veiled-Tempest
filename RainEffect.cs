@@ -238,9 +238,16 @@ namespace TitanVT
                     useMipMap = false,
                 };
                 _depthCopy.Create();
+                // Start out at "far everywhere", so if the copy ever fails the drops are all drawn, not hidden.
+                RenderTexture previous = RenderTexture.active;
+                RenderTexture.active = _depthCopy;
+                GL.Clear(false, true, SystemInfo.usesReversedZBuffer ? Color.black : Color.white);
+                RenderTexture.active = previous;
                 _depthCopyCommands?.Release();
                 _depthCopyCommands = new UnityEngine.Rendering.CommandBuffer { name = "TitanVT rain depth copy" };
-                _depthCopyCommands.Blit(new UnityEngine.Rendering.RenderTargetIdentifier(CameraDepthTextureId), _depthCopy);
+                // BuiltinRenderTextureType.Depth, not the _CameraDepthTexture id: the game renders deferred,
+                // where the depth texture is not a temporary texture by that name and the Blit finds nothing.
+                _depthCopyCommands.Blit(UnityEngine.Rendering.BuiltinRenderTextureType.Depth, _depthCopy);
                 // Put the camera's own target back for whatever it draws next (image effects).
                 _depthCopyCommands.SetRenderTarget(UnityEngine.Rendering.BuiltinRenderTextureType.CameraTarget);
             }
