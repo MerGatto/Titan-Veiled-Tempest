@@ -40,6 +40,9 @@ namespace TitanVT
         // Shared distance in metres. Keep sub-frame precision through long sessions.
         double _travel;
         readonly float[] _heights = new float[Width * Width];
+        readonly float[] _fade = new float[Width * Width];
+        Vector3 _fadeFrom;
+        bool _fadeValid;
 
         public readonly Vector3[] Flat;
         public ArraySegment<int> Triangles => new ArraySegment<int>(_top, 0, _indexCount);
@@ -104,6 +107,7 @@ namespace TitanVT
             if (wasActive) Slide((_centreX - oldX) * Steps, (_centreZ - oldZ) * Steps);
             else Array.Clear(_normal, CoarseCount, Width * Width);
             Array.Clear(_heights, 0, _heights.Length);
+            _fadeValid = false;
             RefinePatch();
             return true;
         }
@@ -332,8 +336,11 @@ namespace TitanVT
             WaveA = new Vector4(ax, az, phaseA, amplitude * 0.65f);
             WaveB = new Vector4(bx, bz, phaseB, amplitude * 0.35f);
             if (!Active) return;
+            // The fade follows the camera, independent of wave motion and wind direction.
+            bool moved = !_fadeValid || !_fadeFrom.Equals(eye);
+            _fadeFrom = eye;
+            _fadeValid = true;
             // sin(k.p - phase) and its derivative by angle subtraction.
-            float reach2 = _reach * _reach;
             float sinA = Mathf.Sin(phaseA), cosA = Mathf.Cos(phaseA);
             float sinB = Mathf.Sin(phaseB), cosB = Mathf.Cos(phaseB);
             for (int i = CoarseCount; i < Flat.Length; i++)
@@ -341,18 +348,11 @@ namespace TitanVT
                 Vector3 n = _normal[i], p = Flat[i];
                 if (n.y == 0) continue;
                 int j = i - CoarseCount;
-                float x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z;
-                float distance2 = x * x + y * y + z * z;
+                if (moved) _fade[j] = Fade(p, eye);
+                float fade = _fade[j];
                 float h = 0;
-                if (distance2 < reach2)
+                if (fade > 0)
                 {
-                    // Taper to zero before the nearest possible join with the coarse mesh.
-                    float distance = Mathf.Sqrt(distance2);
-                    float fade = Mathf.SmoothStep(0, 1, (_reach - distance) / (2 * _cell));
-                    // Keep the triangle under a swimmer's eyes at simulation level so the
-                    // waterline matches the underwater tint. Its longest side is sqrt(2) m.
-                    if (distance < 2.5f)
-                        fade *= Mathf.SmoothStep(0, 1, Mathf.Max(distance - 1.5f, Mathf.Abs(y) - MaxHeight));
                     // Most newly exposed vertices are still outside the fade. Cache their
                     // spatial terms only when needed. A sine/cosine pair is never both zero.
                     Vector4 w = _angles[j];
@@ -374,6 +374,21 @@ namespace TitanVT
                 float inv = 1f / Mathf.Sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
                 normals[i] = new Vector3(n.x * inv, n.y * inv, n.z * inv);
             }
+        }
+
+        float Fade(Vector3 p, Vector3 eye)
+        {
+            float x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z;
+            float distance2 = x * x + y * y + z * z;
+            // Taper to zero before the nearest possible join with the coarse mesh.
+            if (distance2 >= _reach * _reach) return 0f;
+            float distance = Mathf.Sqrt(distance2);
+            float fade = Mathf.SmoothStep(0, 1, (_reach - distance) / (2 * _cell));
+            // Keep the triangle under a swimmer's eyes at simulation level so the
+            // waterline matches the underwater tint. Its longest side is sqrt(2) m.
+            if (distance < 2.5f)
+                fade *= Mathf.SmoothStep(0, 1, Mathf.Max(distance - 1.5f, Mathf.Abs(y) - MaxHeight));
+            return fade;
         }
 
         /// Sample the two drawn triangles in a fine cell for rain splashes. Called only

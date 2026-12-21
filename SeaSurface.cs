@@ -396,7 +396,7 @@ namespace TitanVT
 
         /// The terrain shader bends the world down with distance from the camera (TerrainSettings Curvature,
         /// ~215 m at 2 km for 0.25), so a flat sea would hang above the distant horizon. Bend the sea the same
-        /// way, with the game's own formula (as it does for distant light flares), whenever the camera moves.
+        /// way whenever the camera moves.
         void Bend(float dt)
         {
             TerrainCurvature.Refresh();
@@ -412,7 +412,7 @@ namespace TitanVT
             {
                 _bentFrom = from;
                 _bentProbe = probe;
-                for (int i = 0; i < count; i++) _bent[i] = TerrainCurvature.Curve(_waves.Flat[i], from);
+                BendVertices(_waves.Flat, _bent, count, from);
                 System.Array.Copy(_bent, _positions, _waves.CoarseCount);
             }
             _waves.Advance(dt, _wind, from, _bent, _positions, _normals);
@@ -432,11 +432,12 @@ namespace TitanVT
                 top.SetVertexBufferData(_positions, first, first, count - first);
                 under.SetVertexBufferData(_positions, first, first, count - first);
             }
-            first = _drawnTurn != _waves.UvTurn ? 0 : _waves.CoarseCount;
+            bool turned = _drawnTurn != _waves.UvTurn;
+            first = turned ? 0 : _waves.CoarseCount;
             if (first < count)
             {
                 _drawnTurn = _waves.UvTurn;
-                Shade(first, count);
+                Shade(first, count, changed || turned);
                 top.SetVertexBufferData(_above, first, first, count - first, 1);
                 under.SetVertexBufferData(_below, first, first, count - first, 1);
             }
@@ -444,6 +445,51 @@ namespace TitanVT
             {
                 SetIndices(top, _waves.Triangles);
                 SetIndices(under, _waves.Underside);
+            }
+        }
+
+        // TerrainCurvature.Curve also supplies the orbital view's horizontal shift. Read
+        // the shader parameters once per batch instead of calling Curve for every vertex.
+        static void BendVertices(Vector3[] flat, Vector3[] bent, int count, Vector3 eye)
+        {
+            var curve = new Curvature
+            {
+                Origin = TerrainCurvature.Curve(Vector3.zero, eye),
+                Start = Shader.GetGlobalFloat("_GlobalSphereStart"),
+                Amount = Shader.GetGlobalFloat("_GlobalSphereAmount"),
+                FoldStart = Shader.GetGlobalFloat("_GlobalSphereFoldStart"),
+                Fold = Shader.GetGlobalFloat("_GlobalSphereFold"),
+                Lift = Shader.GetGlobalFloat("_GlobalSphereLift"),
+            };
+            curve.Apply(flat, bent, count, eye);
+
+            // Keep the game's path if a future terrain shader changes the projection.
+            if (bent[0] == TerrainCurvature.Curve(flat[0], eye) &&
+                bent[count / 2] == TerrainCurvature.Curve(flat[count / 2], eye)) return;
+            for (int i = 0; i < count; i++) bent[i] = TerrainCurvature.Curve(flat[i], eye);
+        }
+
+        internal struct Curvature
+        {
+            public Vector3 Origin;
+            public float Start, Amount, FoldStart, Fold, Lift;
+
+            public void Apply(Vector3[] flat, Vector3[] bent, int count, Vector3 eye)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    ref Vector3 p = ref flat[i];
+                    float x = p.x + Origin.x, z = p.z + Origin.z;
+                    float dx = x - eye.x, dz = z - eye.z;
+                    float distance = Mathf.Sqrt(dx * dx + dz * dz);
+                    float bend = distance > Start ? (distance - Start) * Amount : 0f;
+                    float fold = distance > FoldStart ? (distance - FoldStart) * Fold : 0f;
+                    float drop = bend * bend * 0.001f + fold * fold * 0.001f - Lift;
+                    ref Vector3 result = ref bent[i];
+                    result.x = x;
+                    result.y = p.y - drop;
+                    result.z = z;
+                }
             }
         }
 
@@ -463,21 +509,30 @@ namespace TitanVT
 
         // UVs in world metres. The tangent follows increasing U up the face of the wave.
         // Reverse both the normal and the handedness underneath to keep V pointing the same way.
-        void Shade(int first, int count)
+        void Shade(int first, int count, bool refreshUv)
         {
             float r = _waves.UvTurn * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
             for (int i = first; i < count; i++)
             {
-                Vector3 p = _waves.Flat[i], n = _normals[i];
+                Vector3 n = _normals[i];
                 if (n.y == 0) continue;
+                ref Shading above = ref _above[i];
+                ref Shading below = ref _below[i];
+                // World UVs only change on a grid shift or a wind turn. Beyond the fade
+                // even the normal stays fixed, so the entire shading record can stay.
+                if (refreshUv)
+                {
+                    Vector3 p = _waves.Flat[i];
+                    above.Uv = below.Uv = new Vector2(c * p.x - s * p.z, s * p.x + c * p.z);
+                }
+                else if (above.Normal.Equals(n)) continue;
                 float slope = s * n.z - c * n.x;
                 float inv = 1f / Mathf.Sqrt(n.y * n.y + slope * slope);
                 float tx = c * n.y * inv, ty = slope * inv, tz = -s * n.y * inv;
-                _above[i].Uv = _below[i].Uv = new Vector2(c * p.x - s * p.z, s * p.x + c * p.z);
-                _above[i].Normal = n;
-                _below[i].Normal = -n;
-                _above[i].Tangent = new Vector4(tx, ty, tz, -1);
-                _below[i].Tangent = new Vector4(tx, ty, tz, 1);
+                above.Normal = n;
+                below.Normal = -n;
+                above.Tangent = new Vector4(tx, ty, tz, -1);
+                below.Tangent = new Vector4(tx, ty, tz, 1);
             }
         }
 

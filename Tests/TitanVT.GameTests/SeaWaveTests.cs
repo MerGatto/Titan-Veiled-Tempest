@@ -149,6 +149,52 @@ public class SeaWaveTests
     }
 
     [Fact]
+    public void CurvatureAppliesOrbitalShiftLiftAndBothBendsOnlyToDrawnVertices()
+    {
+        var curve = new SeaSurface.Curvature
+        {
+            Origin = new Vector3(15, -45, -10),
+            Start = 100, Amount = 0.25f, FoldStart = 800, Fold = 0.5f, Lift = 2,
+        };
+        var source = new[]
+        {
+            new Vector3(0, 80, 0), new Vector3(100, 80, 0), new Vector3(0, 80, -800),
+            new Vector3(600, 80, 800), new Vector3(900, 80, 900),
+        };
+        var bent = new Vector3[source.Length];
+        curve.Apply(source, bent, 4, new Vector3(15, 150, -10));
+        Assert.Equal(new Vector3(15, 82, -10), bent[0]);
+        Assert.Equal(new Vector3(115, 82, -10), bent[1]);
+        Assert.Equal(51.375f, bent[2].y, 4);
+        Assert.Equal(615, bent[3].x);
+        Assert.Equal(790, bent[3].z);
+        // At 1 km the two drops are 50.625 m and 10 m, with 2 m of lift.
+        Assert.Equal(21.375f, bent[3].y, 4);
+        Assert.Equal(Vector3.zero, bent[4]);
+    }
+
+    [Fact]
+    public void WaveFadeTracksTheEyeEvenWithoutACellChange()
+    {
+        var sea = Ocean();
+        var positions = new Vector3[sea.Flat.Length];
+        var normals = new Vector3[positions.Length];
+        sea.Recentre(_eye);
+        float Height(Vector3 eye)
+        {
+            Assert.False(sea.Recentre(eye));
+            sea.Advance(0, 1, eye, sea.Flat, positions, normals);
+            return sea.Offset(Vector3.zero);
+        }
+        float full = Height(_eye);
+        Assert.NotEqual(0, full);
+        Assert.Equal(full, Height(_eye));
+        Assert.Equal(0, Height(Vector3.zero));
+        Assert.Equal(0, Height(Vector3.up * 27));
+        Assert.Equal(full, Height(_eye));
+    }
+
+    [Fact]
     public void SlopedHalfCellStaysOnTheSameSideOfTheShore()
     {
         var sea = new SeaWaves(new[] { Vector3.zero, new Vector3(0, 2, 8), new Vector3(8, 3, 8) },
