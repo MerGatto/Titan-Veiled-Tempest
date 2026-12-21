@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using System.Xml.Serialization;
@@ -23,15 +22,8 @@ public class WeatherTemperatureTests
 
     static double Evaporates(Chemistry.GasType gas) => MoleHelper.EvaporationTemperature(gas, Surface).ToDouble();
 
-    static string Root()
-    {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "TitanVT.sln"))) root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar));
-        return root;
-    }
-
-    static readonly XDocument Weather = XDocument.Load(Path.Combine(Root(), "GameData", "weather.xml"));
-    static readonly XDocument World = XDocument.Load(Path.Combine(Root(), "GameData", "Worlds", "TitanVT", "TitanVT.xml"));
+    static readonly XDocument Weather = XDocument.Load(Game.ModData("weather.xml"));
+    static readonly XDocument World = XDocument.Load(Game.ModData("Worlds", "TitanVT", "TitanVT.xml"));
 
     public static IEnumerable<object[]> Events() =>
         Weather.Descendants("WeatherEvent").Select(e => new object[] { (string)e.Attribute("Id") });

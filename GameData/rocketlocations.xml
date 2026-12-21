@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameData>
+  <!-- Connections resolve globally. Use the game's A/B/C rings and Saturn branch, plus its two
+       outer moons. Only the route through Enceladus to Mimas needs new nodes. Code 12 and
+       connection order preserve the rocket addresses used by earlier Titan worlds. -->
+  <SpaceMap Id="TitanVTSpaceMap" OrbitDistance="200">
+    <Entry Id="TitanVTOrbit" Code="12" IsCharted="true">
+      <Name Value="Titan Orbit"/>
+      <Connection Id="ARings" Difficulty="100"/>
+      <Connection Id="TitanVTEnceladus" Difficulty="350"/>
+      <Deploy Type="DeliveryPayload"/>
+      <SurfaceScan/>
+      <!-- Tint applies to a selectable location. Leave room for pads below and stations above. -->
+      <MapDisplay X="0" Y="0">
+        <Icon Id="StatMisc02" Size="3" Tint="255,183,92,255"/>
+        <DynamicPanel Orientation="0" Offset="50" Grow="true"/>
+      </MapDisplay>
+    </Entry>
+    <LowOrbitHub Id="TitanVTLowOrbitHub" IsCharted="true">
+      <Name Value="Titan Orbital Hub"/>
+      <MapDisplay X="0" Y="0">
+        <Icon Id="StandardNode01" Size="3"/>
+        <DynamicPanel Orientation="2" Offset="50"/>
+      </MapDisplay>
+    </LowOrbitHub>
+
+    <Node Id="TitanVTEnceladus">
+      <Name Value="Enceladus"/>
+      <Connection Id="TitanVTMimas" Difficulty="200"/>
+      <MapDisplay X="200" Y="75">
+        <Icon Id="StatMisc01" Size="2" Tint="203,237,255,255"/>
+        <DynamicPanel Orientation="2" Offset="32"/>
+      </MapDisplay>
+      <Discover Difficulty="200">
+        <Site Id="TitanVTEnceladusWater">
+          <Name Value="Polar Water Plume"/>
+          <MapDisplay><Icon Id="SparseGasCloud01"/></MapDisplay>
+          <Deposit>
+            <Density Min="1" Max="2"/>
+            <Richness Min="6" Max="8"/>
+            <Size Min="2" Max="4"/>
+            <Composition><Ice Water="12" Nitrogen="12"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTEnceladusSilver">
+          <Name Value="Silver Flakes"/>
+          <MapDisplay><Icon Id="SparseAsteroid06"/></MapDisplay>
+          <Deposit>
+            <Density Min="3" Max="5"/>
+            <Richness Min="1" Max="4"/>
+            <Size Min="2" Max="3"/>
+            <Composition><ReagentMix Silver="0.15"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTEnceladusNickel">
+          <Name Value="Nickel Fragments"/>
+          <MapDisplay><Icon Id="SparseAsteroid07"/></MapDisplay>
+          <Deposit>
+            <Density Min="3" Max="5"/>
+            <Richness Min="1" Max="4"/>
+            <Size Min="2" Max="3"/>
+            <Composition><ReagentMix Nickel="0.15"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTEnceladusLead">
+          <Name Value="Lead Fragments"/>
+          <MapDisplay><Icon Id="StatAsteroidFragment"/></MapDisplay>
+          <Deposit>
+            <Density Min="3" Max="5"/>
+            <Richness Min="1" Max="4"/>
+            <Size Min="2" Max="3"/>
+            <Composition><ReagentMix Lead="0.15"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTEnceladusSalt">
+          <Name Value="Salt Grains"/>
+          <MapDisplay><Icon Id="SparseAsteroid07"/></MapDisplay>
+          <Deposit>
+            <Density Min="1" Max="4"/>
+            <Richness Min="1" Max="2"/>
+            <Size Min="1" Max="3"/>
+            <Composition><Ice LiquidSodiumChloride="20" Nitrogen="4" TemperatureC="357"/></Composition>
+          </Deposit>
+        </Site>
+      </Discover>
+    </Node>
+
+    <Node Id="TitanVTMimas">
+      <Name Value="Mimas"/>
+      <Connection Id="Phoebe" Difficulty="500"/>
+      <Connection Id="Fornjot" Difficulty="1000"/>
+      <MapDisplay X="600" Y="25">
+        <Icon Id="StatMimas" Size="2"/>
+        <DynamicPanel Orientation="0" Offset="32"/>
+      </MapDisplay>
+      <Discover Difficulty="300">
+        <Site Id="TitanVTMimasPollutant">
+          <Name Value="Pollutant Frost"/>
+          <MapDisplay><Icon Id="IrregularGasCloud02"/></MapDisplay>
+          <Deposit>
+            <Density Min="4" Max="8"/>
+            <Richness Min="1" Max="3"/>
+            <Size Min="3" Max="7"/>
+            <Composition><Ice Pollutant="18" Nitrogen="4" PollutedWater="2"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTMimasNitrousOxide">
+          <Name Value="Nitrous Oxide Ice"/>
+          <MapDisplay><Icon Id="IrregularGasCloud01"/></MapDisplay>
+          <Deposit>
+            <Density Min="4" Max="8"/>
+            <Richness Min="1" Max="3"/>
+            <Size Min="3" Max="4"/>
+            <Composition><Ice NitrousOxide="22" Nitrogen="2"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTMimasCobalt">
+          <Name Value="Herschel Cobalt Ejecta"/>
+          <MapDisplay><Icon Id="AsteroidCluster06"/></MapDisplay>
+          <Deposit>
+            <Density Min="1" Max="3"/>
+            <Richness Min="1" Max="3"/>
+            <Size Min="2" Max="3"/>
+            <Composition><ReagentMix Cobalt="0.1"/></Composition>
+          </Deposit>
+        </Site>
+        <Site Id="TitanVTMimasOzone">
+          <Name Value="Ozone Frost"/>
+          <MapDisplay><Icon Id="RegularGasCloud05"/></MapDisplay>
+          <Deposit>
+            <Density Min="4" Max="8"/>
+            <Richness Min="1" Max="3"/>
+            <Size Min="3" Max="7"/>
+            <Composition><Ice Ozone="24"/></Composition>
+          </Deposit>
+        </Site>
+      </Discover>
+    </Node>
+  </SpaceMap>
+</GameData>

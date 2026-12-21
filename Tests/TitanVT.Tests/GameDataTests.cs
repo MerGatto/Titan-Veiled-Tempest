@@ -114,4 +114,19 @@ public class GameDataTests
         Assert.NotEmpty(own);
         Assert.Empty(own.Where(id => !defined.Contains(id)));
     }
+
+    [Fact]
+    public void TitanIsHomeOnTheRocketMap()
+    {
+        var id = (string)WorldXml.Descendants("SpaceMap").Single().Attribute("Id");
+        var map = Load("rocketlocations.xml").Root.Elements("SpaceMap").Single(m => (string)m.Attribute("Id") == id);
+        var entry = map.Element("Entry");
+        Assert.Equal("Titan Orbit", (string)entry.Element("Name").Attribute("Value"));
+        Assert.True((bool)entry.Attribute("IsCharted"));
+        Assert.True((bool)map.Element("LowOrbitHub").Attribute("IsCharted"));
+        Assert.NotNull(entry.Element("SurfaceScan"));
+        Assert.Equal("DeliveryPayload", (string)entry.Element("Deploy").Attribute("Type"));
+        Assert.Contains(map.Elements("Node"), n => (string)n.Element("Name").Attribute("Value") == "Mimas");
+        Assert.DoesNotContain(map.Descendants("Name"), n => (string)n.Attribute("Value") == "Titian");
+    }
 }

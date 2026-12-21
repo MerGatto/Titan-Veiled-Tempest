@@ -40,6 +40,11 @@ Titan has its own terrain, modelled on features of the real moon:
 
 There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Huygens Rest), plus new named regions, points of interest and deep mining regions.
 
+## Rocket map
+From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Enceladus** and **Mimas** to Phoebe and Fornjot. Look for water in the polar plumes of Enceladus and cobalt in the debris from Herschel crater on Mimas.
+
+If you already play on the current Titan terrain, the plugin carries your charted locations and mining sites over from the Mimas rocket map when you load the world. The old "Titian" destination is now Mimas. Rocket addresses, distances and resource yields stay the same.
+
 ## Building the mod
 Use the .NET 10 SDK for development. TerrainGen, ShaderBuilder and both test projects run on .NET 10. The mod DLL targets .NET Framework 4.8 (`net48`) for the Mono runtime bundled with Stationeers. Players do not need to install .NET 10.
 
@@ -78,6 +83,8 @@ A second set runs against the installed game (the `StationeersDirectory` in `Tit
 dotnet test Tests/TitanVT.GameTests
 ```
 It checks that every Harmony patch still finds its method and that its arguments bind, that the private fields the mod reads by name still exist, and the sea against the game's own chemistry: the sea stays liquid at the surface pressures it sees, sea cells hold their cover gas at the planet's pressure, drain pipes read the sea pressure without boiling, and the night air stays above methane's condensation point. Every weather event in `weather.xml` is run over a full day against the game's phase curves: none may freeze the methane or liquefy the nitrogen, dry ones must not rain methane, and the Methane Tempest must. Unity itself is not running, so game code that needs the engine is not covered.
+
+The game tests also load the rocket map with the game's XML types and check its routes, deposits, icons and save compatibility against the installed Saturn system.
 
 ## Development note
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
