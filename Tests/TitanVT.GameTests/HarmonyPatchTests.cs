@@ -11,6 +11,8 @@ using Assets.Scripts.Inventory;
 using Assets.Scripts.Objects.Entities;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Sound;
+using Assets.Scripts.Objects.Structures;
+using TerrainSystem;
 using Weather;
 using Xunit;
 
@@ -157,6 +159,28 @@ public class HarmonyPatchTests
     public void WadePatchFindsSuitSpeed()
     {
         var target = Target(typeof(MovementController_MovementHandler_WadePatch));
+        AssertCalls(target, MovementController_MovementHandler_WadePatch.SpeedGetter);
+    }
+
+    [Theory]
+    [InlineData(typeof(VoxelTerrain), nameof(VoxelTerrain.SetDensityWorldSpace))]
+    [InlineData(typeof(VoxelTerrain.VoxelChangeEvent), "Execute")]
+    public void LocalAndReplicatedMiningReachFloodUpdate(Type type, string method)
+    {
+        var target = Target(typeof(VoxelTerrain_ApplyVoxelWorldEffects_Patch));
+        AssertCalls(type.GetMethod(method, All), target.Name, target.DeclaringType);
+    }
+
+    [Fact]
+    public void DoorChangesReachTheAirStateHook()
+    {
+        var target = Target(typeof(GridController_UpdateAirState_Patch));
+        AssertCalls(typeof(Door).GetMethod(nameof(Door.OnInteractableUpdated), All), target.Name, target.DeclaringType);
+    }
+
+    static void AssertCalls(MethodBase target, string name, Type owner = null)
+    {
+        Assert.NotNull(target);
         var il = target.GetMethodBody().GetILAsByteArray();
         bool found = false;
         for (int i = 0; i + 4 < il.Length && !found; i++)
@@ -165,11 +189,11 @@ public class HarmonyPatchTests
             try
             {
                 var m = target.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1));
-                found = m.Name == MovementController_MovementHandler_WadePatch.SpeedGetter;
+                found = m.Name == name && (owner == null || m.DeclaringType == owner);
             }
             catch (Exception) { }   // the byte was an operand, not a call
         }
-        Assert.True(found, $"{target.Name} no longer calls {MovementController_MovementHandler_WadePatch.SpeedGetter}");
+        Assert.True(found, $"{target.DeclaringType.Name}.{target.Name} no longer calls {name}");
     }
 
     static FieldInfo FindField(Type type, string name)

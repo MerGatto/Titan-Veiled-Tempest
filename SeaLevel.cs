@@ -98,13 +98,11 @@ namespace TitanVT
             var sea = _sea;
             if (sea == null || !Active) return float.NaN;
             var flood = Flood;
-            if (flood != null)
-            {
-                float depth = flood.Depth(position);
-                if (depth > 0) return position.y + depth;
-                if (flood.Surface(position, out float level)) return position.y >= level ? level : float.NaN;
-            }
-            return position.y < sea.Ground(position.x, position.z) ? float.NaN : sea.WetAt(position.x, position.z);
+            if (flood == null) return position.y < sea.Ground(position.x, position.z) ? float.NaN : sea.WetAt(position.x, position.z);
+            float depth = flood.Depth(position, sea.Depth(position.x, position.y, position.z));
+            if (depth > 0) return position.y + depth;
+            if (!flood.Surface(position, out float level)) level = sea.WetAt(position.x, position.z);
+            return position.y >= level ? level : float.NaN;
         }
 
         /// How far a point lies below the surface (m); 0 when above it or where there is no sea (see SeaGrid.Depth).
@@ -123,7 +121,13 @@ namespace TitanVT
         {
             var sea = _sea;
             if (sea == null || !Active) return 0f;
-            return Math.Max(sea.CellFill(centre.x, centre.y, centre.z), Flood?.CellFill(centre) ?? 0f);
+            return CellFill(sea, Flood, centre);
+        }
+
+        internal static float CellFill(SeaGrid sea, SeaFlood flood, Vector3 centre)
+        {
+            float original = sea.CellFill(centre.x, centre.y, centre.z);
+            return flood?.CellFill(centre, original) ?? original;
         }
     }
 }

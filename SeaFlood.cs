@@ -26,6 +26,8 @@ namespace TitanVT
         {
             float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
             if (p.y < mapped && (p.y + 1 >= mapped || p.y + 1 > sea.Ground(p.x + 0.5f, p.z + 0.5f))) return true;
+            var cell = Centre(p);
+            if (sea.CellFill(cell.x, cell.y, cell.z) > 0) return true;
             foreach (var face in Faces)
                 if (Source(sea, p + face) > p.y) return true;
             return false;
@@ -40,6 +42,20 @@ namespace TitanVT
             return ground < level && ground < p.y + 1 ? level : float.NaN;
         }
 
+        // The saved minimum includes the far edges of the column. Retain the original
+        // atmosphere only if some part of that sea is actually open inside this cell.
+        static float OriginalFill(SeaGrid sea, Vector3Int cell, HashSet<Vector3Int> dug, Func<Vector3Int, bool> open)
+        {
+            float mapped = sea.CellFill(cell.x, cell.y, cell.z);
+            if (mapped <= 0f) return 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                var p = cell - new Vector3Int(i & 1, (i >> 1) & 1, i >> 2);
+                if (!dug.Contains(p) && Source(sea, p) > p.y && open(p)) return mapped;
+            }
+            return 0f;
+        }
+
         public SeaFlood(SeaGrid sea, HashSet<Vector3Int> dug, Func<Vector3Int, bool> open,
                         Func<Vector3Int, Vector3Int, bool> canPass, IEnumerable<Vector3Int> nearSea = null)
         {
@@ -48,6 +64,8 @@ namespace TitanVT
             var inlets = new List<(Vector3Int point, float level)>();
             foreach (var p in nearSea ?? dug)
             {
+                var cell = Centre(p);
+                if (!_fills.ContainsKey(cell)) _fills.Add(cell, OriginalFill(sea, cell, dug, open));
                 float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
                 if (p.y < mapped && p.y + 1 >= mapped)
                     Shore[new Vector2Int(p.x, p.z)] = float.NaN;
@@ -81,7 +99,14 @@ namespace TitanVT
                     if (!_fills.TryGetValue(cell, out float old) || fill > old) _fills[cell] = fill;
                     if (p.y + 1 >= level)
                     {
-                        Shore[new Vector2Int(p.x, p.z)] = level;
+                        // Only the highest surface in a column belongs on the mesh. Inlets
+                        // are processed highest first, and a dry cut has a NaN placeholder.
+                        var column = new Vector2Int(p.x, p.z);
+                        if (Shore.TryGetValue(column, out float top))
+                        {
+                            if (float.IsNaN(top)) Shore[column] = level;
+                        }
+                        else if (!(sea.WetAt(p.x + 0.5f, p.z + 0.5f) > level)) Shore.Add(column, level);
                         _above.Add(cell + Vector3Int.up * 2);
                     }
                     foreach (var face in Faces)
@@ -111,13 +136,21 @@ namespace TitanVT
             return false;
         }
 
+        // Door positions are on 2 m cell boundaries. Test both sides, including a
+        // currently blocked inlet where the dry cell has an explicit fill of zero.
+        internal bool TouchesFace(Vector3 face)
+        {
+            var p = Vector3Int.RoundToInt(face);
+            return _fills.ContainsKey(Centre(p)) || _fills.ContainsKey(Centre(p - Vector3Int.one));
+        }
+
         public float Depth(Vector3 position, float original = 0f) =>
             _levels.TryGetValue(Vector3Int.FloorToInt(position), out float level) ? Math.Max(0, level - position.y) : original;
 
         public bool Above(Vector3 centre) => _above.Contains(Vector3Int.RoundToInt(centre));
 
-        public float CellFill(Vector3 centre) =>
-            _fills.TryGetValue(Vector3Int.RoundToInt(centre), out float fill) ? fill : 0f;
+        public float CellFill(Vector3 centre, float original = 0f) =>
+            _fills.TryGetValue(Vector3Int.RoundToInt(centre), out float fill) ? fill : original;
 
         public bool Surface(Vector3 p, out float level) =>
             Shore.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)), out level);

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Assets.Scripts;
 using Assets.Scripts.GridSystem;
 using Assets.Scripts.Objects;
+using Assets.Scripts.Objects.Structures;
 using HarmonyLib;
 using JetBrains.Annotations;
 using TerrainSystem;
@@ -41,6 +42,24 @@ namespace TitanVT
         }
 
         public static void StructureChanged() => _structuresChanged = true;
+
+        public static void DoorChanged(Door door)
+        {
+            var flood = SeaLevel.Flood;
+            if (flood == null || _structuresChanged) return;
+            var faces = door.BlockingGrids;
+            if (faces == null || faces.Length == 0)
+            {
+                StructureChanged();
+                return;
+            }
+            foreach (var face in faces)
+                if (flood.TouchesFace(face.ToVector3()))
+                {
+                    StructureChanged();
+                    return;
+                }
+        }
 
         // Coalesce a whole drill stroke on the main thread. This also runs on dedicated servers.
         public static void Update()
@@ -109,19 +128,21 @@ namespace TitanVT
             }
         }
 
-        // Match the structure checks in GridController.GetOpenNeighbors. A face between two
-        // terrain samples in the same atmosphere cell cannot contain a wall.
+        // Atmosphere.DoOpenNeighbours tests both centres and both sides of the shared
+        // face. IsOpen checks gravity instead, which can stay blocked on an open door.
         static bool CanPass(Vector3Int a, Vector3Int b)
         {
             var grid = GridController.World;
+            if (grid == null) return true;
             var ca = SeaFlood.Centre(a);
             var cb = SeaFlood.Centre(b);
-            if (ca == cb || grid == null) return true;
-            var from = new Grid3(ca);
-            var to = new Grid3(cb);
-            if (grid.IsGridBlockedByStructure(from) || grid.IsGridBlockedByStructure(to)) return false;
-            Vector3 face = (Vector3)(ca + cb) * 0.5f;
-            return grid.GetCell(from)?.IsOpen(face) != false && grid.GetCell(to)?.IsOpen(face) != false;
+            var from = grid.GetCell(new Grid3(ca));
+            if (from != null && !from.IsOpenAir()) return false;
+            if (ca == cb) return true;
+            var to = grid.GetCell(new Grid3(cb));
+            if (from == null && to == null) return true;
+            var face = new Grid3((Vector3)(ca + cb) * 0.5f);
+            return (from == null || from.IsOpenAir(face)) && (to == null || to.IsOpenAir() && to.IsOpenAir(face));
         }
     }
 
@@ -153,5 +174,16 @@ namespace TitanVT
     internal static class Structure_WorldChangeChecks_Patch
     {
         public static void Postfix() => SeaMining.StructureChanged();
+    }
+
+    // Operating a door changes CanAirPass without changing the construction stage.
+    [HarmonyPatch(typeof(GridController), nameof(GridController.UpdateAirState))]
+    [UsedImplicitly]
+    internal static class GridController_UpdateAirState_Patch
+    {
+        public static void Postfix(Structure structure)
+        {
+            if (structure is Door door) SeaMining.DoorChanged(door);
+        }
     }
 }

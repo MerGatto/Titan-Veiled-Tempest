@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using Assets.Scripts.Networking;
 using TerrainSystem;
 using UnityEngine;
 using Xunit;
@@ -11,7 +13,7 @@ namespace TitanVT.GameTests;
 public class SeaFloodTests
 {
     // One 8 m square. Sea from x = -8 to -4, buried margin from -4 to 0, dry beyond.
-    static SeaGrid Beach(float level = 10)
+    static SeaGrid Beach(float level = 10, float rise = 0)
     {
         var file = new MemoryStream();
         using (var w = new BinaryWriter(file, System.Text.Encoding.ASCII, leaveOpen: true))
@@ -22,10 +24,10 @@ public class SeaFloodTests
             w.Write(-8f);
             w.Write(0f);
             w.Write(8f);
-            for (int i = 0; i < 4; i++) w.Write(level);
+            for (int i = 0; i < 4; i++) w.Write(i < 2 ? level : level + rise);
             w.Write(1);
             w.Write(0);
-            for (int i = 0; i < 16; i++) w.Write((ushort)(i % 4 < 2 ? 400 : 1200));
+            for (int i = 0; i < 16; i++) w.Write((ushort)(i % 4 < 2 ? 400 : 1600));
         }
         file.Position = 0;
         return SeaGrid.Read(file);
@@ -143,22 +145,93 @@ public class SeaFloodTests
     }
 
     [Fact]
+    public void IsolatedOpeningDoesNotAcquireASeaAtmosphereFromTheColumnMinimum()
+    {
+        var sea = Beach();
+        var p = new Vector3Int(-6, 4, 3);
+        var cell = SeaFlood.Centre(p);
+        var dug = new HashSet<Vector3Int> { p };
+        float mapped = sea.CellFill(cell.x, cell.y, cell.z);
+        Assert.Equal(1, mapped);
+        var dry = new SeaFlood(sea, dug, q => q == p, (_, _) => true);
+        Assert.Equal(0, SeaLevel.CellFill(sea, dry, cell));
+
+        // A genuine patch of the original sea can share the 2 m cell, across a diagonal.
+        var shared = new SeaFlood(sea, dug, q => q == p || q == cell, (_, _) => true);
+        Assert.Equal(0, shared.Depth(p, 6));
+        Assert.Equal(mapped, SeaLevel.CellFill(sea, shared, cell));
+    }
+
+    [Fact]
+    public void LowerTunnelCannotReplaceTheShorelineAboveIt()
+    {
+        // Two separate cuts into a sloping river cross at different heights inland.
+        var sea = Beach(10, 4);
+        var dug = new HashSet<Vector3Int>();
+        for (int x = -4; x <= 1; x++)
+        {
+            dug.Add(new(x, 10, 0));
+            dug.Add(new(x, 13, 7));
+        }
+        for (int z = 0; z < 7; z++) dug.Add(new(1, 13, z));
+        var flood = new SeaFlood(sea, dug, Open, (_, _) => true);
+        Assert.Equal(0.25f, flood.Depth(new Vector3(1, 10, 0)));
+        Assert.Equal(0.75f, flood.Depth(new Vector3(1, 13, 0)));
+        Assert.Equal(13.75f, flood.Shore[new Vector2Int(1, 0)]);
+    }
+
+    [Fact]
     public void AHighSillOrClosedFaceStopsTheSea()
     {
         var dug = Channel(9);
         var end = new Vector3(12, 9, 3);
         var wall = new SeaFlood(Beach(), dug, Open, (a, b) => !(a.x == -1 && b.x == 0));
         Assert.Equal(0, wall.Depth(end));
+        Assert.True(wall.TouchesFace(new Vector3(0, 9, 3)));
+        Assert.False(wall.TouchesFace(new Vector3(100, 9, 3)));
+        Assert.Equal(1, Flood(dug).Depth(end));
         var plug = new SeaFlood(Beach(), dug, _ => false, (_, _) => true);
         Assert.Equal(0, plug.Depth(end));
+        Assert.True(plug.TouchesFace(new Vector3(-4, 9, 3)));
         dug.Remove(new(0, 9, 3));
         for (int x = -1; x <= 1; x++) dug.Add(new(x, 10, 3));
         Assert.Equal(0, Flood(dug).Depth(end));
         Assert.Equal(1.25f, Flood(dug, 10.25f).Depth(end));
     }
 
-    [Fact]
-    public void SaveAndJoinRestoreCollapsedLeavesButSkipUntouchedAir()
+    // Exercise Stationeers' two different formats using its protected node serializers.
+    // Those methods only need the root. Setting up a whole terrain requires Unity.
+    sealed class TerrainCodec : VoxelOctree
+    {
+        TerrainCodec() : base(2) { }
+        delegate Span<byte> PacketBytes(RocketBinaryWriter writer);
+
+        public Node RoundTrip(Node root, bool join)
+        {
+            int depth = -1;
+            if (join)
+            {
+                using var packet = new RocketBinaryWriter(1024);
+                WriteNode(root, packet);
+                // Unity declares Span in mscorlib. Bind at runtime across that framework boundary.
+                var bytes = typeof(RocketBinaryWriter).GetMethod(nameof(RocketBinaryWriter.AsSpan)).CreateDelegate<PacketBytes>();
+                using var reader = new RocketBinaryReader(new MemoryStream(bytes(packet).ToArray()));
+                return ReadNode(reader, ref depth, null);
+            }
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            int checksum = 0, count = 0;
+            SerializeNode(root, writer, ref checksum);
+            stream.Position = 0;
+            using var input = new BinaryReader(stream);
+            return DeserializeNode(input, ref count, ref depth);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveAndJoinRestoreCollapsedLeavesButSkipUntouchedAir(bool join)
     {
         var root = new Node { IsModified = true, Children = Enumerable.Range(0, 8).Select(_ => new Node()).ToArray() };
         root.Children[0] = new Node { IsModified = true, Density = 0 };
@@ -168,14 +241,20 @@ public class SeaFloodTests
         NodeInfo Before(Vector3Int p)
         {
             reads++;
-            if (p.x >= 0) return new NodeInfo(0, default, 1);
-            return new NodeInfo((byte)(p.x == -2 ? 128 : 127), default, 2);
+            if (p.x >= -2) return new NodeInfo(0, default, 1);
+            return new NodeInfo((byte)(p.x == -4 ? 128 : 127), default, 2);
         }
         var dug = new HashSet<Vector3Int>();
-        SeaMining.ReadDug(root, new Vector3Int(-2, 8, 2), 2, 0, 11, Before, dug);
+        var codec = (TerrainCodec)RuntimeHelpers.GetUninitializedObject(typeof(TerrainCodec));
+        var restored = codec.RoundTrip(root, join);
+        SeaMining.ReadDug(restored, new Vector3Int(-4, 8, 2), 2, 0, 11, Before, dug);
         Assert.Equal(4, dug.Count);
-        Assert.All(dug, p => Assert.Equal(-2, p.x));
-        Assert.Contains(new Vector3Int(-2, 9, 3), dug);
+        Assert.All(dug, p => Assert.Equal(-4, p.x));
+        Assert.Contains(new Vector3Int(-4, 9, 3), dug);
         Assert.Equal(10, reads);
+        var flood = Flood(dug);
+        Assert.Equal(1, flood.CellFill(new Vector3(-3, 9, 3)));
+        Assert.Equal(1.5f, flood.Depth(new Vector3(-3.5f, 8.5f, 3.5f)));
+        Assert.Equal(10, flood.Shore[new Vector2Int(-4, 3)]);
     }
 }

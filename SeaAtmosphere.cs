@@ -140,7 +140,7 @@ namespace TitanVT
             // A 1 m channel can run through the half of the 2 m cell that misses its centre.
             if (SeaLevel.Flood?.Above(centre) == true) return Fill(centre) <= 0f;
             float level = SeaLevel.At(centre);
-            return centre.y - 1f >= level && centre.y - 1f < level + 2f && level > SeaLevel.Ground(centre);
+            return centre.y - 1f >= level && centre.y - 1f < level + 2f && Fill(centre + Vector3.down * 2f) > 0f;
         }
 
         /// Share of the way back to the planet's air the layer over the sea goes per atmospherics tick. Enough to

@@ -113,10 +113,16 @@ namespace TitanVT
 
             // Share the waterline vertices with the unchanged parts of each tile.
             var points = new Dictionary<Vector2Int, int>();
-            int Point(Vector3 p, Vector3 normal)
+            int Point(Vector3 p, Vector3 normal, bool mined = false)
             {
                 var key = new Vector2Int((int)p.x, (int)p.z);
-                if (points.TryGetValue(key, out int index)) return index;
+                if (points.TryGetValue(key, out int index))
+                {
+                    // Live edits and the join octree can visit sloping shores in opposite
+                    // orders. Use the higher mined edge regardless of which arrived first.
+                    if (mined && p.y > Flat[index].y) Flat[index].y = p.y;
+                    return index;
+                }
                 index = ShoreStart + _shoreCount++;
                 points.Add(key, index);
                 Flat[index] = p;
@@ -125,12 +131,13 @@ namespace TitanVT
                 return index;
             }
 
+            int Mined(Vector3 p) => Point(p, Vector3.up, mined: true);
             foreach (var pair in shore)
             {
                 if (float.IsNaN(pair.Value)) continue;
                 var p = new Vector3(pair.Key.x, pair.Value, pair.Key.y);
-                int a = Point(p, Vector3.up), b = Point(p + Vector3.right, Vector3.up);
-                int c = Point(p + Vector3.forward, Vector3.up), d = Point(p + Vector3.forward + Vector3.right, Vector3.up);
+                int a = Mined(p), b = Mined(p + Vector3.right);
+                int c = Mined(p + Vector3.forward), d = Mined(p + Vector3.forward + Vector3.right);
                 Add(a, c, d);
                 Add(a, d, b);
             }

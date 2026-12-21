@@ -72,6 +72,21 @@ public class SeaWaveTests
     }
 
     [Fact]
+    public void SharedShoreVerticesAgreeRegardlessOfMiningOrJoinOrder()
+    {
+        var edits = new Dictionary<Vector2Int, float> { [new(60, 2)] = 4, [new(61, 2)] = 6 };
+        Vector3[] Shore(Dictionary<Vector2Int, float> order)
+        {
+            var sea = Ocean();
+            sea.SetShore(order);
+            return sea.Triangles.Select(i => sea.Flat[i]).Where(p => p.x == 61).Distinct().OrderBy(p => p.z).ToArray();
+        }
+        var forward = Shore(edits);
+        Assert.Equal(2, forward.Length);
+        Assert.Equal(forward, Shore(edits.Reverse().ToDictionary(p => p.Key, p => p.Value)));
+    }
+
+    [Fact]
     public void SurfaceBeyondWaveGridGetsWavesAndRestoresWithoutMovingTheCamera()
     {
         var sea = Ocean();
