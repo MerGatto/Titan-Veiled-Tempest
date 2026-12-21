@@ -12,7 +12,7 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 - The **first weather event** occurs **after 3 days** instead of 7.
 - For the **first 7 days** every weather event is a **Methane Tempest**.
 - Storms come as a chain: **Strong Winds** (a light dust haze and a rising wind, harmless) turn into a **Dust Storm**, and its **Methane Tempest** follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
-- **Visible Methane Rain** - Rainfall eases and builds throughout a tempest. Gusts sweep fine droplets sideways while heavier drops fall faster in longer, brighter streaks. Rain splashes on terrain, structures and the sea. Roofs keep it out, and you can watch it through windows from inside a sealed room.
+- **Visible Methane Rain** - Rainfall eases and builds throughout a tempest. Gusts sweep fine droplets sideways while heavier drops fall faster in longer, brighter streaks. Drops fade as they approach the visor, and distant streaks disappear into the haze. Rain splashes on terrain, structures and the sea. Roofs keep it out, and you can watch it through windows from inside a sealed room.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
 [Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)
@@ -46,10 +46,10 @@ Set `StationeersDirectory` in `TitanVeiledTempest.VS.props` to your Stationeers 
 dotnet build TitanVT.sln -p:DeployMod=false
 ```
 
-To deploy, close the game and run `dotnet build TitanVT.sln`. This replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder with the newly built DLL, mod metadata and game data. The default VS Code **Build & deploy mod** task first rebuilds the sea shader with Unity and regenerates the terrain, then builds and deploys the mod.
+To deploy, close the game and run `dotnet build TitanVT.sln`. This replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder with the newly built DLL, mod metadata and game data. The default VS Code **Build & deploy mod** task first rebuilds the sea and rain shaders with Unity and regenerates the terrain, then builds and deploys the mod.
 
-### Rebuilding the sea shader
-Plain `dotnet build` embeds the existing Windows shader bundle from `Tools/SeaRefraction`. To rebuild the bundle alone, use the VS Code **Build sea shader** task or run
+### Rebuilding the sea and rain shaders
+Plain `dotnet build` embeds the existing Windows shader bundle from `Tools/SeaRefraction`. To rebuild both shaders, use the VS Code **Build sea shader** task or run
 ```
 dotnet run -c Release --project Tools/SeaRefraction
 ```

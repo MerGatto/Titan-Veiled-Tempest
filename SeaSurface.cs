@@ -194,23 +194,11 @@ namespace TitanVT
             return material;
         }
 
-        static Shader LoadRefractionShader()
-        {
-            using (var stream = typeof(SeaSurface).Assembly.GetManifestResourceStream("TitanVT.SeaRefraction"))
-            {
-                if (stream == null) return null;
-                var bundle = AssetBundle.LoadFromStream(stream);
-                if (bundle == null) return null;
-                try { return bundle.LoadAsset<Shader>("Assets/SeaRefraction.shader"); }
-                finally { bundle.Unload(false); } // Keep the loaded shader after closing the stream.
-            }
-        }
-
         static Material CreateRefraction()
         {
             try
             {
-                var shader = LoadRefractionShader();
+                var shader = ModShaders.Load("Assets/SeaRefraction.shader");
                 if (shader == null || !shader.isSupported)
                 {
                     Debug.LogWarning("[TitanVT] sea refraction shader unavailable, using the clear surface");

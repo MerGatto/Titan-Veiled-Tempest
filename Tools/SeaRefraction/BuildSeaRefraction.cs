@@ -9,15 +9,20 @@ public static class BuildSeaRefraction
         var bundle = new AssetBundleBuild
         {
             assetBundleName = "searefraction.bundle",
-            assetNames = new[] { "Assets/SeaRefraction.shader" }
+            assetNames = new[] { "Assets/SeaRefraction.shader", "Assets/Rain.shader" }
         };
         var result = BuildPipeline.BuildAssetBundles("Bundles", new[] { bundle },
             BuildAssetBundleOptions.StrictMode | BuildAssetBundleOptions.ChunkBasedCompression |
             BuildAssetBundleOptions.ForceRebuildAssetBundle,
             BuildTarget.StandaloneWindows64);
         // Even in strict mode Unity can return a manifest for a shader that failed to compile.
-        var shader = AssetDatabase.LoadAssetAtPath<UnityEngine.Shader>(bundle.assetNames[0]);
-        if (result == null || shader == null || ShaderUtil.ShaderHasError(shader))
-            throw new System.Exception("Could not build the sea shader");
+        if (result == null)
+            throw new System.Exception("Could not build the shader bundle");
+        foreach (var asset in bundle.assetNames)
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<UnityEngine.Shader>(asset);
+            if (shader == null || ShaderUtil.ShaderHasError(shader))
+                throw new System.Exception("Could not build " + asset);
+        }
     }
 }

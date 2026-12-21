@@ -250,9 +250,14 @@ namespace TitanVT
             {
                 if (material == null)
                     continue;
-                // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses _FADING_ON.
-                SetKeyword(material, "SOFTPARTICLES_ON", on);
-                SetKeyword(material, "_FADING_ON", on);
+                if (material.HasProperty("_UseSceneDepth"))
+                    material.SetFloat("_UseSceneDepth", on ? 1f : 0f);
+                else
+                {
+                    // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses _FADING_ON.
+                    SetKeyword(material, "SOFTPARTICLES_ON", on);
+                    SetKeyword(material, "_FADING_ON", on);
+                }
                 material.SetTexture(CameraDepthTextureId, depth);
             }
         }
@@ -528,13 +533,14 @@ namespace TitanVT
 
         private bool Build(Camera camera)
         {
-            Shader shader = FindShader();
-            if (shader == null)
+            Shader splashShader = FindShader();
+            if (splashShader == null)
             {
                 Debug.LogError("[TitanVT] RainEffect: no usable particle shader found, rain particles disabled.");
                 return false;
             }
-            Debug.Log($"[TitanVT] RainEffect: using shader '{shader.name}'.");
+            Shader dropShader = LoadDropShader(splashShader);
+            Debug.Log($"[TitanVT] RainEffect: using '{dropShader.name}' for drops and '{splashShader.name}' for splashes.");
 
             _rainLayer = FindRainLayer(camera);
             if (_rainLayer < 0)
@@ -542,10 +548,26 @@ namespace TitanVT
             else
                 Debug.Log($"[TitanVT] RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
 
-            _rainMaterial = CreateMaterial(shader, CreateStreakTexture());
-            _splashMaterial = CreateMaterial(shader, CreateSplashTexture());
+            _rainMaterial = CreateMaterial(dropShader, CreateStreakTexture());
+            _splashMaterial = CreateMaterial(splashShader, CreateSplashTexture());
             _emitters = RainEmitter.Create(transform, _rainLayer, _rainMaterial, _splashMaterial);
             return true;
+        }
+
+        private static Shader LoadDropShader(Shader fallback)
+        {
+            try
+            {
+                Shader shader = ModShaders.Load("Assets/Rain.shader");
+                if (shader != null && shader.isSupported)
+                    return shader;
+                Debug.LogWarning("[TitanVT] Rain shader unavailable, distance fading disabled.");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[TitanVT] Rain shader could not load, distance fading disabled: {e.Message}");
+            }
+            return fallback;
         }
 
         private static Shader FindShader()
@@ -571,11 +593,10 @@ namespace TitanVT
                 material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
                 material.SetInt("_ZWrite", 0);
                 material.EnableKeyword("_ALPHABLEND_ON");
+                material.SetVector("_SoftParticleFadeParams", new Vector4(0f, DepthFadeSharpness, 0f, 0f));
             }
-            // Depth-fade strength for when the overlay depth-tests the drops (see UpdateDepthTest). The legacy
-            // shaders fade by _InvFade * distance in front of the scene; Standard Unlit by (near, 1/range).
+            // Both the bundled and legacy shaders use _InvFade * distance in front of the scene.
             material.SetFloat("_InvFade", DepthFadeSharpness);
-            material.SetVector("_SoftParticleFadeParams", new Vector4(0f, DepthFadeSharpness, 0f, 0f));
             material.renderQueue = DropRenderQueue;
             return material;
         }

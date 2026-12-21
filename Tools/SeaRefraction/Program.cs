@@ -28,8 +28,11 @@ Directory.CreateDirectory(Path.Combine(project, "ProjectSettings"));
 File.WriteAllText(Path.Combine(project, "ProjectSettings", "ProjectVersion.txt"), $"m_EditorVersion: {version}\n");
 File.WriteAllText(Path.Combine(project, "Packages", "manifest.json"),
                   """{"dependencies":{"com.unity.modules.assetbundle":"1.0.0"}}""");
-File.Copy("SeaRefraction.shader", Path.Combine(assets, "SeaRefraction.shader"), true);
-File.Copy("SeaRefraction.shader.meta", Path.Combine(assets, "SeaRefraction.shader.meta"), true);
+foreach (var shader in new[] { "SeaRefraction.shader", "Rain.shader" })
+{
+    File.Copy(shader, Path.Combine(assets, shader), true);
+    File.Copy(shader + ".meta", Path.Combine(assets, shader + ".meta"), true);
+}
 File.Copy("BuildSeaRefraction.cs", Path.Combine(assets, "Editor", "BuildSeaRefraction.cs"), true);
 
 var log = Path.Combine(project, "Build.log");
@@ -45,7 +48,7 @@ using var editor = Process.Start(new ProcessStartInfo(unity)
 editor.WaitForExit();
 if (editor.ExitCode != 0)
 {
-    Console.Error.WriteLine($"Sea shader build failed. See {log}");
+    Console.Error.WriteLine($"Shader build failed. See {log}");
     return editor.ExitCode;
 }
 

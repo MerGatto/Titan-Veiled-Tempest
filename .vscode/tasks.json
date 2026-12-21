@@ -28,7 +28,7 @@
     },
     {
       "label": "Build sea shader",
-      "detail": "Rebuilds the methane sea shader bundle with the Unity editor.",
+      "detail": "Rebuilds the methane sea and rain shader bundle with the Unity editor.",
       "type": "process",
       "command": "dotnet",
       "args": ["run", "-c", "Release", "--project", "Tools/SeaRefraction"],
@@ -43,7 +43,7 @@
     },
     {
       "label": "Build & deploy mod",
-      "detail": "Rebuilds the sea shader, regenerates the terrain, builds the plugin and deploys the mod to Stationeers. Close the game first.",
+      "detail": "Rebuilds the sea and rain shaders, regenerates the terrain, builds the plugin and deploys the mod to Stationeers. Close the game first.",
       "dependsOn": ["Build sea shader", "Generate terrain"],
       "dependsOrder": "sequence",
       "type": "process",
