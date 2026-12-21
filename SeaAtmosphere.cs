@@ -21,8 +21,8 @@ namespace TitanVT
     {
         /// Real Titan seas are ~94 K, but the game's air here is 127-142 K, cooled to ~110 K in a Methane Tempest
         /// (weather.xml). The sea matches that storm air, so rain is no colder than the sea it falls into. At the
-        /// surface (~147 kPa) the game's methane boils above ~123.7 K, so 110 K also leaves the sea, and what a
-        /// drain lifts from it into a pipe, a wide margin before it boils.
+        /// sea's pressure (PressureKPa) the game's methane boils above ~126 K, so 110 K also leaves the sea, and
+        /// what a drain lifts from it into a pipe, a wide margin before it boils.
         public const float SeaTemperature = 110f;
 
         /// A cell's liquid level is rounded up to tenths, so a few shared atmospheres serve every cell.
@@ -32,10 +32,14 @@ namespace TitanVT
         /// into the gas of the cell below, ignoring its pressure, and squeezes that gas to megapascals. Kept just
         /// over the game's minimum gas volume (10 L) so a full cell never counts as overfull and spills upward.
         internal const float MaxFill = 0.995f;
-        /// Cover-gas pressure if the planet's pressure can't be read.
-        internal const double FallbackPressureKPa = 150;
+        /// The sea's pressure, the same everywhere in it, at every depth and at any time of day. A little above the
+        /// most the planet's air reaches (~164.5 kPa: its gas, which the game keeps fixed, at the 142 K of the day;
+        /// every weather event only cools it), so the sea always pushes back on the air above it. No weight of
+        /// methane is added for depth: the shared sea cells (one per fill step) can't hold a pressure per depth,
+        /// and local cells at a different pressure than the shared ones around them never match them, so the game
+        /// never retires them. Checked against TitanVT.xml and weather.xml by the game tests.
+        public const double PressureKPa = 170;
 
-        static PressurekPa _ambient;
         static Atmosphere[] _readOnly;   // what an untouched sea cell reads, per fill step (Mode Global)
         static GasMixture[] _worldMix;   // what a local (Mode World) sea cell is filled with, per fill step
 
@@ -49,7 +53,7 @@ namespace TitanVT
             _worldMix = null;
             if (!SeaLevel.Active) return;
 
-            var ambient = _ambient = AmbientPressure();
+            var pressure = Pressure;
             var temperature = new TemperatureKelvin(SeaTemperature);
             double worldScale = MoleHelper.GetInWorldVolumeMultiplier(Chemistry.GasType.LiquidMethane);
             var readOnly = new Atmosphere[Steps + 1];
@@ -57,7 +61,7 @@ namespace TitanVT
             for (int s = 1; s <= Steps; s++)
             {
                 float fill = MaxFill * s / Steps;
-                var mix = Mix(fill, 1.0, AtmosphereHelper.AtmosphereMode.Global, ambient, temperature);
+                var mix = Mix(fill, 1.0, AtmosphereHelper.AtmosphereMode.Global, pressure, temperature);
                 mix.SetReadOnly(true);
                 readOnly[s] = new Atmosphere
                 {
@@ -65,7 +69,7 @@ namespace TitanVT
                     GasMixture = mix,
                     Mode = AtmosphereHelper.AtmosphereMode.Global
                 };
-                worldMix[s] = Mix(fill, worldScale, AtmosphereHelper.AtmosphereMode.World, ambient, temperature);
+                worldMix[s] = Mix(fill, worldScale, AtmosphereHelper.AtmosphereMode.World, pressure, temperature);
             }
             // On the main thread an atmosphere reports cached values (liquid volume always), and nothing ticks
             // these shared ones: fill their caches once from a worker thread, or the tablet and anything else
@@ -80,25 +84,7 @@ namespace TitanVT
             // Publish only once everything is filled in: Enabled turns true here.
             _readOnly = readOnly;
             _worldMix = worldMix;
-            Debug.Log($"[TitanVT] sea atmosphere: {SeaTemperature} K, N2 at {ambient.ToDouble():F1} kPa");
-        }
-
-        static PressurekPa AmbientPressure()
-        {
-            try
-            {
-                var air = PlanetaryAtmosphereSimulation.ReadOnlyGlobal(new WorldGrid(Vector3.zero));
-                if (air != null)
-                {
-                    var p = IdealGas.Pressure(air.GasMixture.GetTotalMolesGasses, air.GasMixture.Temperature, air.Volume).ToDouble();
-                    if (p > 1 && !double.IsNaN(p) && !double.IsInfinity(p)) return new PressurekPa(p);
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning("[TitanVT] could not read the planet's pressure: " + e.Message);
-            }
-            return new PressurekPa(FallbackPressureKPa);
+            Debug.Log($"[TitanVT] sea atmosphere: {SeaTemperature} K, N2 at {PressureKPa} kPa");
         }
 
         /// One 2 m cell's worth of sea: `fill` of the cell is liquid as the atmosphere will count it
@@ -218,10 +204,8 @@ namespace TitanVT
                 liquidAtmospheres.RemoveAll(a => a != null && a.Room == null && Fill(a.WorldGrid.Value.ToVector3()) > 0f);
         }
 
-        /// Pressure in the sea, the same at every depth: the planet's air pressure. No weight of methane is added
-        /// for depth: shared sea cells (one per fill step) can't hold a pressure per depth, and local cells at a
-        /// different pressure than the shared ones around them never match them, so the game never retires them.
-        public static PressurekPa Pressure => _ambient;
+        /// Pressure in the sea (PressureKPa).
+        public static PressurekPa Pressure => new PressurekPa(PressureKPa);
 
         /// Liquid a floor drain takes in per tick, in pipe litres: what the game's drain takes from the world
         /// (Chemistry.LiquidPipeVolume world litres), in the pipe's measure.

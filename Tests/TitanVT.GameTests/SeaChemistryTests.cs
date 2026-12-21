@@ -13,9 +13,7 @@ namespace TitanVT.GameTests;
 /// whether the sea still holds.
 public class SeaChemistryTests
 {
-    /// Surface pressures the sea's cover gas can be at: the planet's (~147.8 kPa) dips during rain
-    /// (VolatilesBoost) and SeaAtmosphere falls back to 150 kPa if it can't read it.
-    public static IEnumerable<object[]> SurfacePressures() => new[] { 135.0, 147.8, SeaAtmosphere.FallbackPressureKPa }.Select(p => new object[] { p });
+    static double SeaKPa => SeaAtmosphere.PressureKPa;
 
     static double BoilingPoint(double kPa) => MoleHelper.EvaporationTemperature(Chemistry.GasType.Methane, new PressurekPa(kPa)).ToDouble();
 
@@ -28,10 +26,10 @@ public class SeaChemistryTests
         return made.GetTotalMolesGassesAndLiquids.ToDouble();
     }
 
-    [Theory]
-    [MemberData(nameof(SurfacePressures))]
-    public void SeaIsBelowTheBoilingPoint(double kPa)
+    [Fact]
+    public void SeaIsBelowTheBoilingPoint()
     {
+        double kPa = SeaKPa;
         // A few kelvin of margin, so what a drain lifts into a warmer pipe does not flash to gas at once.
         Assert.True(BoilingPoint(kPa) - SeaAtmosphere.SeaTemperature >= 3,
             $"methane boils at {BoilingPoint(kPa):F1} K at {kPa} kPa; the sea is {SeaAtmosphere.SeaTemperature} K");
@@ -53,7 +51,7 @@ public class SeaChemistryTests
         while (!File.Exists(Path.Combine(root, "TitanVT.sln"))) root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar));
         var xml = XDocument.Load(Path.Combine(root, "GameData", "Worlds", "TitanVT", "TitanVT.xml"));
         double night = xml.Descendants("GlobalAtmosphere").Elements("Temperature").Elements("Key").Min(k => (double)k.Attribute("Value"));
-        double condensation = BoilingPoint(SeaAtmosphere.FallbackPressureKPa);
+        double condensation = BoilingPoint(WeatherTemperatureTests.AirKPa);
         Assert.True(night > condensation + 2, $"night air {night} K, methane condenses at {condensation:F1} K");
     }
 
@@ -64,7 +62,7 @@ public class SeaChemistryTests
     [MemberData(nameof(Steps))]
     public void SeaCellIsLiquidUnderItsCoverGas(int step)
     {
-        var ambient = new PressurekPa(147.8);
+        var ambient = SeaAtmosphere.Pressure;
         float fill = SeaAtmosphere.MaxFill * step / SeaAtmosphere.Steps;
         var mix = SeaAtmosphere.Mix(fill, 1.0, AtmosphereHelper.AtmosphereMode.Global, ambient, Sea);
         var cell = new Atmosphere { Volume = Chemistry.GridVolume, GasMixture = mix, Mode = AtmosphereHelper.AtmosphereMode.Global };
@@ -89,11 +87,11 @@ public class SeaChemistryTests
     /// A pipe a floor drain filled (SeaAtmosphere.TryIntake): liquid up to IntakeLiquidShare and the sea's
     /// nitrogen at the sea pressure. The game must read that pressure from it, and its methane must not boil.
     [Theory]
-    [InlineData(147.8, 100)]
-    [InlineData(147.8, 1000)]
-    [InlineData(135.0, 100)]
-    public void DrainPipeHoldsTheSeaPressureWithoutBoiling(double pressure, double litres)
+    [InlineData(100)]
+    [InlineData(1000)]
+    public void DrainPipeHoldsTheSeaPressureWithoutBoiling(double litres)
     {
+        double pressure = SeaKPa;
         var pipe = DrainPipe(pressure, litres, Sea);
 
         Assert.Equal(pressure, pipe.LiquidPressureOffset.ToDouble(), 3);
@@ -109,7 +107,7 @@ public class SeaChemistryTests
     [Fact]
     public void DrainPipeOverTheBoilingPointBoils()
     {
-        var pipe = DrainPipe(147.8, 100, new TemperatureKelvin(BoilingPoint(147.8) + 5));
+        var pipe = DrainPipe(SeaKPa, 100, new TemperatureKelvin(BoilingPoint(SeaKPa) + 5));
         double liquid = pipe.GasMixture.LiquidMethane.Quantity.ToDouble();
         pipe.StateChange();
         Assert.True(pipe.GasMixture.LiquidMethane.Quantity.ToDouble() < liquid);
