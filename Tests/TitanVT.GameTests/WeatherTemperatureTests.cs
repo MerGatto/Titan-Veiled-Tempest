@@ -16,9 +16,10 @@ namespace TitanVT.GameTests;
 /// methane tempest must actually reach it, or it never rains.
 public class WeatherTemperatureTests
 {
-    /// The planet's pressure is ~147.8 kPa; SeaAtmosphere's fallback, a little higher, raises every phase
-    /// point a little, so it is the stricter one to test with.
-    static readonly PressurekPa Surface = new(SeaAtmosphere.FallbackPressureKPa);
+    /// The planet's pressure is ~147.8 kPa at night; a little higher raises every phase point a little, so it
+    /// is the stricter one to test the dry events with.
+    internal const double AirKPa = 150;
+    static readonly PressurekPa Surface = new(AirKPa);
 
     static double Evaporates(Chemistry.GasType gas) => MoleHelper.EvaporationTemperature(gas, Surface).ToDouble();
 
@@ -89,6 +90,21 @@ public class WeatherTemperatureTests
         double condenses = Evaporates(Chemistry.GasType.Methane);
         double coldest = Day(Const.TitanMethaneTempestId).Min(p => p.kelvin);
         Assert.True(coldest < condenses, $"the tempest only cools the air to {coldest:F1} K; methane condenses at {condenses:F1} K");
+    }
+
+    /// The sea's pressure stays above the planet's air all day, whatever the weather: the air's gas (the
+    /// world's GlobalAtmosphere, a cell's worth, which the game keeps fixed) at its warmest, with no event
+    /// (offset 0) or any of them.
+    [Fact]
+    public void SeaPressureIsAboveTheWarmestAir()
+    {
+        double moles = World.Descendants("GlobalAtmosphere").Elements("Gas").Elements("Gas").Sum(g => (double)g.Attribute("Quantity"));
+        var curve = new Curve(World.Descendants("GlobalAtmosphere").Elements("Temperature").Single());
+        double warmest = Events().Select(e => Day((string)e[0]).Max(p => p.kelvin))
+            .Append(Enumerable.Range(0, 361).Max(i => (double)curve.Evaluate(i * 0.5f))).Max();
+        double air = IdealGas.Pressure(new MoleQuantity(moles), new TemperatureKelvin(warmest), Chemistry.GridVolume).ToDouble();
+        Assert.True(SeaAtmosphere.PressureKPa > air + 3,
+            $"the air reaches {air:F1} kPa at {warmest:F1} K; the sea is at {SeaAtmosphere.PressureKPa} kPa");
     }
 
     /// The curve model below against what the world's comments and weather.xml assume (142 K at noon,
