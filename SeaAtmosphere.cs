@@ -132,12 +132,14 @@ namespace TitanVT
         /// a sea cell. Once something (digging, a drain) makes local cells there, they trade gas and heat with the
         /// colder sea every tick and never match the planet's air again: the game then keeps them forever, spreads
         /// new ones along the surface, and draws their pressure differences as endless wind and condensing fog.
+        /// The whole level field counts, the bank it reaches onto included: a pit mined there floods (see
+        /// SeaGrid.FillUnder) and needs the same layer over it.
         public static bool OverSea(Atmosphere atmosphere)
         {
             if (!Enabled || atmosphere == null || atmosphere.Mode != AtmosphereHelper.AtmosphereMode.World
                 || atmosphere.Room != null) return false;
             var centre = atmosphere.WorldGrid.Value.ToVector3();
-            float level = SeaLevel.WetAt(centre);
+            float level = SeaLevel.At(centre);
             return !float.IsNaN(level) && Fill(centre) <= 0f && centre.y - 1f < level + 2f;
         }
 
@@ -290,6 +292,13 @@ namespace TitanVT
         /// the receiving cell's gas. Liquid between the sea and anything else (rain, a tunnel, a pipe) still moves.
         public static bool SeaToSea(Atmosphere from, Atmosphere to) => SeaCellFill(from) > 0f && SeaCellFill(to) > 0f;
 
+        /// Whether the sea may pour liquid into `to`, a cell that is not sea (a tunnel or room opening onto it). The
+        /// game moves liquid into a cell whatever its pressure, squeezing the gas there into what room is left, and
+        /// the sea refills every tick: a dead end below the level filled until its gas sat at tens of MPa. The sea
+        /// pushes only as hard as its own pressure, so it stops once the gas it has to squeeze is at the sea's.
+        public static bool SeaCanFill(Atmosphere from, Atmosphere to) =>
+            SeaCellFill(from) <= 0f || SeaCellFill(to) > 0f || to.PressureGasses < Pressure;
+
         /// Share of the missing liquid a sea cell gets back per atmospherics tick.
         const float RefillPerTick = 0.25f;
 
@@ -399,12 +408,15 @@ namespace TitanVT
             !(__instance.HasOpenGrid && SeaAtmosphere.TryIntake(__instance.Position, __instance.WorldGrid, __instance.PipeNetwork?.Atmosphere));
     }
 
-    /// No liquid moves between two sea cells (see SeaAtmosphere.SeaToSea).
+    /// No liquid moves between two sea cells (see SeaAtmosphere.SeaToSea), nor from the sea into a cell whose gas is
+    /// already at the sea's pressure (see SeaAtmosphere.SeaCanFill).
     [HarmonyPatch(typeof(AtmosphereHelper), nameof(AtmosphereHelper.DrainLiquids))]
     [UsedImplicitly]
     public static class AtmosphereHelper_DrainLiquids_Patch
     {
-        public static bool Prefix(Atmosphere fromAtmos, Atmosphere toAtmos) => !SeaAtmosphere.SeaToSea(fromAtmos, toAtmos);
+        public static bool Prefix(Atmosphere fromAtmos, Atmosphere toAtmos) =>
+            fromAtmos == null || toAtmos == null
+            || !SeaAtmosphere.SeaToSea(fromAtmos, toAtmos) && SeaAtmosphere.SeaCanFill(fromAtmos, toAtmos);
     }
 
     /// A local cell mixing with an untouched sea neighbour takes the sea's gas, not the planet's air. The game takes

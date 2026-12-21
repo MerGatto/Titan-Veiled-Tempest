@@ -372,7 +372,37 @@ namespace TitanVT
             splashMain.startColor = Dim(SplashColor, brightness);
 
             _sheltered = IsSheltered(cameraPosition);
-            CullDrops(_sheltered ? RoomController.World : null, SeaSurface.Shown);
+            CullDrops(_sheltered ? RoomController.World : null, SeaSurface.Shown, IsCovered(cameraPosition));
+        }
+
+        private static int _coverMask;
+
+        /// Terrain and structures: what a drop may slip through and then fall on under.
+        private static int CoverMask
+        {
+            get
+            {
+                if (_coverMask == 0)
+                {
+                    foreach (string name in new[] { "Terrain", "Default" })
+                    {
+                        int layer = LayerMask.NameToLayer(name);
+                        if (layer >= 0)
+                            _coverMask |= 1 << layer;
+                    }
+                    if (_coverMask == 0)
+                        _coverMask = Physics.DefaultRaycastLayers;
+                }
+                return _coverMask;
+            }
+        }
+
+        /// True when there is terrain or a structure straight above the camera: in a tunnel or cave, under an
+        /// overhang or a roof. Only then can drops that slipped through it be seen.
+        private static bool IsCovered(Vector3 cameraPosition)
+        {
+            return Physics.Raycast(cameraPosition, Vector3.up, CoverColumnCache.RayHeight, CoverMask,
+                QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>
@@ -382,8 +412,10 @@ namespace TitanVT
         ///   room is the open world, where drops belong.
         /// - below the sea surface, which has no collider: the overlay camera ignores depth, so drops falling
         ///   on through the liquid would show through it. Those splash on the surface instead.
+        /// - under the first surface above them, when the camera is under cover itself: particle collision
+        ///   misses some of the fast drops, which then fall on through the rock or roof, in front of it.
         /// </summary>
-        private void CullDrops(RoomController rooms, bool sea)
+        private void CullDrops(RoomController rooms, bool sea, bool covered)
         {
             int count = _rain.particleCount;
             if (count == 0)
@@ -404,7 +436,7 @@ namespace TitanVT
                     seaTop = float.NaN;
             }
             bool checkSea = !float.IsNaN(seaTop);
-            if (rooms == null && !checkSea)
+            if (rooms == null && !checkSea && !covered)
                 return;
             if (_particles == null || _particles.Length < _rain.main.maxParticles)
                 _particles = new ParticleSystem.Particle[_rain.main.maxParticles];
@@ -424,6 +456,10 @@ namespace TitanVT
                     _splashEmit.position = position;
                     _splash.Emit(_splashEmit, Random.Range(1, 4));
                 }
+                else if (covered && position.y < _coverColumns.CoverAt(position, now))
+                {
+                    // Slipped through the cover above it: gone without a splash.
+                }
                 else if (rooms == null || !_roomCells.InRoom(rooms, position, now))
                     continue;
                 _particles[i].remainingLifetime = -1f;
@@ -437,6 +473,44 @@ namespace TitanVT
         private const float DropBoundsPadding = 2f;
 
         private readonly RoomCellCache _roomCells = new RoomCellCache();
+        private readonly CoverColumnCache _coverColumns = new CoverColumnCache();
+
+        /// <summary>
+        /// The height of the first surface (terrain or structure) in each 1 m column near the camera, for
+        /// culling drops that slipped through it. Each column is ray-cast straight down from high above, so
+        /// the first hit is the outer surface (the top of the hill or roof, not a tunnel's floor), and kept for
+        /// RefreshSeconds, so mining and building show within that time. Only used while under cover.
+        /// </summary>
+        private sealed class CoverColumnCache
+        {
+            public const float RayHeight = 400f;      // metres above the drop the ray starts: above any hill
+            private const float RefreshSeconds = 2f;
+            private const int Size = 64;               // 64 x 64 m: all of the falling rain
+
+            private readonly long[] _keys = new long[Size * Size];
+            private readonly float[] _expires = new float[Size * Size];
+            private readonly float[] _cover = new float[Size * Size];
+
+            public float CoverAt(Vector3 position, float now)
+            {
+                int x = Mathf.FloorToInt(position.x);
+                int z = Mathf.FloorToInt(position.z);
+                long key = ((long)x << 32) | (uint)z;
+                int index = (x & (Size - 1)) * Size + (z & (Size - 1));
+                if (_keys[index] == key && _expires[index] > now)
+                    return _cover[index];
+                var top = new Vector3(x + 0.5f, position.y + RayHeight, z + 0.5f);
+                float cover = Physics.Raycast(top, Vector3.down, out RaycastHit hit, 2f * RayHeight, CoverMask,
+                    QueryTriggerInteraction.Ignore)
+                    ? hit.point.y
+                    : float.NegativeInfinity;
+                _keys[index] = key;
+                // Jittered, so the columns filled together on taking cover don't all expire in one frame.
+                _expires[index] = now + RefreshSeconds * Random.Range(0.5f, 1f);
+                _cover[index] = cover;
+                return cover;
+            }
+        }
 
         /// Which 2 m cells near the camera are in a room, for the thousands of drops tested each frame while
         /// sheltered: each cell is looked up in the game's room table once per RefreshSeconds, not once per drop

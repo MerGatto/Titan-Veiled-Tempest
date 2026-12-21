@@ -86,18 +86,18 @@ namespace TitanVT
             return sea == null ? float.NegativeInfinity : sea.Ground(position.x, position.z);
         }
 
-        /// Liquid surface over a point where liquid can be (the ground of its column is under it), else NaN.
+        /// Liquid surface over a point where the original ground of its column is under it, else NaN (see SeaGrid.WetAt).
         public static float WetAt(Vector3 position)
         {
             float level = At(position);
             return float.IsNaN(level) || Ground(position) >= level ? float.NaN : level;
         }
 
-        /// How far a point lies below the surface (m); 0 when above it or where there is no sea.
+        /// How far a point lies below the surface (m); 0 when above it or where there is no sea (see SeaGrid.Depth).
         public static float Depth(Vector3 position)
         {
-            float level = WetAt(position);
-            return float.IsNaN(level) ? 0f : Mathf.Max(0f, level - position.y);
+            var sea = _sea;
+            return sea == null || !Active ? 0f : sea.Depth(position.x, position.y, position.z);
         }
 
         public static bool IsUnder(Vector3 position) => Depth(position) > 0f;
