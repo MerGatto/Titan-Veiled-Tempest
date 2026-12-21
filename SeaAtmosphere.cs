@@ -93,9 +93,26 @@ namespace TitanVT
         {
             double grid = Chemistry.GridVolume.ToDouble();
             var liquid = IdealGas.Quantity(new VolumeLitres(grid * fill / liquidScale), Mole.MolarVolume(Chemistry.GasType.LiquidMethane));
-            var gasVolume = new VolumeLitres(Math.Max(grid * (1 - fill), Atmosphere.GetMinimumGasVolume(mode).ToDouble()));
-            var nitrogen = IdealGas.Quantity(pressure, gasVolume, temperature);
+            var nitrogen = IdealGas.Quantity(pressure, GasRoom(fill, Chemistry.GridVolume, mode), temperature);
             return SeaMatter(liquid, nitrogen);
+        }
+
+        /// The gas room the game gives a cell of `volume` that is `fill` liquid: what the liquid leaves, but never
+        /// less than its minimum gas volume (Atmosphere.GetGasVolume; 10 L in a world cell).
+        internal static VolumeLitres GasRoom(float fill, VolumeLitres volume, AtmosphereHelper.AtmosphereMode mode) =>
+            new VolumeLitres(Math.Max(volume.ToDouble() * (1 - fill), Atmosphere.GetMinimumGasVolume(mode).ToDouble()));
+
+        /// The sea for a local (World) atmosphere of `volume`, from `full`, the world mix of fill step `step` for a
+        /// whole 2 m cell: its liquid scaled to the volume, and nitrogen at the sea pressure in the gas room the
+        /// game gives that volume. Scaling the whole mix instead gives a cell smaller than the grid (cut by the
+        /// terrain) its share of the full cell's 40 L pocket, under the game's 10 L minimum: a full 1000 L cell got
+        /// nitrogen for 5 L spread over 10 L, half the sea pressure, and stayed too far from the shared sea cells
+        /// around it for the game to retire it.
+        internal static GasMixture WorldMix(GasMixture full, int step, VolumeLitres volume)
+        {
+            var liquid = full.LiquidMethane.Quantity * (volume / Chemistry.GridVolume).ToDouble();
+            var room = GasRoom(MaxFill * step / Steps, volume, AtmosphereHelper.AtmosphereMode.World);
+            return SeaMatter(liquid, IdealGas.Quantity(Pressure, room, new TemperatureKelvin(SeaTemperature)));
         }
 
         /// Liquid methane and nitrogen at the sea's temperature.
@@ -171,8 +188,7 @@ namespace TitanVT
                 mix = default;
                 return false;
             }
-            mix = worldMix[s];   // struct: a copy
-            mix.Scale((volume / Chemistry.GridVolume).ToDouble());
+            mix = WorldMix(worldMix[s], s, volume);
             return true;
         }
 
@@ -298,8 +314,8 @@ namespace TitanVT
                 if (OverSea(atmosphere)) SettleOver(atmosphere);
                 return;
             }
-            var target = worldMix[StepOf(fill)];   // struct: a copy
-            target.Scale((atmosphere.Volume / Chemistry.GridVolume).ToDouble());
+            int step = StepOf(fill);
+            var target = WorldMix(worldMix[step], step, atmosphere.Volume);
             atmosphere.GasMixture.LerpLiquids(ref target, RefillPerTick);
 
             var temperature = new TemperatureKelvin(SeaTemperature);

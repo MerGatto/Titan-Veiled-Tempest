@@ -33,4 +33,14 @@ static class Game
             return null;
         };
     }
+
+    static readonly Lazy<bool> Chemistry = new(() =>
+    {
+        Assets.Scripts.Atmospherics.MoleHelper.Initialize();
+        return true;
+    });
+
+    /// What the game sets up at start for its chemistry: the in-world liquid volume multipliers (MoleHelper), which
+    /// a world (World mode) atmosphere's liquid volume needs. Once per test run: the game adds them to a dictionary.
+    public static void InitializeChemistry() => _ = Chemistry.Value;
 }

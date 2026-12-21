@@ -74,6 +74,38 @@ public class SeaChemistryTests
         Assert.Equal(0.0, PhaseChangeMoles(mix, cell.PressureGasses, cell.GetGasVolume()), 6);
     }
 
+    /// Every fill step in local (World) cells of a whole grid cell and of cells the terrain cuts smaller, where
+    /// the full cell's gas share falls under the game's 10 L minimum gas room.
+    public static IEnumerable<object[]> LocalCells() =>
+        from litres in new[] { 1000.0, 2000.0, 8000.0 }
+        from step in Enumerable.Range(1, SeaAtmosphere.Steps)
+        select new object[] { litres, step };
+
+    /// A local sea cell, as SeaAtmosphere.TryGetWorldMix fills it (and Settle and the drift back to sea aim it),
+    /// holds the sea pressure whatever its volume: otherwise it never matches the shared sea cells and the game
+    /// never retires it.
+    [Theory]
+    [MemberData(nameof(LocalCells))]
+    public void LocalSeaCellHoldsTheSeaPressure(double litres, int step)
+    {
+        Game.InitializeChemistry();
+        float fill = SeaAtmosphere.MaxFill * step / SeaAtmosphere.Steps;
+        double worldScale = MoleHelper.GetInWorldVolumeMultiplier(Chemistry.GasType.LiquidMethane);
+        var full = SeaAtmosphere.Mix(fill, worldScale, AtmosphereHelper.AtmosphereMode.World, SeaAtmosphere.Pressure, Sea);
+        var volume = new VolumeLitres(litres);
+        var cell = new Atmosphere
+        {
+            Volume = volume,
+            GasMixture = SeaAtmosphere.WorldMix(full, step, volume),
+            Mode = AtmosphereHelper.AtmosphereMode.World
+        };
+
+        Assert.Equal(fill * litres, cell.TotalVolumeLiquids.ToDouble(), 1);
+        Assert.Equal(SeaKPa, cell.PressureGasses.ToDouble(), 1);
+        Assert.Equal(SeaAtmosphere.SeaTemperature, cell.Temperature.ToDouble(), 2);
+        Assert.Equal(0.0, PhaseChangeMoles(cell.GasMixture, cell.PressureGasses, cell.GetGasVolume()), 6);
+    }
+
     /// A full cell leaves the game's minimum gas room in a world cell, or the game counts it overfull and
     /// spills the excess upward.
     [Fact]
