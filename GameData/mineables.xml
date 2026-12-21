@@ -18,18 +18,20 @@
           Uranium   0   unrealistic, and used only by the grenade recipe
 
         Vein shapes are vanilla; only Weight differs (vanilla weight x multiplier, rounded). Veins at 1x use the
-        vanilla ids. OreDensity = Europa density x (sum of weight*MaxSize after / before), so that the
-        multipliers above hold for each ore. The game copies only the veins from here, so the OreDensity
+        vanilla ids. The game picks each vein of a set by Weight alone (MaxSize only bounds how far the vein
+        then grows), so an ore's share of a set is weight / sum of weights. OreDensity = Europa density x
+        (sum of weights after / before) keeps every ore's attempts per cluster at vanilla x its multiplier. The game copies only the veins from here, so the OreDensity
         values worked out below are set on the world's own Minables entries (TitanVT.xml), and only there.
 
         Surface deposits round the liquid replace the planet-wide surface set in their regions (the map is
         drawn by Tools/TerrainGen, SurfaceDeposits.cs). Multipliers are against the planet-wide set, and
-        OreDensity = 1.14 x (sum of weight*MaxSize of the deposit / of the planet-wide set, 32000).
+        OreDensity = 0.6 x (sum of weights of the deposit / 405, Europa's surface set), the same as
+        1.16 x (sum of weights of the deposit / of the planet-wide set, 783).
         A deposit's own veins keep their weight when the planet-wide one changes:
           Sea floors       Volatiles 4x; no gold, silver, lead, cobalt, nickel (methane clathrate settled
                            out of the seas; coal stays at the planet-wide rate, capped by iron)
           Shorelines       Volatiles 5x, Ice 2x, Lead 2x (evaporite rings over wave-cut ice)
-          River beds       Ice 3x, Iron 1.75x, Gold 4x, Silver 4x; no coal (ice cobbles, as at the Huygens
+          River beds       Ice 3x, Iron 1.75x, Gold 4x, Silver 4x; no coal or nitrice (ice cobbles, as at the Huygens
                            site, and the heavy grains the current leaves behind; organics washed out)
           Elivagar delta   Silicon 4x, Ice 2x, Iron 1.3x, Gold 2x (sand and gravel spread by a braided river)
           Nitrogen vents   Nitrice 4x, Volatiles 2x (Magic Islands fizz mounds, Winnipeg explosion pits)
@@ -294,7 +296,7 @@
         <Momentum Value="1"/>
     </OreVein>
 
-    <!-- Deep: Europa 1.0 x 2.073 -->
+    <!-- Deep: Europa 1.0 x 900 / 430 = 2.09 -->
     <Minables Id="TitanVTMinables">
         <OreVein Id="TitanVTIronVein"/>
         <OreVein Id="TitanVTIceVein"/>
@@ -309,7 +311,7 @@
         <OreVein Id="TitanVTNickelVein"/>
         <OreVein Id="DefaultLeadVein"/>
     </Minables>
-    <!-- Surface: Europa 0.6 x 1.907 -->
+    <!-- Surface: Europa 0.6 x 783 / 405 = 1.16 -->
     <Minables Id="TitanVTMinablesSurface">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
@@ -326,7 +328,7 @@
     </Minables>
 
     <!-- Surface deposits -->
-    <!-- Sea floors: 1.14 x 34880 / 32000 -->
+    <!-- Sea floors: 0.6 x 843 / 405 = 1.25 -->
     <Minables Id="TitanVTMinablesSeaFloor">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
@@ -336,7 +338,7 @@
         <OreVein Id="TitanVTSiliconSurface"/>
         <OreVein Id="TitanVTNitriceSurface"/>
     </Minables>
-    <!-- Shorelines: 1.14 x 45120 / 32000 -->
+    <!-- Shorelines: 0.6 x 1153 / 405 = 1.71 -->
     <Minables Id="TitanVTMinablesShore">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceRich"/>
@@ -351,7 +353,7 @@
         <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="TitanVTLeadShore"/>
     </Minables>
-    <!-- River beds: 1.14 x 43280 / 32000 -->
+    <!-- River beds: 0.6 x 1180 / 405 = 1.75 -->
     <Minables Id="TitanVTMinablesRiverBed">
         <OreVein Id="TitanVTIronRiverBed"/>
         <OreVein Id="TitanVTIceRiverBed"/>
@@ -364,7 +366,7 @@
         <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="LeadSurface"/>
     </Minables>
-    <!-- Elivagar plain and delta: 1.14 x 46500 / 32000 -->
+    <!-- Elivagar plain and delta: 0.6 x 1263 / 405 = 1.87 -->
     <Minables Id="TitanVTMinablesDelta">
         <OreVein Id="TitanVTIronDelta"/>
         <OreVein Id="TitanVTIceRich"/>
@@ -379,7 +381,7 @@
         <OreVein Id="TitanVTNickelSurface"/>
         <OreVein Id="LeadSurface"/>
     </Minables>
-    <!-- Nitrogen vents: 1.14 x 36700 / 32000 -->
+    <!-- Nitrogen vents: 0.6 x 923 / 405 = 1.37 -->
     <Minables Id="TitanVTMinablesNitrogenVents">
         <OreVein Id="TitanVTIronSurface"/>
         <OreVein Id="TitanVTIceSurface"/>
