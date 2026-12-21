@@ -58,7 +58,7 @@ namespace TitanVT
         /// the camera bobbing, single checks flip back and forth, and the whole sea's glint flashed on and off.
         const float SunCheckEvery = 0.1f, SunHoldFor = 0.5f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
 
-        Material _material;
+        Material _material, _stormDepth;
         /// Wind now seen by the sea, 0..1 of FullWind, and its last direction (where it blows to, horizontal, unit).
         float _wind;
         Vector2 _windTo = new Vector2(Mathf.Cos(RippleTextures.Prevailing), Mathf.Sin(RippleTextures.Prevailing));
@@ -114,6 +114,17 @@ namespace TitanVT
             _underFilter = under.GetComponent<MeshFilter>();
             _underRenderer = under.GetComponent<MeshRenderer>();
             Setup(_underRenderer, material, receiveShadows: false);
+
+            var depthShader = Shader.Find("Custom/SceneDepth");
+            if (depthShader != null && depthShader.isSupported)
+                _stormDepth = new Material(depthShader) { name = "TitanVT_StormDepth" };
+            else
+                Debug.LogWarning("[TitanVT] no storm depth shader, storm haze can extend below the sea");
+        }
+
+        void OnDestroy()
+        {
+            if (_stormDepth != null) Destroy(_stormDepth);
         }
 
         static void Setup(MeshRenderer renderer, Material material, bool receiveShadows)
@@ -182,9 +193,34 @@ namespace TitanVT
             show &= _filter.sharedMesh != null && _renderer.sharedMaterial != null;
             _renderer.enabled = show;
             _underRenderer.enabled = show;
-            if (show) Bend();
+            if (show)
+            {
+                Bend();
+                DrawStormDepth();
+            }
             if (show && _material != null && _material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
             if (show && _material != null) CheckSun(Time.deltaTime);
+        }
+
+        /// The storm marches to the nearer of the main camera's depth and the storm card camera's room
+        /// boundaries. The transparent sea leaves the seabed in the main depth buffer. Draw the same bent
+        /// surface into the storm camera alone so the haze stops at the water while the seabed stays visible.
+        void DrawStormDepth()
+        {
+            var cameras = CameraController.Instance;
+            if (_stormDepth == null || cameras == null || cameras.MainCamera == null) return;
+            var storm = cameras.StormCardCamera;
+            if (storm == null || !storm.isActiveAndEnabled) return;
+            if (!cameras.MainCamera.TryGetComponent<StormPostEffect>(out var haze) || !haze.isActiveAndEnabled) return;
+
+            // Custom/SceneDepth culls front faces. The underside's reversed triangles survive from above.
+            var draw = new RenderParams(_stormDepth)
+            {
+                camera = storm,
+                layer = storm.gameObject.layer,
+                worldBounds = _underRenderer.bounds,
+            };
+            Graphics.RenderMesh(draw, _underFilter.sharedMesh, 0, _underRenderer.localToWorldMatrix);
         }
 
         void CheckSun(float dt)
