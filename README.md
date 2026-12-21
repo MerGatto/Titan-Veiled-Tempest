@@ -13,6 +13,7 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 - For the **first 7 days** every weather event is a **Methane Tempest**.
 - Storms come as a chain: **Strong Winds** (a light dust haze and a rising wind, harmless) turn into a **Dust Storm**, and its **Methane Tempest** follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
 - **Visible Methane Rain** - Rainfall eases and builds throughout a tempest. Gusts sweep fine droplets sideways while heavier drops fall faster in longer, brighter streaks. Drops fade as they approach the visor, and distant streaks disappear into the haze. Rain splashes on terrain, structures and the sea. Roofs keep it out, and you can watch it through windows from inside a sealed room.
+- **Methane waves** lap against the shore beneath the fine ripples. Stronger winds raise the crests and speed them up. Swimming and flooding still use the mean sea level.
 
 For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
 [Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)

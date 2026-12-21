@@ -410,7 +410,7 @@ namespace TitanVT
                 // A hidden renderer may not keep its bounds up to date: until it has been drawn for a frame
                 // again, check every drop against the sea.
                 bool boundsValid = _shownFrames >= 2;
-                seaTop = boundsValid ? SeaLevel.MaxLevelIn(drops) : float.PositiveInfinity;
+                seaTop = boundsValid ? SeaLevel.MaxLevelIn(drops) + SeaWaves.MaxHeight : float.PositiveInfinity;
                 if (boundsValid && drops.min.y >= seaTop)
                     seaTop = float.NaN;
             }
@@ -429,6 +429,7 @@ namespace TitanVT
                 // SeaLevel.At, not WetAt: it runs flat a little onto the shore, but there the ground stops the
                 // drop first, and it skips the ground lookup for each of thousands of drops.
                 float level = checkSea && position.y < seaTop ? SeaLevel.At(position) : float.NaN;
+                if (position.y < level + SeaWaves.MaxHeight) level += SeaSurface.WaveOffset(position);
                 if (position.y < level)
                 {
                     position.y = level;

@@ -8,8 +8,8 @@ namespace TitanVT
 {
     /// Where the liquid methane is: the one place the rest of the mod asks. The data is a height field written by
     /// Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where there is none. Between vertices the
-    /// surface is made of the same triangles SeaSurface draws, and only where all three corners have a level, so
-    /// what the mod treats as liquid is exactly what is drawn. The edge vertices lie just under the ground.
+    /// surface follows triangles with a level at all three corners. SeaSurface subdivides these near the camera
+    /// for visual waves. Swimming and atmosphere cells always use the undisturbed level here.
     /// The file and its geometry are SeaGrid; this holds the one for the loaded world.
     public static class SeaLevel
     {

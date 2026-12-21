@@ -9,9 +9,9 @@ using Weather;
 
 namespace TitanVT
 {
-    /// The methane sea's surface: one mesh over SeaLevel's height field, built by the mod itself. Triangles whose
-    /// three vertices all have a level are drawn; the outermost vertices lie just under the ground, so the
-    /// terrain hides the edge. Dark and glossy on top, with a flipped copy for the underside; see-through both ways.
+    /// The methane sea follows SeaLevel's height field with a finer grid of rolling waves nearby.
+    /// The outermost vertices lie under the ground, so waves lap up the bank as they rise.
+    /// Dark and glossy on top, with a flipped copy for the underside. See-through both ways.
     /// Ripples are two procedural normal maps on the Standard shader (main and detail), tiled in world metres
     /// and scrolled in different directions, so sun and sky break into moving glints. The weather's wind
     /// steepens them and drives them downwind: glassy between storms, choppy in Strong Winds and the dust storm.
@@ -80,13 +80,24 @@ namespace TitanVT
         MeshFilter _filter, _underFilter;
         MeshRenderer _renderer, _underRenderer;
         int _builtVersion = -1;
-        /// Flat vertex positions, and the same bent down by the terrain's world curvature as seen from _bentFrom.
-        Vector3[] _flat, _bent;
+        SeaWaves _waves;
+        Vector3[] _bent, _positions, _normals;
+        struct Shading
+        {
+            public Vector3 Normal;
+            public Vector4 Tangent;
+            public Vector2 Uv;
+        }
+        Shading[] _above, _below;
+        float _drawnTurn;
         Vector3 _bentFrom;
         float _bentProbe = float.NaN;
 
         /// True while the sea is drawn: sea data for the loaded world and a game in progress.
         public static bool Shown => _instance != null && _instance._renderer.enabled;
+
+        internal static float WaveOffset(Vector3 p) => _instance != null && _instance._waves != null
+            ? _instance._waves.Offset(p) : 0f;
 
         /// Creates the surface and the underwater tint once there is a sea to draw (not on a dedicated server).
         public static void Ensure()
@@ -228,9 +239,10 @@ namespace TitanVT
             _renderer.enabled = show;
             _underRenderer.enabled = show;
             if (!show) return;
-            Bend();
+            float dt = state == GameState.Paused ? 0f : Time.deltaTime;
+            if (_material.HasProperty("_BumpMap")) Ripple(dt);
+            Bend(dt);
             DrawStormDepth();
-            if (_material.HasProperty("_BumpMap")) Ripple(Time.deltaTime);
             CheckSun(Time.deltaTime);
             DrawRefraction();
         }
@@ -392,7 +404,6 @@ namespace TitanVT
                     _shown = 0f;
                     _uvTurn = _pendingTurn;
                     _pendingTurn = float.NaN;
-                    TurnUvs();
                 }
             }
             else _shown = Mathf.Min(1f, _shown + dt / SwapTime);
@@ -426,39 +437,75 @@ namespace TitanVT
             return new Vector2(c * v.x - s * v.y, s * v.x + c * v.y);
         }
 
-        /// Mesh UVs: world metres (x, z) turned by _uvTurn; tangents follow, for the normal maps.
-        void TurnUvs()
-        {
-            if (_flat == null) return;
-            var uvs = new Vector2[_flat.Length];
-            for (int i = 0; i < uvs.Length; i++) uvs[i] = Turn(new Vector2(_flat[i].x, _flat[i].z), _uvTurn);
-            foreach (var mesh in new[] { _filter.sharedMesh, _underFilter.sharedMesh })
-            {
-                if (mesh == null) continue;
-                mesh.uv = uvs;
-                mesh.RecalculateTangents();
-            }
-        }
-
         static Vector2 Wrap(Vector2 v) => new Vector2(v.x - Mathf.Floor(v.x), v.y - Mathf.Floor(v.y));
 
         /// The terrain shader bends the world down with distance from the camera (TerrainSettings Curvature,
         /// ~215 m at 2 km for 0.25), so a flat sea would hang above the distant horizon. Bend the sea the same
         /// way, with the game's own formula (as it does for distant light flares), whenever the camera moves.
-        void Bend()
+        void Bend(float dt)
         {
-            if (_flat == null) return;
             TerrainCurvature.Refresh();
             var from = CameraController.CameraPosition;
+            bool changed = _waves.Recentre(from);
             // Drop 1 km out: changes when the curvature settings do (orbital view), not only when the camera moves.
             float probe = TerrainCurvature.Drop(from + new Vector3(1000f, 0f, 0f), from);
             var moved = new Vector2(from.x - _bentFrom.x, from.z - _bentFrom.z);
-            if (probe == _bentProbe && moved.sqrMagnitude < 0.25f * 0.25f) return;
-            _bentFrom = from;
-            _bentProbe = probe;
-            for (int i = 0; i < _flat.Length; i++) _bent[i] = TerrainCurvature.Curve(_flat[i], from);
-            _filter.sharedMesh.vertices = _bent;
-            _underFilter.sharedMesh.vertices = _bent;
+            bool bend = changed || probe != _bentProbe || moved.sqrMagnitude >= 0.25f * 0.25f;
+            if (!bend && dt == 0 && _drawnTurn == _uvTurn && from == _bentFrom) return;
+            int count = _waves.Active ? _waves.Flat.Length : _waves.CoarseCount;
+            if (bend)
+            {
+                _bentFrom = from;
+                _bentProbe = probe;
+                for (int i = 0; i < count; i++) _bent[i] = TerrainCurvature.Curve(_waves.Flat[i], from);
+                System.Array.Copy(_bent, _positions, _waves.CoarseCount);
+            }
+            _waves.Advance(dt, _wind, _shown, _uvTurn, from, _bent, _positions, _normals);
+
+            // Separate streams so a moving camera can bend the distant sea without redoing
+            // its shading. While stationary only the fine vertices need uploading.
+            Mesh top = _filter.sharedMesh, under = _underFilter.sharedMesh;
+            int first = bend ? 0 : _waves.CoarseCount;
+            if (first < count)
+            {
+                top.SetVertexBufferData(_positions, first, first, count - first);
+                under.SetVertexBufferData(_positions, first, first, count - first);
+            }
+            first = _drawnTurn != _uvTurn ? 0 : _waves.CoarseCount;
+            if (first < count)
+            {
+                _drawnTurn = _uvTurn;
+                Shade(first, count);
+                top.SetVertexBufferData(_above, first, first, count - first, 1);
+                under.SetVertexBufferData(_below, first, first, count - first, 1);
+            }
+            if (changed)
+            {
+                top.SetTriangles(_waves.Triangles, 0, false);
+                _waves.Triangles.Reverse();
+                under.SetTriangles(_waves.Triangles, 0, false);
+                _waves.Triangles.Reverse();
+            }
+        }
+
+        // UVs in world metres. The tangent follows increasing U up the face of the wave.
+        // Reverse both the normal and the handedness underneath to keep V pointing the same way.
+        void Shade(int first, int count)
+        {
+            float r = _uvTurn * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
+            for (int i = first; i < count; i++)
+            {
+                Vector3 p = _waves.Flat[i], n = _normals[i];
+                if (n.y == 0) continue;
+                float slope = s * n.z - c * n.x;
+                float inv = 1f / Mathf.Sqrt(n.y * n.y + slope * slope);
+                float tx = c * n.y * inv, ty = slope * inv, tz = -s * n.y * inv;
+                _above[i].Uv = _below[i].Uv = new Vector2(c * p.x - s * p.z, s * p.x + c * p.z);
+                _above[i].Normal = n;
+                _below[i].Normal = -n;
+                _above[i].Tangent = new Vector4(tx, ty, tz, -1);
+                _below[i].Tangent = new Vector4(tx, ty, tz, 1);
+            }
         }
 
         void Build()
@@ -466,19 +513,35 @@ namespace TitanVT
             _builtVersion = SeaLevel.Version;
             var top = CreateMesh();
             Replace(_filter, top);
-            Replace(_underFilter, top != null ? Flip(top) : null);
-            _flat = top?.vertices;
-            _bent = _flat != null ? new Vector3[_flat.Length] : null;
-            _bentProbe = float.NaN;
+            Replace(_underFilter, top != null ? new Mesh { name = UndersideName } : null);
+            _waves = null;
             if (top == null) return;
-            if (_uvTurn != 0f) TurnUvs();
-            top.MarkDynamic();
-            _underFilter.sharedMesh.MarkDynamic();
+            _normals = top.normals;
+            _waves = new SeaWaves(top.vertices, _normals, top.triangles, SeaLevel.Cell);
+            int count = _waves.Flat.Length;
+            System.Array.Resize(ref _normals, count);
+            _bent = new Vector3[count];
+            _positions = new Vector3[count];
+            _above = new Shading[count];
+            _below = new Shading[count];
+            _drawnTurn = _bentProbe = float.NaN;
             // Generous bounds, so the sea is never culled while any part of it is in view; deep below too, for
             // the curvature drop.
             var bounds = top.bounds;
-            bounds.Expand(new Vector3(bounds.size.x, 0f, bounds.size.z));
+            bounds.Expand(new Vector3(bounds.size.x, 2 * SeaWaves.MaxHeight, bounds.size.z));
             bounds.Encapsulate(bounds.min - new Vector3(0f, 3000f, 0f));
+            foreach (var mesh in new[] { top, _underFilter.sharedMesh })
+            {
+                mesh.Clear(false);
+                mesh.MarkDynamic();
+                mesh.indexFormat = IndexFormat.UInt32;
+                mesh.SetVertexBufferParams(count,
+                    new VertexAttributeDescriptor(VertexAttribute.Position),
+                    new VertexAttributeDescriptor(VertexAttribute.Normal, stream: 1),
+                    new VertexAttributeDescriptor(VertexAttribute.Tangent, dimension: 4, stream: 1),
+                    new VertexAttributeDescriptor(VertexAttribute.TexCoord0, dimension: 2, stream: 1));
+                mesh.bounds = bounds;
+            }
             _renderer.localBounds = bounds;
             _underRenderer.localBounds = bounds;
             gameObject.layer = Mathf.Max(0, _seaLayer);
@@ -496,14 +559,12 @@ namespace TitanVT
             int grid = SeaLevel.Grid;
             float cell = SeaLevel.Cell, ox = SeaLevel.OriginX, oz = SeaLevel.OriginZ;
             var vertices = new Vector3[grid * grid];
-            var uvs = new Vector2[grid * grid];
             for (int z = 0; z < grid; z++)
                 for (int x = 0; x < grid; x++)
                 {
                     float level = SeaLevel.Vertex(x, z);
                     float wx = ox + x * cell, wz = oz + z * cell;
                     vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz); // NaN: never used
-                    uvs[z * grid + x] = new Vector2(wx, wz);
                 }
 
             var triangles = new System.Collections.Generic.List<int>();
@@ -529,7 +590,6 @@ namespace TitanVT
             var remap = new int[vertices.Length];
             for (int i = 0; i < remap.Length; i++) remap[i] = -1;
             var usedVertices = new System.Collections.Generic.List<Vector3>();
-            var usedUvs = new System.Collections.Generic.List<Vector2>();
             for (int t = 0; t < triangles.Count; t++)
             {
                 int v = triangles[t];
@@ -537,37 +597,17 @@ namespace TitanVT
                 {
                     remap[v] = usedVertices.Count;
                     usedVertices.Add(vertices[v]);
-                    usedUvs.Add(uvs[v]);
                 }
                 triangles[t] = remap[v];
             }
 
             var mesh = new Mesh { name = "TitanVT_Methane", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(usedVertices);
-            mesh.SetUVs(0, usedUvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
-            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             Debug.Log($"[TitanVT] methane surface: {triangles.Count / 3} triangles");
             return mesh;
-        }
-
-        /// The Standard shader culls back faces, so from below the surface would vanish: the underside is a copy
-        /// with reversed winding and downward normals, seen from the seabed.
-        static Mesh Flip(Mesh mesh)
-        {
-            var flipped = Instantiate(mesh);
-            flipped.name = UndersideName;
-            var tris = flipped.triangles;
-            for (int i = 0; i < tris.Length; i += 3)
-                (tris[i + 1], tris[i + 2]) = (tris[i + 2], tris[i + 1]);
-            flipped.triangles = tris;
-            var normals = flipped.normals;
-            for (int i = 0; i < normals.Length; i++) normals[i] = -normals[i];
-            flipped.normals = normals;
-            flipped.RecalculateTangents();
-            return flipped;
         }
     }
 
