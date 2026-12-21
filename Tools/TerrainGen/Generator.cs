@@ -1513,7 +1513,19 @@ public static partial class Generator
         return h + delta;
     }
 
-    static float _selkBase = float.NaN;
+    // Selk's base height, cached per generation run: keyed on the run's Noise so a later run with another seed
+    // in the same process doesn't reuse it (same pattern as SikunNet).
+    static (Noise Noise, float Base)? _selkBase;
+    static readonly object SelkBaseLock = new();
+
+    static float SelkBase(Noise n)
+    {
+        lock (SelkBaseLock)
+        {
+            if (_selkBase?.Noise != n) _selkBase = (n, BaseHeight(n, Selk.Cx, Selk.Cz, out _, out _));
+            return _selkBase.Value.Base;
+        }
+    }
 
     /// Selk: terraced walls, a flat melt sheet cracked into cooling polygons, a central peak cluster,
     /// hummocky ejecta and a river gorge breaching the southern rim down to the floor.
@@ -1522,8 +1534,7 @@ public static partial class Generator
         var c = Selk;
         float d = Dist(wx, wz, c.Cx, c.Cz);
         if (d > c.R * 2.3f) return h;
-        if (float.IsNaN(_selkBase)) _selkBase = BaseHeight(n, c.Cx, c.Cz, out _, out _);
-        float b0 = _selkBase, floorH = b0 - c.Depth;
+        float b0 = SelkBase(n), floorH = b0 - c.Depth;
         float ang = MathF.Atan2(wz - c.Cz, wx - c.Cx);
         float r = c.R * (1 + 0.05f * n.Perlin(MathF.Cos(ang) * 2.5f + c.Cx, MathF.Sin(ang) * 2.5f));
         float dr = d / r;
@@ -2151,7 +2162,8 @@ public static partial class Generator
         return grid[px, row];
     }
 
-    static int[,] _regionGrid;
+    // Cached per generation run, keyed on the run's Noise (see SelkBase).
+    static (Noise Noise, int[,] Grid)? _regionGrid;
     static readonly object RegionGridLock = new();
 
     /// The named region of every region-map pixel. Each region is the ground of its own landform (LandformRegion),
@@ -2161,7 +2173,7 @@ public static partial class Generator
     {
         lock (RegionGridLock)
         {
-            if (_regionGrid != null) return _regionGrid;
+            if (_regionGrid?.Noise == n) return _regionGrid.Value.Grid;
             const int S = RegionTexSize;
             var g = new int[S, S];
             Parallel.For(0, S, row =>
@@ -2204,7 +2216,8 @@ public static partial class Generator
                     }
             }
             KeepRegionsWhole(g);
-            return _regionGrid = g;
+            _regionGrid = (n, g);
+            return g;
         }
     }
 
