@@ -332,31 +332,6 @@ namespace TitanVT
             }
             atmosphere.GasMixture.TotalEnergy = new MoleEnergy(atmosphere.GasMixture.HeatCapacity, temperature);
         }
-
-        /// How far a local sea cell's liquid may be off the sea's and still count as sea, as a share of the sea's.
-        /// Refilling at RefillPerTick, an emptied cell is back within this in ~16 ticks.
-        const double SettledLiquidShare = 0.01;
-
-        /// Whether a local sea cell is back to the sea, so the game can retire it (Atmosphere.IsCloseToGlobal);
-        /// null for any other atmosphere, which the game judges itself. The game compares a cell's gas with the
-        /// shared sea cell it would read, but those hold the nitrogen at the surface pressure for every depth,
-        /// while Settle holds a local cell's at the sea pressure for its depth: deeper than ~40 m the difference
-        /// alone kept the cell (and the neighbours it then cloned) alive for good. Nor would comparing at the
-        /// depth's pressure do: each tick the cell first mixes with its untouched neighbours at the surface
-        /// pressure, which pulls it short of its own by a share of the depth's. Settle sets the gas, the
-        /// temperature and any stray liquid every tick, so all that tells a local sea cell from the sea is how
-        /// much of the sea's liquid it holds (a drain, or a tunnel under the seabed, still pulling it out).
-        public static bool? CloseToSea(Atmosphere atmosphere)
-        {
-            var worldMix = _worldMix;   // once: Build clears it while worker threads may be reading
-            float fill = worldMix == null ? 0f : SeaCellFill(atmosphere);
-            if (fill <= 0f) return null;
-            var target = worldMix[StepOf(fill)];   // struct: a copy
-            target.Scale((atmosphere.Volume / Chemistry.GridVolume).ToDouble());
-            double want = target.GetTotalMolesLiquids.ToDouble();
-            double have = atmosphere.GasMixture.GetTotalMolesLiquids.ToDouble();
-            return Math.Abs(have - want) <= SettledLiquidShare * want;
-        }
     }
 
     [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.CreateGlobalAtmosphere))]
@@ -439,8 +414,8 @@ namespace TitanVT
     /// A local cell mixing with an untouched sea neighbour takes the sea's gas, not the planet's air. The game takes
     /// a global neighbour's share as a full cell of planet air (TakeGlobalMoles): ~1100 mol meant for 8000 L of gas.
     /// A sea cell's gas is a 40 L pocket, so every tick it was crammed with tens of mol more than it holds, up to
-    /// ~1 MPa. It then never matched the sea (Atmosphere.IsCloseToGlobal, now judged by SeaAtmosphere.CloseToSea): the
-    /// game never retired it, and cloned its untouched neighbours, which did the same. Touched sea spread through the sea and stayed (13k+ cells).
+    /// ~1 MPa. It then never matched the sea (Atmosphere.IsCloseToGlobal): the game never retired it, and cloned its
+    /// untouched neighbours, which did the same. Touched sea spread through the sea and stayed (13k+ cells).
     /// Air cells over and beside the sea took the same planet air from it, ~150 mol per tick per sea neighbour.
     /// What the mix gives back to such a neighbour goes to GiveToGlobal, which does nothing while the game keeps
     /// the planet's budget fixed (PlanetaryAtmosphereSimulation.IsGlobalInteraction is false): no patch needed there.
@@ -461,20 +436,6 @@ namespace TitanVT
             if (!SeaAtmosphere.IsSeaReadOnly(atmosphere)) return true;
             MixVolume(__instance) += gasVolume;
             MixGas(__instance).Add(SeaAtmosphere.SeaGas(atmosphere, takeScalar));
-            return false;
-        }
-    }
-
-    /// A local sea cell counts as the sea once its liquid is back (see SeaAtmosphere.CloseToSea). The game asks
-    /// this to retire a cell (Atmosphere.IsLive) and, before mixing, whether to clone its untouched neighbours.
-    [HarmonyPatch(typeof(Atmosphere), nameof(Atmosphere.IsCloseToGlobal))]
-    [UsedImplicitly]
-    public static class Atmosphere_IsCloseToGlobal_Patch
-    {
-        public static bool Prefix(Atmosphere __instance, ref bool __result)
-        {
-            if (!(SeaAtmosphere.CloseToSea(__instance) is bool close)) return true;
-            __result = close;
             return false;
         }
     }
