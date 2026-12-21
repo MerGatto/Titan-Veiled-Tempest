@@ -426,12 +426,70 @@ public static partial class Generator
         return b;
     }
 
+    /// Generates into a staging folder and only replaces the world's files (and the previews) once every step and
+    /// check has passed, so a failed run leaves the world as it was instead of half new and half old.
     public static void Run(string worldDir, int seed)
     {
-        var noise = new Noise(seed);
-        string textures = Path.Combine(worldDir, "Textures");
-        string terrain = Path.Combine(worldDir, "Terrain");
         string preview = Path.Combine(worldDir, "..", "..", "..", "Tools", "TerrainGen", "preview");
+        string staging = Directory.CreateTempSubdirectory("TerrainGen-").FullName;
+        try
+        {
+            Generate(worldDir, staging, seed);
+            Log("publishing");
+            Publish(staging, worldDir, preview);
+        }
+        finally
+        {
+            Directory.Delete(staging, true);
+        }
+    }
+
+    /// Moves everything generated into place: the staged preview folder into the previews, the rest into the world.
+    /// All files are first copied next to their targets, then renamed over them, which keeps the window in which a
+    /// failure could mix old and new files short. Terrain chunks the new run did not write are removed.
+    static void Publish(string staging, string worldDir, string preview)
+    {
+        string stagedPreview = Path.Combine(staging, "preview");
+        var moves = Directory.GetFiles(staging, "*", SearchOption.AllDirectories).Select(src =>
+        {
+            string rel = Path.GetRelativePath(stagedPreview, src);
+            bool isPreview = !rel.StartsWith("..") && !Path.IsPathRooted(rel);
+            string dst = isPreview ? Path.Combine(preview, rel) : Path.Combine(worldDir, Path.GetRelativePath(staging, src));
+            return (src, dst, tmp: dst + ".new");
+        }).ToList();
+
+        try
+        {
+            foreach (var (src, _, tmp) in moves)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(tmp)!);
+                File.Copy(src, tmp, true);
+            }
+        }
+        catch
+        {
+            foreach (var (_, _, tmp) in moves) File.Delete(tmp);
+            throw;
+        }
+
+        string terrain = Path.Combine(worldDir, "Terrain");
+        var fresh = moves.Select(m => Path.GetFullPath(m.dst)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(terrain))
+            foreach (var f in Directory.GetFiles(terrain, "Terrain*.dat"))
+                if (!fresh.Contains(Path.GetFullPath(f))) File.Delete(f);
+        foreach (var (_, dst, tmp) in moves) File.Move(tmp, dst, true);
+        Log($"published {moves.Count} files");
+    }
+
+    static void Generate(string worldDir, string staging, int seed)
+    {
+        var noise = new Noise(seed);
+        // Inputs are read from the world; everything generated goes to the staging folder.
+        string worldTextures = Path.Combine(worldDir, "Textures");
+        string textures = Path.Combine(staging, "Textures");
+        string terrain = Path.Combine(staging, "Terrain");
+        string preview = Path.Combine(staging, "preview");
+        Directory.CreateDirectory(textures);
         Directory.CreateDirectory(preview);
 
         Log("carving channels");
@@ -541,7 +599,7 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_normal.png"), NormalMap(height));
 
         Log("regions");
-        var mission = Png.Read(Path.Combine(textures, "4KMissionArea.png"));
+        var mission = Png.Read(Path.Combine(worldTextures, "4KMissionArea.png"));
         var named = NamedRegionMap(noise, mission);
         Png.Write(Path.Combine(textures, "titan_named_regions.png"), named);
         var spawns = FindSpawns(height, mission, sites);
@@ -553,7 +611,7 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
         Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
 
-        Water.Save(Lift(water), shipped, Path.Combine(worldDir, "titan_methane_sea.bin"));
+        Water.Save(Lift(water), shipped, Path.Combine(staging, "titan_methane_sea.bin"));
         Water.Exposed(height, water, Log);
 
         Log("surface deposits");
@@ -599,7 +657,7 @@ public static partial class Generator
         Png.Write(Path.Combine(preview, "relief_magic_islands.png"), Relief(height, Ligeia.Cx, Ligeia.Cz, 1200, 1024));
         File.WriteAllText(Path.Combine(preview, "generated.xml"), Snippets(pois, spawns));
         File.WriteAllText(Path.Combine(preview, "teleports.md"), Teleports(pois, spawns, RegionCentres(height, water, named)));
-        Log("wrote " + Path.GetFullPath(preview));
+        Log("generated into " + staging);
     }
 
     static void Log(string s) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {s}");
