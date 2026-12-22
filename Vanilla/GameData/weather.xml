@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TitanVTV's weather, in place of the main mod's weather.xml. The storm looks are the same; the
-     differences are what the plugin does there: no rain drops or rain sound (so the tempest has the
-     game's wind sound), no storm chain (the dust storm comes on
+<!-- TitanVTV's weather, in place of the main mod's weather.xml. The dust storm looks the same; the
+     differences come from what the plugin does there: no rain drops or rain sound (so the tempest has a
+     thicker haze and the game's wind sound), no storm chain (the dust storm comes on
      its own, without the Strong Winds that only announce it there) and no pressure control. -->
 <GameData>
   <WeatherEvent Id="TitanVTVMethaneTempest" WindSound="true">
@@ -15,15 +15,17 @@
     <!-- Harmless, but keep the tag: a missing one is null, and the Lander's tooltip reads every
          world event's DamageMultiplier without a null check. -->
     <DamageMultiplier Value="0"/>
-    <StormEffect Speed="6" Size="12">
-      <RayMarch Size="0.33" Growth="0.4" Density="0.055"/>
-      <Layer1 Power="0.69" Multiplier="1" />
+    <!-- The main mod's haze is thin (0.055) and pale so that its rain drops show through. Here the haze
+         is all there is of the storm: thick enough to hide the horizon, as it was before the drops
+         existed, faster, and amber instead of pink. -->
+    <StormEffect Speed="10" Size="12">
+      <RayMarch Size="0.33" Growth="0.4" Density="0.15"/>
+      <Layer1 Power="0.69" Multiplier="1"/>
       <Layer2 Threshold="0.35" Power="2.8" Multiplier="8" MaskMultiplier="8"/>
       <Layer3 Threshold="0.1" Power="1.17" Multiplier="2"/>
-      <Color1 r="255" g="220" b="220" a="255"/>
-      <Color2 r="80" g="80" b="0" a="255"/>
-      <Color3 r="255" g="255" b="255" a="255"/>
-      <MaskColor r="157" g="134" b="120" a="180"/>
+      <Color1 r="215" g="168" b="100" a="255"/>
+      <Color2 r="92" g="66" b="30" a="255"/>
+      <MaskColor r="185" g="148" b="98" a="180"/>
     </StormEffect>
     <Fog StartDistance="20" EndDistance="110">
       <Color r="0.4" g="0.3" b="0" a="1"/>
