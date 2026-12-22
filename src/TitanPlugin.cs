@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Reflection;
 using BepInEx;
 using HarmonyLib;
 using TitanVT.MethaneTempest.Rain;
@@ -21,7 +22,19 @@ namespace TitanVT
       PatchEach(new Harmony(PluginId));
 
       RainEffect.Create(new SeaRainSurface());
-      ModLog.Info(PluginName + " loaded!");
+      string build = typeof(TitanPlugin).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+      ModLog.Info($"{PluginName} {VersionLabel(build)} loaded!");
+    }
+
+    /// The plugin version, followed by the git commit that build/BuildCommit.targets put behind
+    /// the '+' of the assembly's informational version, if there is one: "1.0.0 (db37795)".
+    internal static string VersionLabel(string informationalVersion)
+    {
+      int plus = informationalVersion?.IndexOf('+') ?? -1;
+      return plus < 0
+        ? PluginVersion
+        : $"{PluginVersion} ({informationalVersion.Substring(plus + 1)})";
     }
 
     /// Applies the patch classes one by one: Harmony's PatchAll stops at the first class that

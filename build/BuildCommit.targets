@@ -1,0 +1,24 @@
+<Project>
+    <!-- Appends the git commit to the assembly's informational version, which the plugin logs at
+         startup: 1.0.0+db37795, or 1.0.0+db37795-dirty with uncommitted changes. Without git the
+         build still succeeds and carries no commit. -->
+    <Target Name="StampBuildCommit" BeforeTargets="AddSourceRevisionToInformationalVersion"
+            Condition="'$(DesignTimeBuild)' != 'true'">
+        <Exec Command="git rev-parse --short=7 HEAD" WorkingDirectory="$(MSBuildThisFileDirectory).."
+              ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low"
+              IgnoreExitCode="true">
+            <Output TaskParameter="ConsoleOutput" PropertyName="_BuildCommit" />
+            <Output TaskParameter="ExitCode" PropertyName="_BuildCommitExitCode" />
+        </Exec>
+        <Exec Command="git status --porcelain" WorkingDirectory="$(MSBuildThisFileDirectory).."
+              ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low"
+              IgnoreExitCode="true" Condition="'$(_BuildCommitExitCode)' == '0'">
+            <Output TaskParameter="ConsoleOutput" PropertyName="_BuildChanges" />
+        </Exec>
+        <PropertyGroup>
+            <SourceRevisionId></SourceRevisionId>
+            <SourceRevisionId Condition="'$(_BuildCommitExitCode)' == '0'">$(_BuildCommit)</SourceRevisionId>
+            <SourceRevisionId Condition="'$(_BuildChanges)' != ''">$(SourceRevisionId)-dirty</SourceRevisionId>
+        </PropertyGroup>
+    </Target>
+</Project>

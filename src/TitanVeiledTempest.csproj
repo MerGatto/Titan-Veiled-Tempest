@@ -18,5 +18,6 @@
         <ModFile Include="..\GameData\**\*" Link="GameData\%(RecursiveDir)%(Filename)%(Extension)" />
         <None Include="@(ModFile)" />
     </ItemGroup>
+    <Import Project="..\build\BuildCommit.targets" />
     <Import Project="..\build\DeployMod.targets" />
 </Project>

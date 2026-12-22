@@ -34,4 +34,14 @@ public class PluginMetadataTests
       .Single(record => (string)record.Element("Key") == "NewWorldArea" + TitanWorld.Id);
     Assert.Equal((string)title.Element("Value"), plugin.Name);
   }
+
+  [Theory]
+  [InlineData("1.0.0+db37795", " (db37795)")]
+  [InlineData("1.0.0+db37795-dirty", " (db37795-dirty)")]
+  [InlineData("1.0.0", "")]
+  [InlineData(null, "")]
+  public void VersionLabelShowsCommitWhenStamped(string informational, string commit)
+  {
+    Assert.Equal(TitanPlugin.PluginVersion + commit, TitanPlugin.VersionLabel(informational));
+  }
 }
