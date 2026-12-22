@@ -1,5 +1,6 @@
 ﻿using BepInEx;
 using System;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
@@ -13,10 +14,7 @@ namespace TitanVT
             Harmony harmony = new Harmony("648f5c3d-8e5e-4563-b5ed-d38b24528485");
             PatchEach(harmony);
 
-            var rainObject = new GameObject("TitanVT_RainEffect");
-            DontDestroyOnLoad(rainObject);
-            rainObject.AddComponent<RainEffect>();
-            rainObject.AddComponent<RainSound>();
+            RainEffect.Create(new SeaRainSurface());
             Debug.Log("TitanVeiledTempest Loaded!");
         }
 
@@ -26,7 +24,9 @@ namespace TitanVT
         static void PatchEach(Harmony harmony)
         {
             int failed = 0;
-            foreach (Type type in AccessTools.GetTypesFromAssembly(typeof(TitanVT).Assembly))
+            // The plugin and both features currently share a DLL. Scan each assembly once even if they split.
+            var assemblies = new[] { typeof(TitanVT).Assembly, typeof(SeaRainSurface).Assembly, typeof(RainEffect).Assembly };
+            foreach (Type type in assemblies.Distinct().SelectMany(AccessTools.GetTypesFromAssembly))
             {
                 if (type.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0)
                     continue;

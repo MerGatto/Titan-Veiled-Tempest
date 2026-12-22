@@ -14,7 +14,7 @@ namespace TitanVT
     public static class SeaLevel
     {
         /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled mods).
-        const string WorldDirectory = "GameData/Worlds/TitanVT", FileName = "titan_methane_sea.bin";
+        const string WorldDirectory = "GameData/Worlds/" + TitanWorld.Id, FileName = "titan_methane_sea.bin";
         static WorldSetting _world;   // the world the data was loaded for
         static SeaGrid _sea;
         internal static SeaGrid GridData => _sea;
@@ -43,7 +43,7 @@ namespace TitanVT
             _world = null;
             _sea = null;
             Version++;
-            if (world == null || WorldManager.CurrentWorldId != Const.TitanVTId) return;
+            if (world == null || WorldManager.CurrentWorldId != TitanWorld.Id) return;
 
             if (!StreamingAssetLoader.GetExistingDirectory(WorldDirectory, out var dir) || !File.Exists(Path.Combine(dir, FileName)))
             {

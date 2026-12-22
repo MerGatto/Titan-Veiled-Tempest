@@ -2,7 +2,7 @@ namespace TitanVT
 {
     public static class Const
     {
-        public const string TitanVTId = "TitanVT";
+        public const string TitanVTId = TitanWorld.Id;
         public const string TitanMethaneTempestId = "TitanMethaneTempest";
         public const string TitanDustStormId = "TitanDustStorm";
         public const string TitanStrongWindsId = "TitanStrongWinds";

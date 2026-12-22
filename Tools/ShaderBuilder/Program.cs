@@ -28,10 +28,11 @@ Directory.CreateDirectory(Path.Combine(project, "ProjectSettings"));
 File.WriteAllText(Path.Combine(project, "ProjectSettings", "ProjectVersion.txt"), $"m_EditorVersion: {version}\n");
 File.WriteAllText(Path.Combine(project, "Packages", "manifest.json"),
                   """{"dependencies":{"com.unity.modules.assetbundle":"1.0.0"}}""");
-foreach (var shader in new[] { "SeaRefraction.shader", "Rain.shader" })
+foreach (var source in new[] { "../../src/Sea/SeaRefraction.shader", "../../src/MethaneTempest/Rain.shader" })
 {
-    File.Copy(shader, Path.Combine(assets, shader), true);
-    File.Copy(shader + ".meta", Path.Combine(assets, shader + ".meta"), true);
+    var destination = Path.Combine(assets, Path.GetFileName(source));
+    File.Copy(source, destination, true);
+    File.Copy(source + ".meta", destination + ".meta", true);
 }
 File.Copy("BuildShaders.cs", Path.Combine(assets, "Editor", "BuildShaders.cs"), true);
 

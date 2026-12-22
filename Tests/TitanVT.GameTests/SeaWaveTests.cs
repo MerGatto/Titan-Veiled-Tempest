@@ -287,6 +287,16 @@ public class SeaWaveTests
         }
     }
 
+    [Fact]
+    public void RainHasNoLiquidSurfaceBeforeASeaLoads()
+    {
+        IRainSurface surface = new SeaRainSurface();
+        Assert.False(surface.Shown);
+        Assert.False(surface.Submerged(_eye));
+        Assert.True(float.IsNaN(surface.MaxHeightIn(new Bounds(_eye, Vector3.one))));
+        Assert.False(surface.TryGetSplashHeight(Vector3.down, out _));
+    }
+
     [Theory]
     [InlineData(0, 0.045f)]
     [InlineData(7f / 15, 0.136f)]

@@ -2,9 +2,9 @@ using UnityEngine;
 
 namespace TitanVT
 {
-    internal static class ModShaders
+    public static class ModShaders
     {
-        internal static Shader Load(string asset)
+        public static Shader Load(string asset)
         {
             using (var stream = typeof(ModShaders).Assembly.GetManifestResourceStream("TitanVT.Shaders"))
             {

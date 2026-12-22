@@ -45,8 +45,17 @@ From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Encela
 
 If you already play on the current Titan terrain, the plugin carries your charted locations and mining sites over from the Mimas rocket map when you load the world. The old "Titian" destination is now Mimas. Rocket addresses, distances and resource yields stay the same.
 
+## Source layout
+[`src/TitanVT.cs`](src/TitanVT.cs) starts the plugin and applies the Harmony patches. Each feature keeps its patches in a local `Patches/` folder alongside its code and shader.
+
+- [`src/Sea/`](src/Sea/) contains sea levels, flooding, atmosphere, movement, waves and rendering.
+- [`src/MethaneTempest/`](src/MethaneTempest/) contains the storm sequence, atmospheric pressure adjustments, rain and audio.
+- [`src/Shared/`](src/Shared/) contains the world ID, shelter check, shader loader and `IRainSurface` interface.
+- [`src/Patches/`](src/Patches/) contains the plugin's rocket map save migration.
+
+The mod builds as one DLL. Both features depend on `Shared` and can compile independently of each other. The plugin passes `SeaRainSurface` to `RainEffect.Create` for wave splashes and underwater effects. Calling `RainEffect.Create()` without a surface also works.
+
 ## Building the mod
-The plugin source lives in [`src/`](src/). [`src/TitanVT.cs`](src/TitanVT.cs) loads the plugin and applies the Harmony patches in [`src/Patches/`](src/Patches/). Patch files are grouped by feature. The build tools and test projects live in [`Tools/`](Tools/) and [`Tests/`](Tests/).
 
 Use the .NET 10 SDK for development. TerrainGen, ShaderBuilder and both test projects run on .NET 10. The mod DLL targets .NET Framework 4.8 (`net48`) for the Mono runtime bundled with Stationeers. Players do not need to install .NET 10.
 
@@ -78,7 +87,7 @@ Regression tests, no game install needed (the shipped GameData must be pulled fr
 ```
 dotnet test Tests/TitanVT.Tests
 ```
-They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry ([`src/SeaGrid.cs`](src/SeaGrid.cs), the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
+They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry ([`src/Sea/SeaGrid.cs`](src/Sea/SeaGrid.cs), the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
 
 A second set runs against the installed game (the `StationeersDirectory` in `TitanVeiledTempest.VS.props`), with the mod's sources compiled into it; run it after every game update:
 ```

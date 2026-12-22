@@ -774,7 +774,7 @@ namespace TitanVT
         /// exactly then: drawn after the tint, they would otherwise show through it. Not in a room (a seabed
         /// base), a crew module or the landing capsule: the sea is outside, as for swimming and IsUnderGlobalLiquid.
         public static bool Submerged(Vector3 cameraPosition) =>
-            SeaSurface.Shown && SeaLevel.IsUnder(cameraPosition) && !RainEffect.IsSheltered(cameraPosition);
+            SeaSurface.Shown && SeaLevel.IsUnder(cameraPosition) && !TitanWorld.IsSheltered(cameraPosition);
 
         public static void Ensure()
         {

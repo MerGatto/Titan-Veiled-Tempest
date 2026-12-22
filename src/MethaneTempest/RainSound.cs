@@ -15,6 +15,8 @@ namespace TitanVT
     /// </summary>
     public class RainSound : MonoBehaviour
     {
+        internal IRainSurface Surface;
+
         // --- Tunables -------------------------------------------------------
         private const float ShellSpacing = 2f;          // shell n sits (n+1) * 2 m from the listener, like the old grid
         private const int DefaultMaxCount = 3;          // used when the game's ShellData is missing
@@ -64,7 +66,7 @@ namespace TitanVT
             _intensity = Mathf.MoveTowards(_intensity, target, rate);
 
             Vector3 listener = camera.transform.position;
-            bool enclosed = EnvironmentalAudioHandler.Enclosed || RainEffect.IsSheltered(listener) || MethaneTint.Submerged(listener);
+            bool enclosed = EnvironmentalAudioHandler.Enclosed || TitanWorld.IsSheltered(listener) || Surface?.Submerged(listener) == true;
             float targetVolume = _intensity * (enclosed ? EnclosedVolume : 1f);
             _volume = Mathf.MoveTowards(_volume, targetVolume, Time.deltaTime / RoomTransitionSeconds);
 

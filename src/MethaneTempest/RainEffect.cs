@@ -1,8 +1,5 @@
 using Assets.Scripts;
-using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
-using Assets.Scripts.Inventory;
-using Assets.Scripts.Objects;
 using UnityEngine;
 using Weather;
 
@@ -34,6 +31,7 @@ namespace TitanVT
             "Particles/Standard Unlit",
         };
 
+        private IRainSurface _surface;
         private RainEmitter[] _emitters;
         private bool _buildFailed;
         private float _fade;
@@ -59,6 +57,14 @@ namespace TitanVT
         // Frames in a row the drops have been drawn (their renderer bounds are current).
         private int _shownFrames;
         private ParticleSystem.EmitParams _splashEmit = new ParticleSystem.EmitParams { applyShapeToPosition = true };
+
+        public static void Create(IRainSurface surface = null)
+        {
+            var rainObject = new GameObject("TitanVT_RainEffect");
+            DontDestroyOnLoad(rainObject);
+            rainObject.AddComponent<RainEffect>()._surface = surface;
+            rainObject.AddComponent<RainSound>().Surface = surface;
+        }
 
         private void Update()
         {
@@ -93,7 +99,7 @@ namespace TitanVT
 
             // Under the sea the drops would be drawn over the murk (the overlay camera even after it): hide
             // them, but keep them falling so the rain is all there again on surfacing.
-            bool submerged = MethaneTint.Submerged(camera.transform.position);
+            bool submerged = _surface?.Submerged(camera.transform.position) == true;
             UpdateRain(camera.transform.position, !submerged);
             _shownFrames = submerged ? 0 : _shownFrames + 1;
             if (submerged)
@@ -308,21 +314,6 @@ namespace TitanVT
             return controller != null ? controller.MainCamera : null;
         }
 
-        /// <summary>
-        /// True when the camera is somewhere the rain can't reach: a sealed room (same rule the game
-        /// uses for the storm post effect), a rocket crew module, or seated inside the landing capsule.
-        /// The capsule and crew modules carry their own atmosphere, so no room exists at that cell.
-        /// </summary>
-        internal static bool IsSheltered(Vector3 cameraPosition)
-        {
-            if (InventoryManager.ParentHuman?.ParentSlot?.Parent is LanderCapsule)
-                return true;
-            var grid = new WorldGrid(cameraPosition);
-            if (GridController.World != null && Cell.IsInCrewModule(grid, out _))
-                return true;
-            return AtmosphericsManager.Find(grid)?.Room != null;
-        }
-
         internal static bool IsMethaneTempestActive(Vector3 cameraPosition)
         {
             if (GameManager.IsBatchMode || WorldManager.CurrentWorldId != Const.TitanVTId)
@@ -341,15 +332,15 @@ namespace TitanVT
             Vector3 wind = RainEmitter.WindAt(WeatherManager.StormDirectionVector, now);
             float rate = _fade * RainEmitter.RateAt(now);
             float brightness = Mathf.Lerp(NightBrightness, 1f, Mathf.Clamp01(OrbitalSimulation.SolarIntensity));
-            _sheltered = IsSheltered(cameraPosition);
+            _sheltered = TitanWorld.IsSheltered(cameraPosition);
             RoomController rooms = _sheltered ? RoomController.World : null;
-            bool sea = SeaSurface.Shown;
+            var surface = _surface?.Shown == true ? _surface : null;
             bool covered = IsCovered(cameraPosition);
             foreach (var emitter in _emitters)
             {
                 emitter.Update(cameraPosition, wind, rate, brightness, visible);
-                if (rooms != null || sea || covered)
-                    CullDrops(emitter, rooms, sea, covered);
+                if (rooms != null || surface != null || covered)
+                    CullDrops(emitter, rooms, surface, covered);
             }
         }
 
@@ -393,7 +384,7 @@ namespace TitanVT
         /// - under the first surface above them, when the camera is under cover itself: particle collision
         ///   misses some of the fast drops, which then fall on through the rock or roof, in front of it.
         /// </summary>
-        private void CullDrops(RainEmitter emitter, RoomController rooms, bool sea, bool covered)
+        private void CullDrops(RainEmitter emitter, RoomController rooms, IRainSurface surface, bool covered)
         {
             ParticleSystem rain = emitter.Rain;
             int count = rain.particleCount;
@@ -402,20 +393,19 @@ namespace TitanVT
             // Only the sea under the drops matters: the highest surface below where they are now (the bounds
             // are from the last simulation step, so pad them by more than a drop falls in a frame). Off the sea,
             // and outdoors, the drops are not read back at all.
-            float seaTop = float.NaN;
-            if (sea)
+            float surfaceTop = float.NaN;
+            if (surface != null)
             {
                 Bounds drops = emitter.RainRenderer.bounds;
                 drops.Expand(2f * DropBoundsPadding);
                 // A hidden renderer may not keep its bounds up to date: until it has been drawn for a frame
                 // again, check every drop against the sea.
                 bool boundsValid = _shownFrames >= 2;
-                seaTop = boundsValid ? SeaLevel.MaxLevelIn(drops) + SeaWaves.MaxHeight : float.PositiveInfinity;
-                if (boundsValid && drops.min.y >= seaTop)
-                    seaTop = float.NaN;
+                surfaceTop = boundsValid ? surface.MaxHeightIn(drops) : float.PositiveInfinity;
+                if (boundsValid && drops.min.y >= surfaceTop)
+                    surfaceTop = float.NaN;
             }
-            bool checkSea = !float.IsNaN(seaTop);
-            if (rooms == null && !checkSea && !covered)
+            if (rooms == null && float.IsNaN(surfaceTop) && !covered)
                 return;
             if (_particles == null || _particles.Length < count)
                 _particles = new ParticleSystem.Particle[rain.main.maxParticles];
@@ -426,11 +416,7 @@ namespace TitanVT
             for (int i = 0; i < count; i++)
             {
                 Vector3 position = _particles[i].position;
-                // SeaLevel.At, not WetAt: it runs flat a little onto the shore, but there the ground stops the
-                // drop first, and it skips the ground lookup for each of thousands of drops.
-                float level = checkSea && position.y < seaTop ? SeaLevel.At(position) : float.NaN;
-                if (position.y < level + SeaWaves.MaxHeight) level += SeaSurface.WaveOffset(position);
-                if (position.y < level)
+                if (surface != null && position.y < surfaceTop && surface.TryGetSplashHeight(position, out float level))
                 {
                     position.y = level;
                     _splashEmit.position = position;
