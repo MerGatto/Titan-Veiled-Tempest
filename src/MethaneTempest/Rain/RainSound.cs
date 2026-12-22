@@ -32,8 +32,6 @@ namespace TitanVT.MethaneTempest.Rain
     // The game's weather sounds cut out below 1 kPa; positional audio reaches full gain at 3 kPa.
     private const float MinSoundPressureKPa = 1f;
     private const float FullSoundPressureKPa = 3f;
-    private const float FadeInSeconds = 6f;
-    private const float FadeOutSeconds = 3f;
     private const float OutdoorPressureFadeInSeconds = 0.25f;
     private const float CeilingCheckDistance = 25f;
     private const float TickInterval = 0.1f;
@@ -82,8 +80,7 @@ namespace TitanVT.MethaneTempest.Rain
       Camera camera = RainEffect.GetCamera();
       if (camera == null)
       {
-        if (_audioRunning)
-          ResetAudio();
+        ResetAudio();
         return;
       }
 
@@ -102,12 +99,13 @@ namespace TitanVT.MethaneTempest.Rain
       _paused = false;
       Vector3 listener = camera.transform.position;
       float target = RainEffect.IsMethaneTempestActive(listener) ? 1f : 0f;
-      float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
+      float rate = Time.deltaTime / (target > _intensity
+        ? RainEffect.FadeInSeconds
+        : RainEffect.FadeOutSeconds);
       _intensity = Mathf.MoveTowards(_intensity, target, rate);
       if (_intensity <= 0f && _volume <= 0f)
       {
-        if (_audioRunning)
-          ResetAudio();
+        ResetAudio();
         return;
       }
       _audioRunning = true;
@@ -156,13 +154,9 @@ namespace TitanVT.MethaneTempest.Rain
 
       if (roomChanged)
       {
-        _reanchoring = !enclosed && _activeSounds.Count > 0;
-        if (_reanchoring)
-        {
-          _anchorVersion++;
-          // UpdateActiveSounds walks backward, so the closest voices take over first.
-          _activeSounds.Sort((a, b) => b.Offset.sqrMagnitude.CompareTo(a.Offset.sqrMagnitude));
-        }
+        _reanchoring = false;
+        if (!enclosed)
+          BeginReanchoring();
       }
 
       float shellVolume = _volume * _roomMix.EmitterGain * _pressureGain;
@@ -190,6 +184,17 @@ namespace TitanVT.MethaneTempest.Rain
 
     internal static float PressureGain(float pressureKPa) =>
       Mathf.InverseLerp(MinSoundPressureKPa, FullSoundPressureKPa, pressureKPa);
+
+    /// Brings the emitters left behind indoors back around the listener, a few per frame.
+    private void BeginReanchoring()
+    {
+      if (_activeSounds.Count == 0)
+        return;
+      _reanchoring = true;
+      _anchorVersion++;
+      // UpdateActiveSounds walks backward, so the closest voices take over first.
+      _activeSounds.Sort((a, b) => b.Offset.sqrMagnitude.CompareTo(a.Offset.sqrMagnitude));
+    }
 
     private void UpdateActiveSounds(float volume, Vector3 listener, bool audioTick)
     {
@@ -246,17 +251,6 @@ namespace TitanVT.MethaneTempest.Rain
             slots.RemoveAt(i);
         }
 
-        if (slots.Count >= _maxCount[shell])
-          continue;
-
-        // The game rents a pooled source before checking whether the channel exists.
-        if (GetChannel(audioManager, audioManager.GetClipData(_hashes[shell])) == null)
-        {
-          _maxCount[shell] = 0;
-          ModLog.Warning($"RainSound: no audio channel for '{ShellSoundNames[shell]}', skipped.");
-          continue;
-        }
-
         float radius = (shell + 1) * ShellSpacing;
         while (slots.Count < _maxCount[shell])
         {
@@ -307,6 +301,8 @@ namespace TitanVT.MethaneTempest.Rain
 
     private void ResetAudio()
     {
+      if (!_audioRunning)
+        return;
       _intensity = 0f;
       _volume = 0f;
       _roomMix = default;
@@ -324,8 +320,8 @@ namespace TitanVT.MethaneTempest.Rain
     {
       foreach (ActiveSound sound in _activeSounds)
       {
+        // Does nothing if the source now plays a different sound.
         if (sound.Source != null)
-          // no-op if the source now plays a different sound
           sound.Source.GameAudioSource?.Stop(sound.Hash, immediate);
       }
       _activeSounds.Clear();
@@ -379,6 +375,7 @@ namespace TitanVT.MethaneTempest.Rain
         }
         if (channel == null)
         {
+          // Its max count stays 0: the game would rent a pooled source and never return it.
           ModLog.Warning($"RainSound: no audio channel for '{ShellSoundNames[shell]}', skipped.");
           continue;
         }
@@ -388,10 +385,8 @@ namespace TitanVT.MethaneTempest.Rain
         // defaults.
         EnvironmentalAudioHandler.ShellData shellData =
           shellDatas != null && shell < shellDatas.Length ? shellDatas[shell] : null;
-        float clipLength = clipsData.Clips != null && clipsData.Clips.Count > 0
-          ? clipsData.Clips.Where(c => c != null).Select(c => c.length)
-            .DefaultIfEmpty(0f).Max()
-          : 0f;
+        float clipLength = clipsData.Clips?.Where(c => c != null).Select(c => c.length)
+          .DefaultIfEmpty(0f).Max() ?? 0f;
 
         _maxCount[shell] = shellData != null && shellData.MaxCount > 0
           ? shellData.MaxCount
