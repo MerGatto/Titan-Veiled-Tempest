@@ -43,9 +43,18 @@
     },
     {
       "label": "Build & deploy mod",
-      "detail": "Rebuilds the sea and rain shaders, regenerates the terrain, builds the plugin and deploys the mod to Stationeers. Close the game first.",
-      "dependsOn": ["Build shaders", "Generate terrain"],
+      "detail": "Rebuilds the sea and rain shaders, regenerates the terrain and deploys both the main and the vanilla mod to Stationeers. Close the game first.",
+      "dependsOn": ["Build shaders", "Generate terrain", "Build & deploy main mod", "Build & deploy vanilla mod"],
       "dependsOrder": "sequence",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build & deploy main mod",
+      "detail": "Builds the plugin and deploys the main mod to Stationeers, with the shaders and terrain as they are. Close the game first.",
       "type": "process",
       "command": "dotnet",
       "args": [
@@ -54,10 +63,6 @@
       ],
       "options": {
         "cwd": "${workspaceFolder}"
-      },
-      "group": {
-        "kind": "build",
-        "isDefault": true
       },
       "presentation": {
         "reveal": "always",
