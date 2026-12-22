@@ -419,6 +419,16 @@
       </Stars>
 
 
+      <!-- The atmosphere seen from orbit. Without a colour here the game mixes one from the gases, and
+           nitrogen makes it blue. Chosen so the disc comes out in the hue of Cassini's true colour photo. -->
+      <OrbitalView>
+        <AtmosphereColor>
+          <r>1</r>
+          <g>0.68</g>
+          <b>0.1</b>
+          <a>1</a>
+        </AtmosphereColor>
+      </OrbitalView>
       <AtmosphericScattering>true</AtmosphericScattering>
       <AtmosphericScatteringData>
         <RayleighColorRampColorKey>
