@@ -556,7 +556,7 @@
       <WeatherEvent Id="TitanMethaneTempest" />
       <WeatherEvent Id="TitanStrongWinds" />
 
-      <CelestialConstants TimeScale="0.00565" BodyScale="2">
+      <CelestialConstants BodyScale="2">
         <TimeOffset Minutes="6" Seconds="0" />
       </CelestialConstants>
       <PlayableBody Id="Titan" Latitude="-50" Longitude="-30"/>
