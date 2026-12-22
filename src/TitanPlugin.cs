@@ -17,6 +17,7 @@ namespace TitanVT
 
     void Awake()
     {
+      SeaSurface.BindConfig(Config);
       PatchEach(new Harmony(PluginId));
 
       RainEffect.Create(new SeaRainSurface());

@@ -1,5 +1,6 @@
 using Assets.Scripts;
 using Assets.Scripts.GridSystem;
+using BepInEx.Configuration;
 using TerrainSystem;
 using TitanVT.Sea.Simulation;
 using TitanVT.Shared;
@@ -34,6 +35,9 @@ namespace TitanVT.Sea.Rendering
       WindyFineBump = 1.1f;
     // Spread the sun across more of each ripple while keeping the crests distinct.
     const float CalmGloss = 0.74f, WindyGloss = 0.69f;
+    // Without the ripples nothing breaks up the sun's reflection. The highlight's peak goes
+    // with 1 / (1 - gloss)^4, so this makes it less than half as bright and half again as wide.
+    const float SmoothCalmGloss = 0.68f, SmoothWindyGloss = 0.62f;
     /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea
     /// even when a hill hides it. Every SunCheckEvery seconds: find where the glint sits (the
     /// view, mirrored in the sea, points at the sun; searched in GlintStep m steps out to
@@ -62,6 +66,11 @@ namespace TitanVT.Sea.Rendering
     int _seaLayer = -1;
     const string SeaLayerName = "Water";
 
+    /// Feature flag for the two scrolling ripple normal maps, the sea's first moving effect.
+    /// Without them only the rolling waves and the offshore swell move, and the seabed is
+    /// blurred and tinted but no longer distorted. Read every frame.
+    static ConfigEntry<bool> _ripples;
+
     static SeaSurface _instance;
     MeshFilter _filter, _underFilter;
     MeshRenderer _renderer, _underRenderer;
@@ -84,6 +93,11 @@ namespace TitanVT.Sea.Rendering
 
     internal static float WaveOffset(Vector3 p) => _instance != null && _instance._waves != null
       ? _instance._waves.Offset(p) : 0f;
+
+    public static void BindConfig(ConfigFile config) =>
+      _ripples = config.Bind("Sea", "RippleNormalMaps", false,
+        "Draw the older fine ripples (two scrolling normal maps) on the methane sea, on top "
+        + "of the rolling waves and the offshore swell.");
 
     /// Creates the surface and the underwater tint once there is a sea to draw (not on a
     /// dedicated server).
@@ -414,11 +428,15 @@ namespace TitanVT.Sea.Rendering
       Vector2 fineOffset = _waves.TextureOffset(FineTile);
       _material.SetTextureOffset(SeaShaderIds.MainTex, broadOffset);
       _material.SetTextureOffset(SeaShaderIds.DetailAlbedoMap, fineOffset);
-      float broad = _waves.Shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
-      float fine = _waves.Shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
+      bool ripples = _ripples != null && _ripples.Value;
+      float shown = ripples ? _waves.Shown : 0f;
+      float broad = shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
+      float fine = shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
       _material.SetFloat(SeaShaderIds.BumpScale, broad);
       _material.SetFloat(SeaShaderIds.DetailNormalMapScale, fine);
-      _material.SetFloat(SeaShaderIds.Glossiness, Mathf.Lerp(CalmGloss, WindyGloss, _wind));
+      _material.SetFloat(SeaShaderIds.Glossiness, ripples
+        ? Mathf.Lerp(CalmGloss, WindyGloss, _wind)
+        : Mathf.Lerp(SmoothCalmGloss, SmoothWindyGloss, _wind));
       if (_refraction != null)
       {
         Vector2 swell = _waves.TextureOffset(SwellTile);
