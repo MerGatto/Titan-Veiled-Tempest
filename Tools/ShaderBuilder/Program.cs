@@ -73,6 +73,7 @@ internal static class Program
       """{"dependencies":{"com.unity.modules.assetbundle":"1.0.0"}}""");
     CopyShader("../../src/Sea/Rendering", ShaderAssets.SeaRefraction);
     CopyShader("../../src/MethaneTempest/Rain", ShaderAssets.Rain);
+    CopyShader("../../src/WorldMenu", ShaderAssets.OrbitPreview);
     File.Copy(Path.Combine(SharedDirectory, "ShaderAssets.cs"),
       Path.Combine(editor, "ShaderAssets.cs"), true);
     File.Copy("Editor/BuildShaders.cs", Path.Combine(editor, "BuildShaders.cs"), true);

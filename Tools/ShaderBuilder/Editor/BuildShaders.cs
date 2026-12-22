@@ -12,7 +12,10 @@ namespace TitanVT.Tools.ShaderBuilder.Editor
       var bundle = new AssetBundleBuild
       {
         assetBundleName = ShaderAssets.BundleName,
-        assetNames = new[] { ShaderAssets.SeaRefraction, ShaderAssets.Rain }
+        assetNames = new[]
+        {
+          ShaderAssets.SeaRefraction, ShaderAssets.Rain, ShaderAssets.OrbitPreview
+        }
       };
       var result = BuildPipeline.BuildAssetBundles("Bundles", new[] { bundle },
         BuildAssetBundleOptions.StrictMode | BuildAssetBundleOptions.ChunkBasedCompression |

@@ -6,5 +6,6 @@ namespace TitanVT.Shared
     public const string BundleName = "shaders.bundle";
     public const string SeaRefraction = "Assets/SeaRefraction.shader";
     public const string Rain = "Assets/Rain.shader";
+    public const string OrbitPreview = "Assets/OrbitPreview.shader";
   }
 }
