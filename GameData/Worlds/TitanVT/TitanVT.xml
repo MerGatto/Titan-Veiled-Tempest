@@ -12,7 +12,6 @@
 
       <StartCondition Id="TitanVTDefault" IsDefault="true" />
       <StartCondition Id="TitanVTBrutal" />
-      <StartCondition Id="TerrainEdit"/>
 
       <!-- Helper hints (F2): the Titan sets are in GameData/WorldObjectives.xml. -->
       <WorldObjective Id="ManufacturingBasicsTitanVT" />
