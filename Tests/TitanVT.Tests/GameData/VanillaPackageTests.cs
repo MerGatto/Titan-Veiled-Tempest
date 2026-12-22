@@ -114,14 +114,20 @@ public class VanillaPackageTests : IClassFixture<VanillaPackageTests.Package>
   }
 
   /// Every event of weather.xml can happen (the main mod's plugin starts the dust storm, here it
-  /// has to be in the list), once each, with the values the game reads without a null check.
+  /// has to be in the list), with the values the game reads without a null check. Entries are
+  /// picked evenly, so the repeated tempest is the common event. Strong Winds only announce the
+  /// main mod's dust storm, so there are none here.
   [Fact]
-  public void WorldListsEveryWeatherEventOnce()
+  public void TempestsAreMoreCommonThanDustStorms()
   {
     var events = XDocument.Load(Path.Combine(GameData, "weather.xml"))
       .Descendants("WeatherEvent").ToList();
-    Assert.Equal(events.Select(e => (string)e.Attribute("Id")).Order(),
-      WorldXml.Descendants("WeatherEvent").Select(e => (string)e.Attribute("Id")).Order());
+    var listed = WorldXml.Descendants("WeatherEvent").Select(e => (string)e.Attribute("Id"))
+      .CountBy(id => id).ToDictionary();
+    Assert.Equal(events.Select(e => (string)e.Attribute("Id")).Order(), listed.Keys.Order());
+    Assert.Equal(2, listed.Count);
+    Assert.True(listed[Packager.WorldId + "MethaneTempest"]
+      > listed[Packager.WorldId + "DustStorm"]);
     foreach (var tag in new[] { "DamageMultiplier", "MovementSpeedMultiplier" })
       Assert.All(events, e => Assert.NotNull(e.Element(tag)?.Attribute("Value")));
   }

@@ -6,22 +6,25 @@
   <Version>1.0.0</Version>
   <ModSide>Both</ModSide>
   <Description>
+[h1]Looking for the full experience?[/h1]
+[b]This is the reduced, plugin-free version. The world as it is meant to be played is [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3418110764]Titan: Veiled Tempest[/url].[/b] The full version requires BepInEx + [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url] and adds:
+[list]
+[*][b]Liquid methane seas and lakes[/b] you can swim in and pump fuel from. Here they have dried up.
+[*][b]Visible methane rain[/b] with its own sound, leaving liquid methane behind. Here the tempest is only haze and wind.
+[*][b]Storm chains[/b]: Strong Winds announce a Dust Storm, and rain follows it. Here every event comes on its own.
+[*][b]An earlier first storm[/b], after 3 days.
+[/list]
+If you can use StationeersLaunchPad, play that one. You can have both installed at the same time, but they are separate worlds: a save from one can't be continued in the other.
+
 [h1]Titan: Veiled Tempest (Vanilla)[/h1]
-[b]No BepInEx and no StationeersLaunchPad needed.[/b] This is the plugin-free version of [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3418110764]Titan: Veiled Tempest[/url]. It has the same map, but the methane seas have dried up.
+[b]No BepInEx and no StationeersLaunchPad needed.[/b]
 
 A harder alternative to Europa: cold, dark and windy.
-
-[h2]Which version should I use?[/h2]
-[list]
-[*][b]The full version[/b] if you can use StationeersLaunchPad. It adds liquid methane seas, visible methane rain and storms that come in chains.
-[*][b]This version[/b] if you want to play without plugins.
-[/list]
-You can have both installed at the same time. They are separate worlds, and a save from one can't be continued in the other.
 
 [h2]Features[/h2]
 [list]
 [*][b]Terrain[/b] - regions and points of interest based on the real Titan, with dry sea beds and river gorges to explore and build in.
-[*][b]Weather[/b] - Methane Tempests, Strong Winds and Dust Storms. Only the Dust Storm damages equipment.
+[*][b]Weather[/b] - frequent, harmless Methane Tempests and the occasional Dust Storm, which damages equipment.
 [*][b]Resources[/b] - what you find depends on where you dig, with deep mining regions and a space map of its own.
 [*][b]Six starts[/b] - Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields and Doom Mons Flank.
 [/list]
