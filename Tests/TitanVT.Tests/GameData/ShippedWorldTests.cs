@@ -154,28 +154,42 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
     Assert.True(wet > 1000);
   }
 
-  static readonly (int x, int z, int r)[] WinnipegPits =
+  static readonly (int x, int z, int r)[] WinnipegLakes =
   {
-    (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
-    (30, 220, 36), (-290, 220, 34), (-60, 450, 30), (-140, 70, 28),
+    (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42), (30, 220, 36),
   };
+  static readonly (int x, int z, int r)[] WinnipegDryPits =
+  {
+    (-290, 220, 34), (-60, 450, 30), (-140, 70, 28),
+  };
+
+  [Fact]
+  public void TheSmallestWinnipegPitsAreDry()
+  {
+    foreach (var p in WinnipegDryPits)
+      for (int x = -p.r; x <= p.r; x++)
+        for (int z = -p.r; z <= p.r; z++)
+          if (x * x + z * z <= p.r * p.r)
+            Assert.True(float.IsNaN(_w.Sea.WetAt(p.x + x, p.z + z)),
+              $"liquid at ({p.x + x}, {p.z + z})");
+  }
 
   /// The rims between the Winnipeg pits are too thin to hide a step between two lake levels.
   [Fact]
   public void WinnipegLakesShareOneLevel()
   {
-    float level = _w.Sea.WetAt(WinnipegPits[0].x, WinnipegPits[0].z);
+    float level = _w.Sea.WetAt(WinnipegLakes[0].x, WinnipegLakes[0].z);
     Assert.False(float.IsNaN(level), "the largest pit is dry");
-    Assert.All(WinnipegPits, p => Assert.Equal(level, _w.Sea.WetAt(p.x, p.z)));
+    Assert.All(WinnipegLakes, p => Assert.Equal(level, _w.Sea.WetAt(p.x, p.z)));
   }
 
   /// A tunnel out of a lake that came out on ground under its level would spill without end.
   [Fact]
   public void WinnipegLakesLieUnderThePlainAroundThem()
   {
-    float level = _w.Sea.WetAt(WinnipegPits[0].x, WinnipegPits[0].z);
+    float level = _w.Sea.WetAt(WinnipegLakes[0].x, WinnipegLakes[0].z);
     var lake = new HashSet<(int x, int z)>();
-    var open = new Stack<(int x, int z)>(WinnipegPits.Select(p => (p.x, p.z)));
+    var open = new Stack<(int x, int z)>(WinnipegLakes.Select(p => (p.x, p.z)));
     while (open.Count > 0)
     {
       var (x, z) = open.Pop();
@@ -183,7 +197,7 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
       Assert.True(lake.Count < 40_000, "the lakes run out over the plain");
       foreach (var q in new[] { (x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1) }) open.Push(q);
     }
-    foreach (var p in WinnipegPits)
+    foreach (var p in WinnipegLakes.Concat(WinnipegDryPits))
       for (int x = p.x - p.r - 60; x <= p.x + p.r + 60; x++)
         for (int z = p.z - p.r - 60; z <= p.z + p.r + 60; z++)
         {
