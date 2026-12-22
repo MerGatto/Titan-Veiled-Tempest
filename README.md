@@ -35,7 +35,7 @@ Titan has its own terrain, modelled on features of the real moon:
 - **Doom Mons** - a cryovolcano with a summit caldera and frozen flows down its flanks, and beside it **Sotra Patera**, the deepest pit on Titan.
 - **Selk** and **Ksa Craters**, the rugged **Xanadu Highlands** and the **Sikun Labyrinthus**, a plateau dissolved into a maze of canyons.
 
-There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Huygens Rest), plus new named regions, points of interest and deep mining regions.
+There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank), plus new named regions, points of interest and deep mining regions.
 
 ## Rocket map
 From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Enceladus** and **Mimas** to Phoebe and Fornjot. Look for water in the polar plumes of Enceladus and cobalt in the debris from Herschel crater on Mimas.
@@ -112,6 +112,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 - [Vivien](https://steamcommunity.com/profiles/76561198187662981/) and [murk](https://steamcommunity.com/id/iammurk) for the original inspiration
 - **pardeike** - Creator of [Harmony](https://github.com/pardeike)
 - And all the awesome maintainers of [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersLaunchPad)
+- **NASA** and **ESA** for actually going to Titan: **Cassini**'s radar mapped the seas, dunes and mountains this map is based on, **Huygens** landed there in 2005, and **Dragonfly** is due to start flying around in 2034. Until then, this will have to do.
 
 ---
 Enjoy the challenge! Feel free to contribute or provide feedback!
