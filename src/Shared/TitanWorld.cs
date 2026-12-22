@@ -7,18 +7,18 @@ using UnityEngine;
 
 namespace TitanVT.Shared
 {
-    public static partial class TitanWorld
+  public static partial class TitanWorld
+  {
+    /// Both rain and underwater tint stop at a sealed room. Crew modules and the landing
+    /// capsule carry their own atmosphere, so they have no room at the camera's cell.
+    public static bool IsSheltered(Vector3 cameraPosition)
     {
-        /// Both rain and underwater tint stop at a sealed room. Crew modules and the landing
-        /// capsule carry their own atmosphere, so they have no room at the camera's cell.
-        public static bool IsSheltered(Vector3 cameraPosition)
-        {
-            if (InventoryManager.ParentHuman?.ParentSlot?.Parent is LanderCapsule)
-                return true;
-            var grid = new WorldGrid(cameraPosition);
-            if (GridController.World != null && Cell.IsInCrewModule(grid, out _))
-                return true;
-            return AtmosphericsManager.Find(grid)?.Room != null;
-        }
+      if (InventoryManager.ParentHuman?.ParentSlot?.Parent is LanderCapsule)
+        return true;
+      var grid = new WorldGrid(cameraPosition);
+      if (GridController.World != null && Cell.IsInCrewModule(grid, out _))
+        return true;
+      return AtmosphericsManager.Find(grid)?.Room != null;
     }
+  }
 }

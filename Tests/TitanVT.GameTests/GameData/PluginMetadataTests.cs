@@ -13,25 +13,25 @@ namespace TitanVT.GameTests.GameData;
 
 public class PluginMetadataTests
 {
-    [Fact]
-    public void RegistrationMatchesModMetadataAndWorldTitle()
-    {
-        var plugin = typeof(TitanPlugin).GetCustomAttribute<BepInPlugin>();
-        Assert.NotNull(plugin);
-        Assert.True(Guid.TryParseExact(plugin.GUID, "D", out _));
-        Assert.Equal(TitanPlugin.PluginId, plugin.GUID);
+  [Fact]
+  public void RegistrationMatchesModMetadataAndWorldTitle()
+  {
+    var plugin = typeof(TitanPlugin).GetCustomAttribute<BepInPlugin>();
+    Assert.NotNull(plugin);
+    Assert.True(Guid.TryParseExact(plugin.GUID, "D", out _));
+    Assert.Equal(TitanPlugin.PluginId, plugin.GUID);
 
-        var about = XElement.Load(Path.Combine(Repository.Root, "About", "About.xml"));
-        Assert.Equal((string)about.Element("Name"), plugin.Name);
-        Assert.Equal((string)about.Element("Version"), plugin.Version.ToString());
-        var infoPath = Path.Combine(Repository.Root, "TitanVeiledTempest.info");
-        using var info = JsonDocument.Parse(File.ReadAllText(infoPath));
-        Assert.Equal(info.RootElement.GetProperty("_version").GetString(),
-            plugin.Version.ToString());
+    var about = XElement.Load(Path.Combine(Repository.Root, "About", "About.xml"));
+    Assert.Equal((string)about.Element("Name"), plugin.Name);
+    Assert.Equal((string)about.Element("Version"), plugin.Version.ToString());
+    var infoPath = Path.Combine(Repository.Root, "TitanVeiledTempest.info");
+    using var info = JsonDocument.Parse(File.ReadAllText(infoPath));
+    Assert.Equal(info.RootElement.GetProperty("_version").GetString(),
+      plugin.Version.ToString());
 
-        var english = XElement.Load(Repository.GameData("Language", "english.xml"));
-        var title = english.Descendants("Record")
-            .Single(record => (string)record.Element("Key") == "NewWorldArea" + TitanWorld.Id);
-        Assert.Equal((string)title.Element("Value"), plugin.Name);
-    }
+    var english = XElement.Load(Repository.GameData("Language", "english.xml"));
+    var title = english.Descendants("Record")
+      .Single(record => (string)record.Element("Key") == "NewWorldArea" + TitanWorld.Id);
+    Assert.Equal((string)title.Element("Value"), plugin.Name);
+  }
 }
