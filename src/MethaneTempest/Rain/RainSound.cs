@@ -25,7 +25,8 @@ namespace TitanVT.MethaneTempest.Rain
     // seconds, used when neither ShellData nor clip length is known
     private const float DefaultCoolDown = 4f;
     // under a roof / in a room; the game also occludes the sources
-    private const float EnclosedVolume = 0.35f;
+    private const float EnclosedVolume = 0.40f;
+    private const float SubmergedVolume = 0.35f;
     private const float FadeInSeconds = 6f;
     private const float FadeOutSeconds = 3f;
     // volume blend when entering/leaving enclosure
@@ -73,9 +74,12 @@ namespace TitanVT.MethaneTempest.Rain
       _intensity = Mathf.MoveTowards(_intensity, target, rate);
 
       Vector3 listener = camera.transform.position;
-      bool enclosed = EnvironmentalAudioHandler.Enclosed || TitanWorld.IsSheltered(listener)
-        || Surface?.Submerged(listener) == true;
-      float targetVolume = _intensity * (enclosed ? EnclosedVolume : 1f);
+      float environmentVolume = 1f;
+      if (Surface?.Submerged(listener) == true)
+        environmentVolume = SubmergedVolume;
+      else if (EnvironmentalAudioHandler.Enclosed || TitanWorld.IsSheltered(listener))
+        environmentVolume = EnclosedVolume;
+      float targetVolume = _intensity * environmentVolume;
       _volume = Mathf.MoveTowards(_volume, targetVolume,
         Time.deltaTime / RoomTransitionSeconds);
 
