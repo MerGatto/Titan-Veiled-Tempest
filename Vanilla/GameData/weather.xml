@@ -16,13 +16,13 @@
          world event's DamageMultiplier without a null check. -->
     <DamageMultiplier Value="0"/>
     <!-- The main mod's haze is thin (0.055) and pale so that its rain drops show through. Here the haze
-         is all there is of the storm: thick enough to hide the horizon, as it was before the drops
-         existed, faster, and amber instead of pink. -->
-    <StormEffect Speed="10" Size="12">
-      <RayMarch Size="0.33" Growth="0.4" Density="0.15"/>
-      <Layer1 Power="0.69" Multiplier="1"/>
-      <Layer2 Threshold="0.35" Power="2.8" Multiplier="8" MaskMultiplier="8"/>
-      <Layer3 Threshold="0.1" Power="1.17" Multiplier="2"/>
+         is all there is of the storm: amber sheets racing past on the wind. Layer2's high power and
+         multiplier pack the haze into sheets with clear gaps between them. -->
+    <StormEffect Speed="16" Size="12">
+      <RayMarch Size="0.33" Growth="0.4" Density="0.11"/>
+      <Layer1 Power="1.2" Multiplier="1"/>
+      <Layer2 Threshold="0.35" Power="4" Multiplier="16" MaskMultiplier="8"/>
+      <Layer3 Threshold="0.12" Power="1.5" Multiplier="1"/>
       <Color1 r="215" g="168" b="100" a="255"/>
       <Color2 r="92" g="66" b="30" a="255"/>
       <MaskColor r="185" g="148" b="98" a="180"/>
