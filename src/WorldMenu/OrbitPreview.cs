@@ -9,10 +9,11 @@ namespace TitanVT.WorldMenu
   /// shader of our own instead.
   public static class OrbitPreview
   {
-    // Any distance inside the menu camera's range works: the shader needs only directions.
-    private const float QuadDistance = 500f;
+    // The shader needs only directions, but the quad has to be nearer than the menu's stars for
+    // its depth to hide them.
+    private const float QuadDistance = 100f;
     // Wide enough for the menu's 60 degree field of view on a 32:9 screen.
-    private const float QuadWidth = 2400f, QuadHeight = 700f;
+    private const float QuadWidth = 480f, QuadHeight = 140f;
 
     /// Adds the bodies for a camera at the scene's origin looking along +z. False if the
     /// shader can't be used, in which case nothing was added.
