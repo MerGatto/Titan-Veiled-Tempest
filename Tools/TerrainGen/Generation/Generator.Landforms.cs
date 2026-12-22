@@ -305,7 +305,50 @@ public static partial class Generator
     }
   }
 
-  /// Selk: terraced walls, a flat melt sheet cracked into cooling polygons, a central peak
+  /// Relief of Selk's melt sheet (m, around 0): plates of frozen melt, each settled at its own
+  /// height, between winding cracks that widen, narrow, choke with debris and heal over. Some
+  /// plates are crazed by finer cracks. Rockfall lies at the foot of the walls and the peak and in
+  /// a few patches between; the rest stays calm enough to build on.
+  /// dr: distance from the crater's centre, 0.5 at the edge of the floor.
+  static float MeltSheet(Noise n, float wx, float wz, float dr)
+  {
+    // Bent at two scales: cracks wander, and their edges are ragged.
+    float x = wx + 20 * n.Fbm(wx / 50f + 3, wz / 50f - 8, 2)
+      + 4 * n.Fbm(wx / 11f, wz / 11f + 5, 2);
+    float z = wz + 20 * n.Fbm(wx / 50f - 14, wz / 50f + 6, 2)
+      + 4 * n.Fbm(wx / 11f + 9, wz / 11f, 2);
+
+    const float Plate = 50;
+    var (f1, f2, id) = n.Worley(x / Plate + 70, z / Plate);
+    float edge = (f2 - f1) * Plate / 2; // about the distance to the crack, in metres
+    float open = Smoothstep(-0.35f, 0.1f, n.Perlin(wx / 42f + 31, wz / 42f - 12));
+    float width = 2.2f + 2.6f * Smoothstep(-0.4f, 0.5f, n.Perlin(wx / 30f - 5, wz / 30f + 44));
+    float depth = open * (1.3f + 0.9f * n.Perlin(wx / 24f + 60, wz / 24f + 2));
+    float rel = -depth * Smoothstep(width, 0.3f * width, edge);
+
+    // Each plate at its own level; along some edges the plates were shoved up against each other.
+    rel += 0.9f * ((id >> 8) % 7 / 6f - 0.5f) * Smoothstep(0.5f, 5, edge);
+    float shoved = Smoothstep(0.1f, 0.45f, n.Perlin(wx / 36f - 40, wz / 36f + 18));
+    rel += 1.1f * shoved * MathF.Exp(-Sq((edge - width - 0.5f) / 2f))
+      * (0.4f + n.Ridged(wx / 13f + 2, wz / 13f - 7, 2));
+
+    // The finer network, on some plates only.
+    var (g1, g2, _) = n.Worley(x / 16f - 38, z / 16f + 25);
+    float crazed = Smoothstep(-0.05f, 0.3f, n.Perlin(wx / 55f + 12, wz / 55f + 27));
+    rel -= 0.55f * crazed * Smoothstep(1.6f, 0.4f, (g2 - g1) * 8);
+
+    rel += 1.3f * n.Fbm(wx / 95f, wz / 95f, 2) + 0.3f * n.Fbm(wx / 9f - 3, wz / 9f + 13, 2);
+
+    float rubble = MathF.Max(
+      MathF.Max(Smoothstep(0.42f, 0.54f, dr), Smoothstep(0.3f, 0.2f, dr)),
+      0.8f * Smoothstep(0.2f, 0.5f, n.Perlin(wx / 48f + 7, wz / 48f + 51)));
+    // Bent as well, or the slumped slabs lie about as round discs.
+    float bx = x + 9 * n.Perlin(wx / 13f + 20, wz / 13f),
+      bz = z + 9 * n.Perlin(wx / 13f, wz / 13f - 33);
+    return rel + 0.4f * rubble * PitRubble(n, bx, bz);
+  }
+
+  /// Selk: terraced walls, a melt sheet cracked into cooling plates, a central peak
   /// cluster, hummocky ejecta and a river gorge breaching the southern rim down to the floor.
   static float ApplySelk(Noise n, float h, float wx, float wz)
   {
@@ -319,20 +362,18 @@ public static partial class Generator
 
     if (dr < 1)
     {
-      float rel;
-      if (dr < 0.5f)
-      {
-        var (f1, f2, _) = n.Worley(wx / 45f + 70, wz / 45f);
-        rel = -c.Depth + 0.6f * n.Fbm(wx / 200f, wz / 200f, 2)
-          - 1.4f * Smoothstep(0.12f, 0.03f, f2 - f1);
-      }
-      else
+      float rel = -c.Depth;
+      if (dr >= 0.5f)
       {
         float s = (dr - 0.5f) / 0.5f;
         float k = MathF.Floor(s * 3), f = s * 3 - k;
         float prof = Lerp(MathF.Pow(s, 1.6f), (k + Smoothstep(0.3f, 0.95f, f)) / 3f, 0.45f);
         rel = Lerp(-c.Depth, c.Rim, prof) + 2 * n.Fbm(wx / 60f, wz / 60f, 2) * s;
       }
+      // The melt laps onto the foot of the walls along an uneven shore.
+      float shore = dr + 0.07f * n.Fbm(wx / 45f - 21, wz / 45f + 8, 3);
+      float sheet = Smoothstep(0.6f, 0.48f, shore);
+      if (sheet > 0) rel += sheet * MeltSheet(n, wx, wz, shore);
       rel += c.Peak * MathF.Exp(-Sq(dr / 0.13f))
         * (0.6f + 0.6f * n.Ridged(wx / 70f, wz / 70f, 3));
       h = Lerp(h, b0, Smoothstep(1.0f, 0.75f, dr)) + rel;

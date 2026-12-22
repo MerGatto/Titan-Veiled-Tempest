@@ -293,6 +293,8 @@ public static partial class Generator
     foreach (var s in sites)
       Png.Write(Path.Combine(preview, $"relief_spawn_{s.Key}.png"),
         Relief(height, s.X, s.Z, 260, 780));
+    Png.Write(Path.Combine(preview, "relief_selk.png"),
+      Relief(height, Selk.Cx, Selk.Cz, 400, 1200));
     Png.Write(Path.Combine(preview, "relief_menrva.png"),
       Relief(height, Menrva.x, Menrva.z, 1100, 1100));
     Png.Write(Path.Combine(preview, "relief_sotra_patera.png"),
