@@ -179,7 +179,13 @@ public static partial class Generator
       v / 50f - 9, 2) - 0.35f;
     float hollow = Smoothstep(0.25f, 0.55f, n.Fbm(wx / 110f - 13, wz / 110f + 21, 3));
     float r = 0.9f * swell + 0.5f * ridges - 0.8f * hollow; // about -1..1
-    return r * MathF.Min(3.5f, 0.3f * depth) * Smoothstep(1f, 4f, depth);
+    // Up close: lumpy sediment and a few half-buried rocks.
+    float lumps = 0.9f * n.Fbm(wx / 14f - 4, wz / 14f + 7, 3)
+      + 0.6f * (n.Ridged(wx / 10f + 8, wz / 10f - 13, 2) - 0.5f);
+    var (f1, _, id) = n.Worley(wx / 11f - 31, wz / 11f + 16);
+    float rock = id % 5 == 0 ? (0.8f + 0.4f * (id % 4)) * Smoothstep(0.4f, 0.12f, f1) : 0;
+    return r * MathF.Min(3.5f, 0.3f * depth) * Smoothstep(1f, 4f, depth)
+      + MathF.Min(lumps + rock, 0.3f * depth) * Smoothstep(1.5f, 4f, depth);
   }
 
   /// 0..1: how far the bottom has dropped off the shallow coastal shelf, at basin metric e (1 on

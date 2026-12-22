@@ -284,6 +284,8 @@ public static partial class Generator
     {
       float b0 = BaseHeight(n, c.Cx, c.Cz, out _, out _);
       h = Lerp(h, b0, Smoothstep(1.0f, 0.6f, dr));
+      // Broken rock on the floor, lower than in the blast pits: these are old and shallow.
+      delta += 0.5f * PitRubble(n, wx, wz) * Smoothstep(0.85f, 0.55f, dr);
     }
     return h + delta;
   }
@@ -352,6 +354,9 @@ public static partial class Generator
     if (along > 0.4f && along < 2.0f)
     {
       float bed = Lerp(floorH + 3, b0 - 4, Smoothstep(0.5f, 1.8f, along));
+      // Rockfall from the walls, thinning out where the gorge opens onto the floor and the plain.
+      bed += 0.6f * PitRubble(n, wx, wz) * Smoothstep(0.55f, 0.75f, along)
+        * Smoothstep(2.0f, 1.7f, along);
       float w = Smoothstep(80, 16, across * (1 + 0.3f * n.Perlin(along * 6, 3.3f)))
         * Smoothstep(0.4f, 0.55f, along) * Smoothstep(2.0f, 1.75f, along);
       h = Lerp(h, MathF.Min(h, bed), w);
@@ -359,10 +364,27 @@ public static partial class Generator
     return h;
   }
 
-  /// Raised-rim pit: flat floor, steep walls, a broad, broken rampart standing above the plain.
-  /// b0: the height its floor and rim are measured from; deep: extra depth of the floor.
+  /// Broken rock, as fell back into a blast pit: uneven ground, slumped blocks and boulders.
+  static float PitRubble(Noise n, float wx, float wz)
+  {
+    float ground = 5 * n.Fbm(wx / 20f + 17, wz / 20f - 9, 3)
+      + 3 * (n.Ridged(wx / 15f - 6, wz / 15f + 11, 3) - 0.5f);
+    var (f1, _, bid) = n.Worley(wx / 9f + 33, wz / 9f - 27);
+    float boulder = bid % 3 == 0
+      ? (1.2f + 0.7f * (bid % 4)) * Smoothstep(0.5f, 0.2f, f1)
+      : 0;
+    var (g1, _, sid) = n.Worley(wx / 24f - 12, wz / 24f + 19);
+    float slump = sid % 3 == 0
+      ? (2.5f + sid % 4 + n.Ridged(wx / 9f, wz / 9f, 2))
+        * Smoothstep(0.42f, 0.28f, g1)
+      : 0;
+    return ground + MathF.Max(boulder, slump);
+  }
+
+  /// Raised-rim pit: rubble floor, steep walls, a broad, broken rampart standing above the plain.
+  /// b0: the height its floor and rim are measured from; depth: down to the floor.
   static float ApplyRimmedPit(Noise n, float h, float wx, float wz, float cx, float cz, float r0,
-    float b0, float deep)
+    float b0, float depth)
   {
     float d = Dist(wx, wz, cx, cz);
     if (d > r0 * 1.8f) return h;
@@ -371,7 +393,7 @@ public static partial class Generator
     float r = r0 * (1 + 0.07f * n.Perlin(ux * 1.7f + cx, uz * 1.7f + cz))
       + 5 * n.Fbm(wx / 17f + 13, wz / 17f - 6, 3);
     float dr = d / r;
-    float rim = 0.133f * r0, depth = 0.32f * r0 + deep;
+    float rim = 0.133f * r0;
     // Where the ground falls away below the pit's own level, a rampart holds the pit up to that
     // level, so the wall never dips below the floor and the pit can hold a lake (Winnipeg
     // Lacus).
@@ -390,7 +412,6 @@ public static partial class Generator
       float block = id % 3 == 0 ? (1.2f + 0.6f * (id % 4)) * Smoothstep(0.5f, 0.2f, f1) : 0;
       datum += near * (5 * (n.Ridged(wx / 19f + 4, wz / 19f + 8, 3) - 0.5f) + block);
     }
-    return MathF.Max(b0 - depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2),
-      datum + rim * crest - wall);
+    return MathF.Max(b0 - depth + PitRubble(n, wx, wz), datum + rim * crest - wall);
   }
 }
