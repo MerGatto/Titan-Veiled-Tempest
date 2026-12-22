@@ -23,7 +23,8 @@ public static partial class Generator
     h = ApplyCrater(n, Soi, h, wx, wz);
     foreach (var c in SmallCraters) h = ApplyCrater(n, c, h, wx, wz);
     foreach (var p in WinnipegPits)
-      h = ApplyRimmedPit(n, h, wx, wz, p.x, p.z, p.r, WinnipegDatum);
+      h = ApplyRimmedPit(n, h, wx, wz, p.x, p.z, p.r, WinnipegDatum,
+        p.lake ? WinnipegDeep : 0);
 
     // Channels fade out on lakebed floors so they open onto them instead of trenching across.
     h -= carve * (1 - basin);

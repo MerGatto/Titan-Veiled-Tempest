@@ -28,7 +28,7 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 ## The Map
 Titan has its own terrain, modelled on features of the real moon:
 - **Kraken Mare** and **Ligeia Mare** - seas of liquid methane over flat floors, ringed by terraced old shorelines, with **Mayda Insula** (the first island named on another world) and the **Magic Islands** standing out of them.
-- **Winnipeg Lacus** - a cluster of raised-rim blast pits, each holding a small, deep methane lake.
+- **Winnipeg Lacus** - a cluster of raised-rim blast pits, most of them holding a small, deep methane lake.
 - **Belet Dune Sea** - long east-west dunes over a flat sand plain.
 - **Mithrim Montes** - a ridged mountain chain in the north-west, drained by the **Vid Flumina**: gorges whose lower reaches are drowned by Kraken Mare, flat arms of liquid methane winding into the mountains.
 - **Menrva** - the largest crater on Titan, an old basin worn down to a broken rim and a ring of hills, drained by the braided **Elivagar Flumina**.

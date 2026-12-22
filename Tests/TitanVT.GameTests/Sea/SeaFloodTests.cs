@@ -202,6 +202,61 @@ public class SeaFloodTests
     Assert.Equal(0, flood.CellFill(new Vector3(-1, 9, 3)));
   }
 
+  static HashSet<Vector2Int> Cut(SeaFlood flood) =>
+    flood.Shore.Where(p => float.IsNaN(p.Value)).Select(p => p.Key).ToHashSet();
+
+  static HashSet<Vector2Int> Block(int x0, int x1, int z0, int z1) =>
+    (from x in Enumerable.Range(x0, x1 - x0 + 1)
+     from z in Enumerable.Range(z0, z1 - z0 + 1)
+     select new Vector2Int(x, z)).ToHashSet();
+
+  /// y = 9: the voxel under the waterline. y = 10: only a floor level with it, which the waves
+  /// wash over.
+  [Theory]
+  [InlineData(9)]
+  [InlineData(10)]
+  public void ADryOpeningCutsTheBuriedMeshInTheColumnsAroundItToo(int y)
+  {
+    var flood = Flood(new() { new(-2, y, 3), new(-2, y, 4) });
+    Assert.Equal(Block(-3, -1, 2, 5), Cut(flood));
+    Assert.Equal(flood.Shore.Count, Cut(flood).Count);
+  }
+
+  [Fact]
+  public void AnOpeningBeyondTheMeshCutsItsEdge()
+  {
+    Assert.Equal(Block(-1, -1, 2, 4), Cut(Flood(new() { new(0, 9, 3) })));
+  }
+
+  [Theory]
+  [InlineData(8)]
+  [InlineData(11)]
+  public void AnOpeningClearOfTheWaterlineLeavesTheMeshAlone(int y)
+  {
+    Assert.Empty(Flood(new() { new(-2, y, 3) }).Shore);
+  }
+
+  [Fact]
+  public void TheMeshStillReachesTheRockBesideOpenAndMinedWater()
+  {
+    // A dry pocket one column behind the original bank: x = -4 meets the sea.
+    var pocket = Cut(Flood(new() { new(-3, 9, 3) }));
+    Assert.Equal(Block(-3, -2, 2, 4), pocket);
+    // A flooded channel keeps its walls.
+    Assert.Empty(Cut(Flood(Channel(9))));
+  }
+
+  [Theory]
+  [InlineData(10, 200, 0, true)]
+  [InlineData(10, 255, 0, false)]
+  [InlineData(9.75f, 160, 0, true)]
+  [InlineData(9.5f, 128, 0, false)]
+  public void ClearComparesTheGroundWithTheWaterline(float level, byte lower, byte upper,
+    bool clear)
+  {
+    Assert.Equal(clear, SeaMining.Clear(0, 0, level, p => p.y == 9 ? lower : upper));
+  }
+
   [Fact]
   public void SteepSeabedDoesNotMakeAnIsolatedOpeningWetFromTheColumnMinimum()
   {

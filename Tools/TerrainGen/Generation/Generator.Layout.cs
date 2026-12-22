@@ -205,16 +205,21 @@ public static partial class Generator
     new("", 253, 1196, 55, 6, 12, 0),
   };
 
-  // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each
-  // holding a lake, out on the open plain between Kraken, Menrva and Doom Mons. The largest
-  // first: the POI is on it. The rims between neighbours are too thin to hide a step between two
-  // levels in the sea's 8 m grid, so all lakes share one level (WinnipegSea) and all pits are cut
-  // from one height (WinnipegDatum), which puts every floor under it and every rim above it.
-  const float WinnipegDatum = 102, WinnipegSea = 96;
-  static readonly (float x, float z, float r)[] WinnipegPits =
+  // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), out on the
+  // open plain between Kraken, Menrva and Doom Mons. The largest first: the POI is on it. All but
+  // the three smallest hold a lake. The rims between neighbours are too thin to hide a step
+  // between two levels in the sea's 8 m grid, so all lakes share one level (WinnipegSea) and all
+  // pits are cut from one height (WinnipegDatum), putting each lake floor under it and every rim
+  // above it. The level lies under the plain around the pits, so a tunnel dug out of a lake does
+  // not come out on lower ground, where the endless lake would pour out of it. WinnipegDeep: how
+  // much deeper than their width alone suggests the lakes' pits are cut, to reach down to that
+  // level. The dry ones are not: their floors stay above it, so no lake can pour into them
+  // either.
+  const float WinnipegDatum = 102, WinnipegSea = 84, WinnipegDeep = 12;
+  static readonly (float x, float z, float r, bool lake)[] WinnipegPits =
   {
-    (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
-    (30, 220, 36), (-290, 220, 34), (-60, 450, 30), (-140, 70, 28),
+    (-120, 280, 85, true), (-245, 360, 50, true), (-10, 375, 46, true), (-160, 150, 42, true),
+    (30, 220, 36, true), (-290, 220, 34, false), (-60, 450, 30, false), (-140, 70, 28, false),
   };
 
   // Menrva: the largest crater on Titan, an old multi-ring basin worn down by rain and filled

@@ -359,23 +359,38 @@ public static partial class Generator
     return h;
   }
 
-  /// Raised-rim pit: flat floor, near-vertical walls, a narrow rampart standing above the plain.
-  /// b0: the height its floor and rim are measured from.
+  /// Raised-rim pit: flat floor, steep walls, a broad, broken rampart standing above the plain.
+  /// b0: the height its floor and rim are measured from; deep: extra depth of the floor.
   static float ApplyRimmedPit(Noise n, float h, float wx, float wz, float cx, float cz, float r0,
-    float b0)
+    float b0, float deep)
   {
     float d = Dist(wx, wz, cx, cz);
-    if (d > r0 * 1.7f) return h;
-    float ang = MathF.Atan2(wz - cz, wx - cx);
-    float dr = d / (r0 * (1 + 0.07f * n.Perlin(ang * 3 + cx, 0.4f)));
-    float rim = 0.2f * r0, depth = 0.32f * r0;
+    if (d > r0 * 1.8f) return h;
+    float ux = (wx - cx) / MathF.Max(d, 1), uz = (wz - cz) / MathF.Max(d, 1);
+    // An uneven outline: broad bulges, and bites a few metres deep where the edge broke away.
+    float r = r0 * (1 + 0.07f * n.Perlin(ux * 1.7f + cx, uz * 1.7f + cz))
+      + 5 * n.Fbm(wx / 17f + 13, wz / 17f - 6, 3);
+    float dr = d / r;
+    float rim = 0.133f * r0, depth = 0.32f * r0 + deep;
     // Where the ground falls away below the pit's own level, a rampart holds the pit up to that
     // level, so the wall never dips below the floor and the pit can hold a lake (Winnipeg
     // Lacus).
     float datum = Lerp(MathF.Max(h, b0), h, Smoothstep(1.0f, 1.5f, dr));
-    if (dr >= 1) return datum + rim * MathF.Exp(-Sq((dr - 1) / 0.16f));
-    float inner = Lerp(-depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2), rim,
-      MathF.Pow(Smoothstep(0.78f, 1.0f, dr), 1.4f));
-    return Lerp(datum, b0, Smoothstep(1.0f, 0.7f, dr)) + inner;
+    datum = Lerp(datum, b0, Smoothstep(1.0f, 0.7f, dr));
+    // The wall falls just under the slope limit (LimitSlope), which would otherwise wear down
+    // the thin rims, and rounds over into the crest within a few metres.
+    const float Round = 3.5f;
+    float wall = 1.4f * Round * MathF.Log(1 + MathF.Exp(MathF.Min((r - d) / Round, 40)));
+    float crest = dr < 1 ? 1 : MathF.Exp(-Sq((dr - 1) / 0.27f));
+    // Shattered rock along the crest: knobs, gaps and loose blocks.
+    float near = MathF.Exp(-Sq((d - r) / (6 + 0.1f * r0)));
+    if (near > 0.01f)
+    {
+      var (f1, _, id) = n.Worley(wx / 8f + 21, wz / 8f - 15);
+      float block = id % 3 == 0 ? (1.2f + 0.6f * (id % 4)) * Smoothstep(0.5f, 0.2f, f1) : 0;
+      datum += near * (5 * (n.Ridged(wx / 19f + 4, wz / 19f + 8, 3) - 0.5f) + block);
+    }
+    return MathF.Max(b0 - depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2),
+      datum + rim * crest - wall);
   }
 }

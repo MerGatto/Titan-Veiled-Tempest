@@ -152,7 +152,7 @@ public static partial class Generator
     var vid = new float[N, N];
     foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2))
       Stamp(vid, c.Pts, 1, 130, 0.6f);
-    // Menrva's inner walls and the Sikun valleys take the same faces.
+    // Menrva's inner walls, the Sikun valleys and the Winnipeg pits take the same faces.
     Parallel.For(0, N, x =>
     {
       for (int z = 0; z < N; z++)
@@ -162,6 +162,9 @@ public static partial class Generator
           Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
         vid[x, z] = MathF.Max(vid[x, z],
           Smoothstep(0.05f, 0.3f, SikunMaskAt(noise, x - Half, z - Half)));
+        foreach (var p in WinnipegPits)
+          vid[x, z] = MathF.Max(vid[x, z],
+            Smoothstep(1.4f, 1.2f, Dist(x - Half, z - Half, p.x, p.z) / p.r));
       }
     });
     var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
@@ -210,10 +213,11 @@ public static partial class Generator
       new Water.Body("Ligeia Mare", LigeiaDeepAt.x, LigeiaDeepAt.z, Dry(MagicIslands),
         MaxLevel: (int)LigeiaSea),
     }
-    // Winnipeg Lacus: the raised-rim pits hold small deep lakes, all at one level under
-    // their lowest rim. (MaxRadius allows 16 m past the rim crest for the shore.)
-    .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads,
-      MaxLevel: (int)WinnipegSea, MaxRadius: p.r + 16, MinDepth: 2))),
+    // Winnipeg Lacus: the larger raised-rim pits hold small deep lakes, all at one level under
+    // the plain around them. (MaxRadius allows 16 m past the rim crest for the shore.)
+    .Concat(WinnipegPits.Where(p => p.lake).Select((p, i) =>
+      new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads,
+        MaxLevel: (int)WinnipegSea, MaxRadius: p.r + 16, MinDepth: 2))),
     // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
     RiverPoints(rivers), pads, Log);
 
