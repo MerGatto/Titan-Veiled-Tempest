@@ -1,23 +1,12 @@
-using TerrainGen;
-using TitanVT;
+using TitanVT.Sea.Simulation;
+using TitanVT.Tools.TerrainGen.Terrain;
 
 namespace TitanVT.Tests;
 
-/// Paths into the repository and builders for synthetic terrain.
+/// Helpers for terrain fixtures and shipped world files.
 static class TestData
 {
     public const int N = Voxel.WorldSize, Half = N / 2;
-
-    public static readonly string Root = FindRoot();
-
-    public static string GameData(params string[] parts) => Path.Combine(new[] { Root, "GameData" }.Concat(parts).ToArray());
-
-    static string FindRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "TitanVT.sln"))) return dir.FullName;
-        throw new DirectoryNotFoundException("repository root (TitanVT.sln) not found above " + AppContext.BaseDirectory);
-    }
 
     /// A height field (octree x, z; world x = x - 2048) from a function of world (x, z).
     public static float[,] Terrain(Func<float, float, float> height)

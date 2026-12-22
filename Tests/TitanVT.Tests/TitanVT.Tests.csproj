@@ -1,26 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Regression tests: dotnet test Tests/TitanVT.Tests. They need no game install: they cover Tools/TerrainGen,
-       the mod's Unity-free sea code (SeaGrid.cs, compiled in here) and the shipped GameData. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
+  <!-- SeaGrid reads the generator's binary output without a game install. -->
   <ItemGroup>
-    <Compile Include="..\..\src\Sea\SeaGrid.cs" Link="Mod\Sea\SeaGrid.cs" />
-  </ItemGroup>
-  <ItemGroup>
+    <Compile Include="..\..\src\Sea\Simulation\SeaGrid.cs" Link="Mod\Sea\Simulation\SeaGrid.cs" />
     <ProjectReference Include="..\..\Tools\TerrainGen\TerrainGen.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.7.1" />
-    <PackageReference Include="xunit" Version="2.6.5" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.6">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
   </ItemGroup>
 </Project>

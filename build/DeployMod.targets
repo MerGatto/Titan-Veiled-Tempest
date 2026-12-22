@@ -1,0 +1,15 @@
+<Project>
+    <PropertyGroup>
+        <UserDir>$(HOMEDRIVE)$(HOMEPATH)</UserDir>
+    </PropertyGroup>
+    <Target Name="DeployStationeersMod" AfterTargets="Build" Condition="'$(DeployMod)' != 'false' and '$(DesignTimeBuild)' != 'true'">
+        <PropertyGroup>
+            <_ModDir>$(UserDir)\Documents\My Games\Stationeers\mods\$(ModName)</_ModDir>
+        </PropertyGroup>
+        <RemoveDir Directories="$(_ModDir)" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(_ModDir)" />
+        <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(_ModDir)\%(Link)')" />
+        <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(_ModDir)"
+              Condition="'$(Configuration)' == 'Debug' and Exists('$(TargetDir)$(TargetName).pdb')" />
+    </Target>
+</Project>

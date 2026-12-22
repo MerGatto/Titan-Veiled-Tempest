@@ -2,10 +2,11 @@ using Assets.Scripts;
 using Assets.Scripts.Sound;
 using HarmonyLib;
 using JetBrains.Annotations;
+using TitanVT.Shared;
 using UnityEngine;
 using Weather;
 
-namespace TitanVT
+namespace TitanVT.MethaneTempest.Patches
 {
     /// <summary>
     /// Strong Winds play the game's storm loop (WindSound="true"), which runs at full volume whatever the
@@ -24,7 +25,7 @@ namespace TitanVT
         // Storm loop volume during Strong Winds, against 1 for the dust storm.
         private const float StrongWindsVolume = 0.4f;
 
-        private static readonly int StrongWindsHash = Animator.StringToHash(Const.TitanStrongWindsId);
+        private static readonly int StrongWindsHash = Animator.StringToHash(WeatherConstants.TitanStrongWindsId);
 
         private static readonly AccessTools.FieldRef<AtmosphericAudioHandler, StaticAudioSource> Storm =
             AccessTools.FieldRefAccess<AtmosphericAudioHandler, StaticAudioSource>(StormField);
@@ -33,7 +34,7 @@ namespace TitanVT
 
         public static void Postfix(AtmosphericAudioHandler __instance)
         {
-            if (WorldManager.CurrentWorldId != Const.TitanVTId || !__instance.PlayWeatherSounds)
+            if (WorldManager.CurrentWorldId != TitanWorld.Id || !__instance.PlayWeatherSounds)
                 return;
             float volume = WeatherManager.CurrentWeatherEvent?.IdHash == StrongWindsHash ? StrongWindsVolume : 1f;
             Storm(__instance)?.GameAudioSource?.SetEffectVolumeMultiplier(volume);

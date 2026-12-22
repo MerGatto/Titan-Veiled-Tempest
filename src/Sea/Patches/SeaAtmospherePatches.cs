@@ -4,9 +4,11 @@ using Assets.Scripts.GridSystem;
 using Assets.Scripts.Objects.Pipes;
 using HarmonyLib;
 using JetBrains.Annotations;
+using TitanVT.Sea.Rendering;
+using TitanVT.Sea.Simulation;
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Sea.Patches
 {
     [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.CreateGlobalAtmosphere))]
     [UsedImplicitly]

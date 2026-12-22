@@ -2,6 +2,7 @@
   <!-- Offline generator for the TitanVT terrain chunks and world textures. Not part of the mod. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <RootNamespace>TitanVT.Tools.TerrainGen</RootNamespace>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -4,9 +4,10 @@ using Assets.Scripts.Objects.Structures;
 using HarmonyLib;
 using JetBrains.Annotations;
 using TerrainSystem;
+using TitanVT.Sea.Simulation;
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Sea.Patches
 {
     // Both local edits and the client's VoxelChangeEvent call this after changing density.
     [HarmonyPatch(typeof(VoxelTerrain), nameof(VoxelTerrain.ApplyVoxelWorldEffects))]

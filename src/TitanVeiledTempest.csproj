@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <!-- Stationeers loads this DLL in Unity's Mono runtime. -->
+        <TargetFramework>net48</TargetFramework>
+        <RootNamespace>TitanVT</RootNamespace>
+        <ModName>TitanVeiledTempest</ModName>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
+        <DebugType Condition="'$(Configuration)' == 'Release'">pdbonly</DebugType>
+    </PropertyGroup>
+
+    <Import Project="..\build\Stationeers.props" />
+    <ItemGroup>
+        <None Remove="Shared\shaders.bundle" />
+        <EmbeddedResource Include="Shared\shaders.bundle" LogicalName="TitanVT.Shaders" />
+        <ModFile Include="..\$(ModName).info" Link="$(ModName).info" />
+        <ModFile Include="..\About\**\*" Link="About\%(RecursiveDir)%(Filename)%(Extension)" />
+        <ModFile Include="..\GameData\**\*" Link="GameData\%(RecursiveDir)%(Filename)%(Extension)" />
+        <None Include="@(ModFile)" />
+    </ItemGroup>
+    <Import Project="..\build\DeployMod.targets" />
+</Project>

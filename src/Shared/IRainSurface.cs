@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Shared
 {
     /// A liquid surface that catches drops and muffles rain for submerged listeners.
     public interface IRainSurface

@@ -1,9 +1,10 @@
 using Assets.Scripts;
 using HarmonyLib;
 using JetBrains.Annotations;
+using TitanVT.Sea.Rendering;
 using Weather;
 
-namespace TitanVT
+namespace TitanVT.Sea.Patches
 {
     /// The storm haze is a full-screen pass drawn after everything else, the underwater tint included, so under
     /// the sea it painted the storm over the murk. The game switches it on every frame outside rooms

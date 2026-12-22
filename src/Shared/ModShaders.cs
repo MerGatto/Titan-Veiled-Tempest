@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Shared
 {
     public static class ModShaders
     {

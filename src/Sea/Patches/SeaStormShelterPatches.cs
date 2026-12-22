@@ -1,12 +1,13 @@
+using System;
 using Assets.Scripts.Objects;
 using HarmonyLib;
 using JetBrains.Annotations;
 using Objects;
 using Objects.Electrical;
-using System;
+using TitanVT.Sea.Simulation;
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Sea.Patches
 {
     /// Storm push (DynamicThing.OnThreadUpdate), storm slowdown (MovementController) and the storm on the
     /// helmet visor all ask this; the game answers "not in a room".

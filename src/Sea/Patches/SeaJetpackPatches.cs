@@ -2,9 +2,10 @@ using Assets.Scripts.Atmospherics;
 using Assets.Scripts.Objects.Items;
 using HarmonyLib;
 using JetBrains.Annotations;
+using TitanVT.Sea.Simulation;
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Sea.Patches
 {
     /// The gas jetpack's propellant check subtracts the outside atmosphere's total moles, scaled to the
     /// canister's volume, as back-pressure. Total moles include liquids, and a sea cell holds ~200,000 mol of

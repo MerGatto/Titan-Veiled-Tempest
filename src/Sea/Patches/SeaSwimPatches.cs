@@ -4,15 +4,16 @@ using System.Reflection.Emit;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
-using Assets.Scripts.Objects;
-using Assets.Scripts.Objects.Items;
 using Assets.Scripts.Inventory;
+using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Entities;
+using Assets.Scripts.Objects.Items;
 using HarmonyLib;
 using JetBrains.Annotations;
+using TitanVT.Sea.Simulation;
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Sea.Patches
 {
     /// The game has no swimming: buoyancy skips entities, so a player in the methane sea sinks and walks the
     /// seabed, and off the ground they have no control at all. This is a small assist so nobody gets stuck in a

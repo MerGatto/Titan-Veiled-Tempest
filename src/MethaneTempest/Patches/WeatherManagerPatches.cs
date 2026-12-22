@@ -1,15 +1,16 @@
+using System;
+using System.Reflection;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.Inventory;
 using Assets.Scripts.Util;
 using HarmonyLib;
 using JetBrains.Annotations;
-using System;
-using System.Reflection;
+using TitanVT.Shared;
 using UnityEngine;
 using Weather;
 
-namespace TitanVT
+namespace TitanVT.MethaneTempest.Patches
 {
     /// Patches StopWeatherEventServer, not the static StopCurrentWeatherEvent every caller goes through: that is
     /// a one-line wrapper small enough for the JIT to inline into its callers, which would then bypass the patch.
@@ -17,8 +18,8 @@ namespace TitanVT
     [UsedImplicitly]
     public static class WeatherManager_StopWeatherEventServer_Patch
     {
-        private static readonly int StrongWindsHash = Animator.StringToHash(Const.TitanStrongWindsId);
-        private static readonly int DustStormHash = Animator.StringToHash(Const.TitanDustStormId);
+        private static readonly int StrongWindsHash = Animator.StringToHash(WeatherConstants.TitanStrongWindsId);
+        private static readonly int DustStormHash = Animator.StringToHash(WeatherConstants.TitanDustStormId);
 
         // A storm comes as a chain: Strong Winds warn of it, the dust storm is its gust front, and its rain
         // follows at once. So the end of the winds starts the dust storm, and the end of the dust storm starts
@@ -29,35 +30,35 @@ namespace TitanVT
         public static void Prefix(out string __state)
         {
             __state = null;
-            if (WorldManager.CurrentWorldId != Const.TitanVTId || !GameManager.RunSimulation || !WeatherManager.IsWeatherEventRunning)
+            if (WorldManager.CurrentWorldId != TitanWorld.Id || !GameManager.RunSimulation || !WeatherManager.IsWeatherEventRunning)
                 return;
             int ending = WeatherManager.CurrentWeatherEvent?.IdHash ?? 0;
             if (ending == StrongWindsHash)
-                __state = Const.TitanDustStormId;
+                __state = WeatherConstants.TitanDustStormId;
             else if (ending == DustStormHash)
-                __state = Const.TitanMethaneTempestId;
+                __state = WeatherConstants.TitanMethaneTempestId;
         }
 
         public static void Postfix(string __state)
         {
             // Clients reach this every frame once the storm time is up, until the server's stop arrives;
             // the stop itself only happens where the simulation runs.
-            if (WorldManager.CurrentWorldId == Const.TitanVTId && GameManager.RunSimulation)
+            if (WorldManager.CurrentWorldId == TitanWorld.Id && GameManager.RunSimulation)
             {
                 ConsoleWindow.Print("Clearing Liquid Clouds");
                 Type type = typeof(PlanetaryAtmosphereSimulation);
 
-                FieldInfo info = type.GetField(Const.GlobalGasMixField, BindingFlags.NonPublic | BindingFlags.Static);
+                FieldInfo info = type.GetField(WeatherConstants.GlobalGasMixField, BindingFlags.NonPublic | BindingFlags.Static);
                 var globalGasMix = (GlobalGasMix)info.GetValue(null);
 
                 // Clear LiquidClouds
-                info = type.GetField(Const.LiquidCloudsField, BindingFlags.NonPublic | BindingFlags.Static);
+                info = type.GetField(WeatherConstants.LiquidCloudsField, BindingFlags.NonPublic | BindingFlags.Static);
                 var liquidClouds = (GlobalGasMix)info.GetValue(null);
                 globalGasMix.Add(liquidClouds, AtmosphereHelper.MatterState.All);
                 liquidClouds.ClearQuantities(AtmosphereHelper.MatterState.All);
 
                 // Clear IceClouds
-                info = type.GetField(Const.IceCloudsField, BindingFlags.NonPublic | BindingFlags.Static);
+                info = type.GetField(WeatherConstants.IceCloudsField, BindingFlags.NonPublic | BindingFlags.Static);
                 var iceClouds = (GlobalGasMix)info.GetValue(null);
                 globalGasMix.Add(iceClouds, AtmosphereHelper.MatterState.All);
                 iceClouds.ClearQuantities(AtmosphereHelper.MatterState.All);
@@ -104,7 +105,7 @@ namespace TitanVT
 
         public static void Postfix(int __state)
         {
-            if (__state == 0 || WorldManager.CurrentWorldId != Const.TitanVTId || RunningSetter == null)
+            if (__state == 0 || WorldManager.CurrentWorldId != TitanWorld.Id || RunningSetter == null)
                 return;
             int now = WeatherManager.IsWeatherEventRunning ? WeatherManager.CurrentWeatherEvent?.IdHash ?? 0 : 0;
             if (now == 0 || now == __state)
@@ -119,7 +120,7 @@ namespace TitanVT
     {
         public static bool Prefix(ref bool __result)
         {
-            if (WorldManager.CurrentWorldId == Const.TitanVTId)
+            if (WorldManager.CurrentWorldId == TitanWorld.Id)
             {
                 __result = WorldManager.DaysPast > 3;
                 return false;
@@ -134,10 +135,10 @@ namespace TitanVT
     {
         public static void Postfix(ref WeatherEvent __result)
         {
-            if (WorldManager.CurrentWorldId == Const.TitanVTId && WorldManager.DaysPast < Const.RainOnlyDays)
+            if (WorldManager.CurrentWorldId == TitanWorld.Id && WorldManager.DaysPast < WeatherConstants.RainOnlyDays)
             {
-                Debug.Log($"Forcing Storm to TitanMethaneTempest in first {Const.RainOnlyDays} days");
-                __result = DataCollection.Get<WeatherEvent>(Animator.StringToHash(Const.TitanMethaneTempestId));
+                Debug.Log($"Forcing Storm to TitanMethaneTempest in first {WeatherConstants.RainOnlyDays} days");
+                __result = DataCollection.Get<WeatherEvent>(Animator.StringToHash(WeatherConstants.TitanMethaneTempestId));
             }
         }
     }
@@ -149,11 +150,11 @@ namespace TitanVT
         // Set by the storm chain while it starts its next link: the direction the wind already blows from.
         internal static Vector3? Carried;
 
-        private static readonly int MethaneTempestHash = Animator.StringToHash(Const.TitanMethaneTempestId);
+        private static readonly int MethaneTempestHash = Animator.StringToHash(WeatherConstants.TitanMethaneTempestId);
 
         public static void Postfix(ref Vector3 __result)
         {
-            if (WorldManager.CurrentWorldId != Const.TitanVTId)
+            if (WorldManager.CurrentWorldId != TitanWorld.Id)
                 return;
             if (Carried is Vector3 carried)
             {

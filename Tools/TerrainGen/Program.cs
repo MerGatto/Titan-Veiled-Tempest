@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using TitanVT.Tools.TerrainGen.Generation;
+using TitanVT.Tools.TerrainGen.Imaging;
+using TitanVT.Tools.TerrainGen.Terrain;
 
-namespace TerrainGen;
+namespace TitanVT.Tools.TerrainGen;
 
 public static class Program
 {
@@ -24,7 +27,7 @@ public static class Program
                 var stats = new Voxel.DecodeStats();
                 var h = Voxel.Decode(args[1], stats);
                 PrintStats(h, stats);
-                Png.Write(args[2], Preview(h));
+                Png.Write(args[2], Generator.HeightPreview(h));
                 break;
             }
             case "roundtrip":
@@ -73,22 +76,5 @@ public static class Program
         Console.WriteLine($"leaves {s.Leaves:N0}, inner {s.Inner:N0}, unmodified {s.Unmodified:N0}, raw {s.RawBytes / 1e6:F1} MB, gz {s.CompressedBytes / 1e6:F1} MB");
         for (int t = 0; t < 256; t++)
             if (s.LeafTypes[t] > 0) Console.WriteLine($"  leaf type {t}: {s.LeafTypes[t]:N0}");
-    }
-
-    /// 1024 px grayscale preview, north (+z) at the top.
-    public static Image Preview(float[,] h)
-    {
-        const int size = 1024;
-        int step = Voxel.WorldSize / size;
-        float min = float.MaxValue, max = float.MinValue;
-        foreach (float v in h) if (!float.IsNaN(v)) { min = Math.Min(min, v); max = Math.Max(max, v); }
-        var img = new Image(size, size, 1);
-        for (int py = 0; py < size; py++)
-            for (int px = 0; px < size; px++)
-            {
-                float v = h[px * step, (size - 1 - py) * step];
-                img[px, py, 0] = float.IsNaN(v) ? 0 : (v - min) / (max - min);
-            }
-        return img;
     }
 }

@@ -2,10 +2,11 @@ using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using HarmonyLib;
 using JetBrains.Annotations;
+using TitanVT.Shared;
 using UnityEngine;
 using Weather;
 
-namespace TitanVT
+namespace TitanVT.MethaneTempest.Patches
 {
     /// <summary>
     /// "Pressure-holding" methane tempest: while TitanMethaneTempest cools the planet, Volatiles are fed into
@@ -28,7 +29,7 @@ namespace TitanVT
         // Safety cap on all Volatiles on the planet during rain, as a multiple of the starting amount.
         private const double MaxVolatilesMultiplier = 10.0;
 
-        private static readonly int MethaneTempestHash = Animator.StringToHash(Const.TitanMethaneTempestId);
+        private static readonly int MethaneTempestHash = Animator.StringToHash(WeatherConstants.TitanMethaneTempestId);
 
         // Log the planet's state every this many ticks while it rains (a tick is about 0.5 s).
         private const int LogEveryTicks = 20;
@@ -42,16 +43,16 @@ namespace TitanVT
         // Planetary reservoirs that hold methane besides the global gas mix. They are private in the game.
         private static readonly System.Reflection.FieldInfo[] ReservoirInfos =
         {
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), Const.LiquidCloudsField),
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), Const.IceCloudsField),
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), Const.IceCapsField)
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), WeatherConstants.LiquidCloudsField),
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), WeatherConstants.IceCloudsField),
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), WeatherConstants.IceCapsField)
         };
 
         private static readonly Chemistry.GasType[] VolatileTypes = { Chemistry.GasType.Methane, Chemistry.GasType.LiquidMethane };
 
         public static void Prefix()
         {
-            if (WorldManager.CurrentWorldId != Const.TitanVTId)
+            if (WorldManager.CurrentWorldId != TitanWorld.Id)
                 return;
 
             GlobalGasMix global = PlanetaryAtmosphereSimulation.GetGlobalGasMix();
@@ -106,7 +107,7 @@ namespace TitanVT
 
         public static void Postfix()
         {
-            if (WorldManager.CurrentWorldId != Const.TitanVTId)
+            if (WorldManager.CurrentWorldId != TitanWorld.Id)
                 return;
             // Undo the heat this tick's condensation added, then refresh the cached temperatures.
             PlanetaryAtmosphereSimulation.LatentEnergyOffset = MoleEnergy.Zero;

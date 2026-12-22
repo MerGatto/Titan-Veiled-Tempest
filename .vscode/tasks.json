@@ -50,7 +50,7 @@
       "command": "dotnet",
       "args": [
         "build",
-        "TitanVeiledTempest.csproj"
+        "src/TitanVeiledTempest.csproj"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

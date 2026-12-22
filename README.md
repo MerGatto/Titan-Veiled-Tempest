@@ -45,56 +45,65 @@ From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Encela
 
 Older Titan saves that still use the Mimas rocket map no longer migrate charted locations or mining sites automatically.
 
-## Source layout
-[`src/TitanVT.cs`](src/TitanVT.cs) starts the plugin and applies the Harmony patches. Each feature keeps its patches in a local `Patches/` folder alongside its code and shader.
+## Project layout
+Open [`TitanVT.sln`](TitanVT.sln) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) is the BepInEx entry point. It applies the Harmony patches and connects the rain effects to the sea surface.
 
-- [`src/Sea/`](src/Sea/) contains sea levels, flooding, atmosphere, movement, waves and rendering.
-- [`src/MethaneTempest/`](src/MethaneTempest/) contains the storm sequence, atmospheric pressure adjustments, rain and audio.
-- [`src/Shared/`](src/Shared/) contains the world ID, shelter check, shader loader and `IRainSurface` interface.
+| Area | Where to start |
+| --- | --- |
+| [Sea](src/Sea/) | [Simulation](src/Sea/Simulation/) handles sea levels, flooding, shelter and atmosphere. [Rendering](src/Sea/Rendering/) draws the waves and underwater tint. [Patches](src/Sea/Patches/) connects them to the game. |
+| [Methane Tempest](src/MethaneTempest/) | [WeatherConstants.cs](src/MethaneTempest/WeatherConstants.cs) defines event IDs and timing. [Patches](src/MethaneTempest/Patches/) controls storms and pressure. [Rain](src/MethaneTempest/Rain/) contains particles, sound and the shader. |
+| [Shared code](src/Shared/) | World identity, shelter checks, the shader bundle and the [surface interface](src/Shared/IRainSurface.cs) that rain uses for splashes and underwater audio. |
+| [Tests](Tests/) | [TitanVT.Tests](Tests/TitanVT.Tests/) runs without Stationeers. [TitanVT.GameTests](Tests/TitanVT.GameTests/) checks against the installed game. Both group tests by feature and use [Shared](Tests/Shared/) for repository paths. |
+| [Terrain generator](Tools/TerrainGen/) | [Program.cs](Tools/TerrainGen/Program.cs) handles commands. [Generation](Tools/TerrainGen/Generation/) splits the world generator by task. [Terrain](Tools/TerrainGen/Terrain/) handles noise, water and voxel chunks. [Imaging](Tools/TerrainGen/Imaging/) handles textures and PNG files. |
+| [Shader builder](Tools/ShaderBuilder/) | The command-line tool stages the two feature shaders and runs the [Unity editor script](Tools/ShaderBuilder/Editor/BuildShaders.cs). |
+| [Build settings](build/) | [Stationeers.props](build/Stationeers.props) supplies game references to the plugin and game tests. [DeployMod.targets](build/DeployMod.targets) packages the DLL, mod metadata, [About](About/) and [GameData](GameData/). |
 
-The mod builds as one DLL. Both features depend on `Shared` and can compile independently of each other. The plugin passes `SeaRainSurface` to `RainEffect.Create` for wave splashes and underwater effects. Calling `RainEffect.Create()` without a surface also works.
+Runtime namespaces follow the folders under `src`. For example, a patch in `src/Sea/Patches/` uses `TitanVT.Sea.Patches`. The two features compile into one DLL and each depends only on shared code and external libraries. Keep their integration in `TitanPlugin` so either feature can move into a separate project.
 
 ## Building the mod
+Use the .NET 10 SDK for development. The plugin targets .NET Framework 4.8 for the Mono runtime bundled with Stationeers. Set `StationeersDirectory` in [TitanVeiledTempest.VS.props](TitanVeiledTempest.VS.props) to your Stationeers installation with BepInEx and StationeersLaunchPad.
 
-Use the .NET 10 SDK for development. TerrainGen, ShaderBuilder and both test projects run on .NET 10. The mod DLL targets .NET Framework 4.8 (`net48`) for the Mono runtime bundled with Stationeers. Players do not need to install .NET 10.
+Build everything without changing your installed mod and run both test suites from the repository root.
 
-Set `StationeersDirectory` in `TitanVeiledTempest.VS.props` to your Stationeers installation with BepInEx and StationeersLaunchPad. This command builds the DLL without changing your installed mod.
-```
+```powershell
 dotnet build TitanVT.sln -p:DeployMod=false
+dotnet test TitanVT.sln --no-build
 ```
 
-To deploy, close the game and run `dotnet build TitanVT.sln`. This replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder with the newly built DLL, mod metadata and game data. The default VS Code **Build & deploy mod** task first rebuilds the sea and rain shaders with Unity and regenerates the terrain, then builds and deploys the mod.
+To build only the plugin, use `dotnet build src/TitanVeiledTempest.csproj -p:DeployMod=false`. The DLL is written to `src/bin/Debug/net48/` by default.
+
+**Deployment** replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder. Close the game and run `dotnet build TitanVT.sln` to deploy. The default VS Code **Build & deploy mod** task also rebuilds the shaders and regenerates terrain before deployment.
 
 ### Rebuilding the sea and rain shaders
-Plain `dotnet build` embeds the existing Windows shader bundle from `Tools/ShaderBuilder`. To rebuild both shaders, use the VS Code **Build shaders** task or run
-```
+The mod embeds [`src/Shared/shaders.bundle`](src/Shared/shaders.bundle). After editing either shader, use the VS Code **Build shaders** task or run
+
+```powershell
 dotnet run -c Release --project Tools/ShaderBuilder
 ```
+
 The tool uses Unity 2022.3.7f1 from the default Unity Hub installation. For a custom location, set `UNITY_EDITOR_PATH` to the full path of `Unity.exe` before starting VS Code or append `-- --unity "C:\path\to\Unity.exe"` to the command. Include the updated `shaders.bundle` with shader source changes.
 
 ### Regenerating the terrain
 Run the following command to generate the terrain chunks, macro textures, minimap and region maps.
-```
+
+```powershell
 dotnet run -c Release --project Tools/TerrainGen -- generate GameData/Worlds/TitanVT 1337
 ```
-TerrainGen also writes previews and the inputs for the game's own importer (console command `terraineditor`) to `Tools/TerrainGen/preview/`.
 
-The first run on .NET 10 can change the compressed bytes of `.dat` and `.png` files in Git LFS even when the terrain and texture pixels are identical.
+TerrainGen also writes previews and inputs for the game's `terraineditor` importer to `Tools/TerrainGen/preview/`. The first run on .NET 10 can change the compressed bytes of `.dat` and `.png` files in Git LFS even when the terrain and texture pixels are identical.
 
-### Tests
-Regression tests, no game install needed (the shipped GameData must be pulled from Git LFS):
-```
+### Running tests separately
+Run the offline suite after regenerating terrain. It requires the shipped GameData from Git LFS. It checks the generator, [SeaGrid](src/Sea/Simulation/SeaGrid.cs), the sea file format, terrain, spawn locations and XML references.
+
+```powershell
 dotnet test Tests/TitanVT.Tests
 ```
-They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry ([`src/Sea/SeaGrid.cs`](src/Sea/SeaGrid.cs), the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
 
-A second set runs against the installed game (the `StationeersDirectory` in `TitanVeiledTempest.VS.props`), with the mod's sources compiled into it; run it after every game update:
-```
+Run the game suite after a Stationeers update. It checks Harmony targets and arguments, private game fields, sea chemistry, flooding, waves, weather temperatures and the rocket map. It compiles the plugin sources into the test assembly. Rendering and other behavior that requires a running Unity engine still need in-game testing.
+
+```powershell
 dotnet test Tests/TitanVT.GameTests
 ```
-It checks that every Harmony patch still finds its method and that its arguments bind, that the private fields the mod reads by name still exist, and the sea against the game's own chemistry: the sea stays liquid at the surface pressures it sees, sea cells hold their cover gas at the planet's pressure, drain pipes read the sea pressure without boiling, and the night air stays above methane's condensation point. Every weather event in `weather.xml` is run over a full day against the game's phase curves: none may freeze the methane or liquefy the nitrogen, dry ones must not rain methane, and the Methane Tempest must. Unity itself is not running, so game code that needs the engine is not covered.
-
-The game tests also load the rocket map with the game's XML types and check its routes, deposits and icons against the installed Saturn system.
 
 ## Development note
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
@@ -106,5 +115,3 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 
 ---
 Enjoy the challenge! Feel free to contribute or provide feedback!
-
-

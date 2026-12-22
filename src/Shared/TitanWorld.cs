@@ -5,7 +5,7 @@ using Assets.Scripts.Inventory;
 using Assets.Scripts.Objects;
 using UnityEngine;
 
-namespace TitanVT
+namespace TitanVT.Shared
 {
     public static class TitanWorld
     {

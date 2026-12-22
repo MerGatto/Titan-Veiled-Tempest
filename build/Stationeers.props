@@ -1,0 +1,45 @@
+<Project>
+    <Import Project="..\TitanVeiledTempest.VS.props" />
+    <PropertyGroup>
+        <Managed>$(StationeersDirectory)\rocketstation_Data\Managed</Managed>
+    </PropertyGroup>
+    <ItemGroup>
+        <StationeersAssembly Include="Assembly-CSharp">
+            <HintPath>$(Managed)\Assembly-CSharp.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine">
+            <HintPath>$(Managed)\UnityEngine.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine.CoreModule">
+            <HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine.AssetBundleModule">
+            <HintPath>$(Managed)\UnityEngine.AssetBundleModule.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine.PhysicsModule">
+            <HintPath>$(Managed)\UnityEngine.PhysicsModule.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine.ParticleSystemModule">
+            <HintPath>$(Managed)\UnityEngine.ParticleSystemModule.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine.AudioModule">
+            <HintPath>$(Managed)\UnityEngine.AudioModule.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="UnityEngine.AnimationModule">
+            <HintPath>$(Managed)\UnityEngine.AnimationModule.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="0Harmony">
+            <HintPath>$(StationeersDirectory)\BepInEx\core\0Harmony.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="BepInEx">
+            <HintPath>$(StationeersDirectory)\BepInEx\core\BepInEx.dll</HintPath>
+        </StationeersAssembly>
+        <StationeersAssembly Include="LaunchPadBooster">
+            <HintPath>$(StationeersDirectory)\BepInEx\plugins\StationeersLaunchPad\LaunchPadBooster.dll</HintPath>
+        </StationeersAssembly>
+        <!-- Only the test runner needs local copies of the game assemblies. -->
+        <Reference Include="@(StationeersAssembly)">
+            <Private Condition="'$(IsTestProject)' != 'true'">false</Private>
+        </Reference>
+    </ItemGroup>
+</Project>

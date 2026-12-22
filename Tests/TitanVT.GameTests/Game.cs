@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -13,14 +12,6 @@ static class Game
 {
     public static readonly string Directory = typeof(Game).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .First(a => a.Key == "StationeersDirectory").Value;
-
-    public static string ModData(params string[] parts)
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "TitanVT.sln")))
-                return Path.Combine(new[] { dir.FullName, "GameData" }.Concat(parts).ToArray());
-        throw new DirectoryNotFoundException("TitanVT.sln not found above " + AppContext.BaseDirectory);
-    }
 
     /// The game's other assemblies (what Assembly-CSharp references) load from its folders on demand.
     [ModuleInitializer]
