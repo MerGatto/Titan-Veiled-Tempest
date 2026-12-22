@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/Build/">
+    <File Path="build/BuildCommit.targets" />
     <File Path="build/DeployMod.targets" />
     <File Path="build/Stationeers.props" />
     <File Path="TitanVeiledTempest.VS.props" />
