@@ -290,6 +290,9 @@ public static partial class Generator
       Relief(height, -1220, 760, 400, 400));
     Png.Write(Path.Combine(preview, "relief_doom_mons.png"),
       Relief(height, DoomMons.x, DoomMons.z, 900, 900));
+    foreach (var s in sites)
+      Png.Write(Path.Combine(preview, $"relief_spawn_{s.Key}.png"),
+        Relief(height, s.X, s.Z, 260, 780));
     Png.Write(Path.Combine(preview, "relief_menrva.png"),
       Relief(height, Menrva.x, Menrva.z, 1100, 1100));
     Png.Write(Path.Combine(preview, "relief_sotra_patera.png"),

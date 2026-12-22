@@ -70,7 +70,10 @@ public static partial class Generator
     float hummock = Smoothstep(-0.55f, 0.05f, n.Fbm(wx / 1100f + 70, wz / 1100f, 3));
     if (hummock > 0) h += hummock * 32 * n.Ridged(wpx / 320f, wpz / 320f, 4);
 
-    // Buttes: scattered steep-sided remnants of a stripped-away upper layer.
+    // Buttes: scattered steep-sided remnants of a stripped-away upper layer. None on Doom Mons,
+    // whose flows bury the old plain: there they stood out as smooth pyramids beside the spawn.
+    float offDoom = Smoothstep(DoomR + 30, DoomR + 60, Dist(wx, wz, DoomMons.x, DoomMons.z));
+    if (offDoom > 0)
     {
       float bx = wx + 35 * n.Fbm(wx / 120f + 2, wz / 120f, 3),
         bz = wz + 35 * n.Fbm(wx / 120f, wz / 120f + 7, 3);
@@ -78,7 +81,7 @@ public static partial class Generator
       if (bid % 5 == 0)
       {
         float rad = 0.12f + 0.04f * (bid % 3);
-        h += (12 + 3 * (bid % 6)) * Smoothstep(rad, rad * 0.55f,
+        h += offDoom * (12 + 3 * (bid % 6)) * Smoothstep(rad, rad * 0.55f,
           b1 * (1 + 0.3f * n.Fbm(wx / 70f, wz / 70f, 2)));
       }
     }
