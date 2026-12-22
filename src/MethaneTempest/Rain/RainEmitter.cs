@@ -27,7 +27,7 @@ namespace TitanVT.MethaneTempest.Rain
     internal ParticleSystem Rain { get; private set; }
     internal ParticleSystem Splash { get; private set; }
     internal ParticleSystemRenderer RainRenderer { get; private set; }
-    private ParticleSystemRenderer _splashRenderer;
+    internal ParticleSystemRenderer SplashRenderer { get; private set; }
 
     private RainEmitter(string name, float share, Vector2 speed, Vector2 width,
       Vector2 opacity, float drift)
@@ -119,7 +119,7 @@ namespace TitanVT.MethaneTempest.Rain
       if (!Rain.isPlaying)
         Rain.Play(true);
       RainRenderer.enabled = visible;
-      _splashRenderer.enabled = visible;
+      SplashRenderer.enabled = visible;
     }
 
     private void Build(Transform parent, int layer, Material rainMaterial,
@@ -230,11 +230,11 @@ namespace TitanVT.MethaneTempest.Rain
       shape.radius = 0.05f;
       shape.rotation = new Vector3(-90f, 0f, 0f); // hemisphere emits along +Z; point it up
 
-      _splashRenderer = splashObject.GetComponent<ParticleSystemRenderer>();
-      _splashRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-      _splashRenderer.sharedMaterial = material;
-      _splashRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-      _splashRenderer.receiveShadows = false;
+      SplashRenderer = splashObject.GetComponent<ParticleSystemRenderer>();
+      SplashRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+      SplashRenderer.sharedMaterial = material;
+      SplashRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+      SplashRenderer.receiveShadows = false;
 
       return splash;
     }

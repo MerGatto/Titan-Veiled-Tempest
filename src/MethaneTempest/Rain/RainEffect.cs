@@ -1,5 +1,4 @@
 using Assets.Scripts;
-using Assets.Scripts.GridSystem;
 using TitanVT.Shared;
 using UnityEngine;
 using Weather;
@@ -58,10 +57,9 @@ namespace TitanVT.MethaneTempest.Rain
     private Material _rainMaterial;
     private Material _splashMaterial;
 
-    // Indoors the overlay can't be used: it has no depth from the main camera, so drops would
-    // be drawn over walls. There the main camera draws the rain (depth-tested, so it shows
-    // through open doors and windows) and drops that strayed into any room are removed.
-    private bool _sheltered;
+    // The camera's room determines which camera draws rain. Only the particle's own
+    // surroundings determine whether a roof or room keeps it dry.
+    private readonly RainShelter _shelter = new RainShelter(CoverHeight);
     private ParticleSystem.Particle[] _particles;
     // Frames in a row the drops have been drawn (their renderer bounds are current).
     private int _shownFrames;
@@ -117,7 +115,7 @@ namespace TitanVT.MethaneTempest.Rain
       if (submerged)
         SetOverlayEnabled(false);
       else
-        UpdateOverlayCamera(camera, !_sheltered);
+        UpdateOverlayCamera(camera, !TitanWorld.IsSheltered(camera.transform.position));
     }
 
     private void StopRain(ParticleSystemStopBehavior behavior)
@@ -362,15 +360,26 @@ namespace TitanVT.MethaneTempest.Rain
       float rate = _fade * RainEmitter.RateAt(now);
       float brightness = Mathf.Lerp(NightBrightness, 1f,
         Mathf.Clamp01(OrbitalSimulation.SolarIntensity));
-      _sheltered = TitanWorld.IsSheltered(cameraPosition);
-      RoomController rooms = _sheltered ? RoomController.World : null;
+      foreach (var emitter in _emitters)
+        emitter.Update(cameraPosition, wind, rate, brightness, visible);
+    }
+
+    // Cull after Unity advances the particles so newly spawned drops below tall roofs and
+    // collision splashes inside tunnels are removed before their first visible frame.
+    private void LateUpdate()
+    {
+      if (_emitters == null || _fade <= 0f) return;
+      Camera camera = GetCamera();
+      if (camera == null) return;
+      bool visible = _shownFrames > 0;
+      if (visible)
+        _shelter.BeginFrame(camera.transform.position, RoomController.World, Time.time);
       var surface = _surface?.Shown == true ? _surface : null;
-      bool covered = IsCovered(cameraPosition);
       foreach (var emitter in _emitters)
       {
-        emitter.Update(cameraPosition, wind, rate, brightness, visible);
-        if (rooms != null || surface != null || covered)
-          CullDrops(emitter, rooms, surface, covered);
+        CullParticles(emitter.Rain, emitter.RainRenderer, emitter.Splash, surface);
+        if (visible)
+          CullParticles(emitter.Splash, emitter.SplashRenderer, null, null);
       }
     }
 
@@ -396,168 +405,61 @@ namespace TitanVT.MethaneTempest.Rain
       }
     }
 
-    /// True when there is terrain or a structure straight above the camera: in a tunnel or
-    /// cave, under an overhang or a roof. Only then can drops that slipped through it be seen.
-    private static bool IsCovered(Vector3 cameraPosition)
+    // Cast from above the hill or building, even if a drop was born below the roof.
+    private static float CoverHeight(Vector3 centre)
     {
-      return Physics.Raycast(cameraPosition, Vector3.up,
-        CoverColumnCache.RayHeight, CoverMask,
-        QueryTriggerInteraction.Ignore);
+      const float rayHeight = 400f;
+      return Physics.Raycast(centre + Vector3.up * rayHeight, Vector3.down,
+        out RaycastHit hit, 2f * rayHeight, CoverMask, QueryTriggerInteraction.Ignore)
+        ? hit.point.y
+        : float.NegativeInfinity;
     }
 
-    /// <summary>
-    /// Removes drops that have no business being drawn:
-    /// - in a room, when sheltered: the roof doesn't always catch them (particle collision
-    /// skips checks),
-    ///   and indoors the main camera draws them, so they would be seen through open doors.
-    ///   Outside every room is the open world, where drops belong.
-    /// - below the sea surface, which has no collider: the overlay camera ignores depth, so
-    /// drops falling
-    ///   on through the liquid would show through it. Those splash on the surface instead.
-    /// - under the first surface above them, when the camera is under cover itself: particle
-    /// collision
-    ///   misses some of the fast drops, which then fall on through the rock or roof, in front
-    ///   of it.
-    /// </summary>
-    private void CullDrops(RainEmitter emitter, RoomController rooms,
-      IRainSurface surface, bool covered)
+    // Renderer bounds may lag the simulation. Pad by over 100 ms of travel at 26 m/s.
+    private const float DropBoundsPadding = 3f;
+
+    private void CullParticles(ParticleSystem system, ParticleSystemRenderer renderer,
+      ParticleSystem splash, IRainSurface surface)
     {
-      ParticleSystem rain = emitter.Rain;
-      int count = rain.particleCount;
-      if (count == 0)
-        return;
-      // Only the sea under the drops matters: the highest surface below where they are now
-      // (the bounds are from the last simulation step, so pad them by more than a drop falls
-      // in a frame). Off the sea, and outdoors, the drops are not read back at all.
+      int count = system.particleCount;
+      if (count == 0) return;
+      Bounds bounds = renderer.bounds;
+      bounds.Expand(2f * DropBoundsPadding);
+      bool boundsValid = _shownFrames > 2;
+      bool checkShelter = _shownFrames > 0 && (!boundsValid || _shelter.MayBlock(bounds.min.y));
       float surfaceTop = float.NaN;
       if (surface != null)
       {
-        Bounds drops = emitter.RainRenderer.bounds;
-        drops.Expand(2f * DropBoundsPadding);
-        // A hidden renderer may not keep its bounds up to date: until it has been drawn for
-        // a frame again, check every drop against the sea.
-        bool boundsValid = _shownFrames >= 2;
-        surfaceTop = boundsValid ? surface.MaxHeightIn(drops) : float.PositiveInfinity;
-        if (boundsValid && drops.min.y >= surfaceTop)
+        surfaceTop = boundsValid ? surface.MaxHeightIn(bounds) : float.PositiveInfinity;
+        if (boundsValid && bounds.min.y >= surfaceTop)
           surfaceTop = float.NaN;
       }
-      if (rooms == null && float.IsNaN(surfaceTop) && !covered)
-        return;
-      if (_particles == null || _particles.Length < count)
-        _particles = new ParticleSystem.Particle[rain.main.maxParticles];
-      count = rain.GetParticles(_particles, count);
+      if (!checkShelter && float.IsNaN(surfaceTop)) return;
 
-      float now = Time.time;
+      if (_particles == null || _particles.Length < count)
+        _particles = new ParticleSystem.Particle[system.main.maxParticles];
+      count = system.GetParticles(_particles, count);
+      // A collision burst starts in a hemisphere of radius 5 cm on the hit surface.
+      float clearance = splash == null ? 0.05f : 0f;
       bool changed = false;
       for (int i = 0; i < count; i++)
       {
         Vector3 position = _particles[i].position;
-        if (surface != null && position.y < surfaceTop
-          && surface.TryGetSplashHeight(position, out float level))
+        if (!checkShelter || !_shelter.Blocks(position, clearance))
         {
+          // A sheltered drop must never make a sea splash.
+          if (surface == null || !(position.y < surfaceTop)
+            || !surface.TryGetSplashHeight(position, out float level))
+            continue;
           position.y = level;
           _splashEmit.position = position;
-          emitter.Splash.Emit(_splashEmit, Random.Range(1, 4));
+          splash.Emit(_splashEmit, Random.Range(1, 4));
         }
-        else if (covered && position.y < _coverColumns.CoverAt(position, now))
-        {
-          // Slipped through the cover above it: gone without a splash.
-        }
-        else if (rooms == null || !_roomCells.InRoom(rooms, position, now))
-          continue;
         _particles[i].remainingLifetime = -1f;
         changed = true;
       }
       if (changed)
-        rain.SetParticles(_particles, count);
-    }
-
-    /// Pad the last frame's bounds by over 100 ms of travel at 26 m/s.
-    private const float DropBoundsPadding = 3f;
-
-    private readonly RoomCellCache _roomCells = new RoomCellCache();
-    private readonly CoverColumnCache _coverColumns = new CoverColumnCache();
-
-    /// <summary>
-    /// The height of the first surface (terrain or structure) in each 1 m column near the
-    /// camera, for culling drops that slipped through it. Each column is ray-cast straight down
-    /// from high above, so the first hit is the outer surface (the top of the hill or roof, not
-    /// a tunnel's floor), and kept for RefreshSeconds, so mining and building show within that
-    /// time. Only used while under cover.
-    /// </summary>
-    private sealed class CoverColumnCache
-    {
-      // metres above the drop the ray starts: above any hill
-      public const float RayHeight = 400f;
-      private const float RefreshSeconds = 2f;
-      private const int Size = 64;               // 64 x 64 m: all of the falling rain
-
-      private readonly long[] _keys = new long[Size * Size];
-      private readonly float[] _expires = new float[Size * Size];
-      private readonly float[] _cover = new float[Size * Size];
-
-      public float CoverAt(Vector3 position, float now)
-      {
-        int x = Mathf.FloorToInt(position.x);
-        int z = Mathf.FloorToInt(position.z);
-        long key = ((long)x << 32) | (uint)z;
-        int index = (x & (Size - 1)) * Size + (z & (Size - 1));
-        if (_keys[index] == key && _expires[index] > now)
-          return _cover[index];
-        var top = new Vector3(x + 0.5f, position.y + RayHeight, z + 0.5f);
-        float cover = Physics.Raycast(top, Vector3.down, out RaycastHit hit,
-          2f * RayHeight, CoverMask,
-          QueryTriggerInteraction.Ignore)
-          ? hit.point.y
-          : float.NegativeInfinity;
-        _keys[index] = key;
-        // Jittered, so the columns filled together on taking cover don't all expire in one
-        // frame.
-        _expires[index] = now + RefreshSeconds * Random.Range(0.5f, 1f);
-        _cover[index] = cover;
-        return cover;
-      }
-    }
-
-    /// Which 2 m cells near the camera are in a room, for the thousands of drops tested each
-    /// frame while sheltered: each cell is looked up in the game's room table once per
-    /// RefreshSeconds, not once per drop per frame. A room that is built or opened shows in the
-    /// rain within that time. Cells are the game's (WorldGrid: round((p - 1) / 2) per axis),
-    /// kept in a ring around the camera indexed by cell; an entry from another cell or out of
-    /// date is looked up again.
-    private sealed class RoomCellCache
-    {
-      private const float RefreshSeconds = 0.5f;
-      private const int SizeXZ = 32, SizeY = 16;   // 64 x 32 x 64 m: all of the falling rain
-
-      private readonly long[] _keys = new long[SizeXZ * SizeY * SizeXZ];
-      private readonly float[] _expires = new float[SizeXZ * SizeY * SizeXZ];
-      private readonly bool[] _inRoom = new bool[SizeXZ * SizeY * SizeXZ];
-      private RoomController _rooms;
-
-      public bool InRoom(RoomController rooms, Vector3 position, float now)
-      {
-        if (!ReferenceEquals(rooms, _rooms))
-        {
-          // Another world: forget every cell.
-          _rooms = rooms;
-          System.Array.Clear(_expires, 0, _expires.Length);
-        }
-        int x = Mathf.RoundToInt((position.x - 1f) * 0.5f);
-        int y = Mathf.RoundToInt((position.y - 1f) * 0.5f);
-        int z = Mathf.RoundToInt((position.z - 1f) * 0.5f);
-        long key = ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21)
-          | (long)(z & 0x1FFFFF);
-        int index = ((x & (SizeXZ - 1)) * SizeY + (y & (SizeY - 1))) * SizeXZ
-          + (z & (SizeXZ - 1));
-        if (_keys[index] == key && _expires[index] > now)
-          return _inRoom[index];
-        bool inRoom = rooms.GetRoom(position) != null;
-        _keys[index] = key;
-        _expires[index] = now + RefreshSeconds;
-        _inRoom[index] = inRoom;
-        return inRoom;
-      }
+        system.SetParticles(_particles, count);
     }
 
     // --- Construction ---------------------------------------------------
