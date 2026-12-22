@@ -60,6 +60,7 @@ namespace TitanVT.MethaneTempest.Rain
     // The camera's room determines which camera draws rain. Only the particle's own
     // surroundings determine whether a roof or room keeps it dry.
     private readonly RainShelter _shelter = new RainShelter(CoverHeight);
+    private readonly RainParticleFilter.Snapshot _snapshot = new RainParticleFilter.Snapshot();
     private ParticleSystem.Particle[] _particles;
     // Frames in a row the drops have been drawn (their renderer bounds are current).
     private int _shownFrames;
@@ -110,6 +111,13 @@ namespace TitanVT.MethaneTempest.Rain
       // Under the sea the drops would be drawn over the murk (the overlay camera even after
       // it): hide them, but keep them falling so the rain is all there again on surfacing.
       bool submerged = _surface?.Submerged(camera.transform.position) == true;
+      if (submerged)
+        _snapshot.Pause();
+      else
+      {
+        _shelter.BeginFrame(camera.transform.position, RoomController.World, Time.time);
+        _snapshot.Publish(_shelter);
+      }
       UpdateRain(camera.transform.position, !submerged);
       _shownFrames = submerged ? 0 : _shownFrames + 1;
       if (submerged)
@@ -120,6 +128,7 @@ namespace TitanVT.MethaneTempest.Rain
 
     private void StopRain(ParticleSystemStopBehavior behavior)
     {
+      _snapshot.Pause();
       _shownFrames = 0;
       SetOverlayEnabled(false);
       if (_emitters == null)
@@ -302,6 +311,7 @@ namespace TitanVT.MethaneTempest.Rain
 
     private void OnDestroy()
     {
+      _snapshot.Dispose();
       if (_depthBindCamera != null && _depthBindCommands != null)
         _depthBindCamera.RemoveCommandBuffer(DepthBindEvent, _depthBindCommands);
       _depthBindCommands?.Release();
@@ -364,23 +374,12 @@ namespace TitanVT.MethaneTempest.Rain
         emitter.Update(cameraPosition, wind, rate, brightness, visible);
     }
 
-    // Cull after Unity advances the particles so newly spawned drops below tall roofs and
-    // collision splashes inside tunnels are removed before their first visible frame.
+    // Only the liquid surface needs individual impact positions on the main thread.
     private void LateUpdate()
     {
-      if (_emitters == null || _fade <= 0f) return;
-      Camera camera = GetCamera();
-      if (camera == null) return;
-      bool visible = _shownFrames > 0;
-      if (visible)
-        _shelter.BeginFrame(camera.transform.position, RoomController.World, Time.time);
-      var surface = _surface?.Shown == true ? _surface : null;
+      if (_emitters == null || _fade <= 0f || _surface?.Shown != true) return;
       foreach (var emitter in _emitters)
-      {
-        CullParticles(emitter.Rain, emitter.RainRenderer, emitter.Splash, surface);
-        if (visible)
-          CullParticles(emitter.Splash, emitter.SplashRenderer, null, null);
-      }
+        SplashOnSea(emitter);
     }
 
     private static int _coverMask;
@@ -418,48 +417,39 @@ namespace TitanVT.MethaneTempest.Rain
     // Renderer bounds may lag the simulation. Pad by over 100 ms of travel at 26 m/s.
     private const float DropBoundsPadding = 3f;
 
-    private void CullParticles(ParticleSystem system, ParticleSystemRenderer renderer,
-      ParticleSystem splash, IRainSurface surface)
+    private void SplashOnSea(RainEmitter emitter)
     {
-      int count = system.particleCount;
-      if (count == 0) return;
-      Bounds bounds = renderer.bounds;
-      bounds.Expand(2f * DropBoundsPadding);
-      bool boundsValid = _shownFrames > 2;
-      bool checkShelter = _shownFrames > 0 && (!boundsValid || _shelter.MayBlock(bounds.min.y));
-      float surfaceTop = float.NaN;
-      if (surface != null)
+      // Bounds can be stale during the first two frames after resurfacing.
+      float surfaceTop = float.PositiveInfinity;
+      if (_shownFrames > 2)
       {
-        surfaceTop = boundsValid ? surface.MaxHeightIn(bounds) : float.PositiveInfinity;
-        if (boundsValid && bounds.min.y >= surfaceTop)
-          surfaceTop = float.NaN;
+        Bounds bounds = emitter.RainRenderer.bounds;
+        bounds.Expand(2f * DropBoundsPadding);
+        surfaceTop = _surface.MaxHeightIn(bounds);
+        if (!(bounds.min.y < surfaceTop)) return;
       }
-      if (!checkShelter && float.IsNaN(surfaceTop)) return;
 
+      ParticleSystem rain = emitter.Rain;
+      int count = rain.particleCount;
+      if (count == 0) return;
       if (_particles == null || _particles.Length < count)
-        _particles = new ParticleSystem.Particle[system.main.maxParticles];
-      count = system.GetParticles(_particles, count);
-      // A collision burst starts in a hemisphere of radius 5 cm on the hit surface.
-      float clearance = splash == null ? 0.05f : 0f;
+        _particles = new ParticleSystem.Particle[rain.main.maxParticles];
+      count = rain.GetParticles(_particles, count);
       bool changed = false;
       for (int i = 0; i < count; i++)
       {
         Vector3 position = _particles[i].position;
-        if (!checkShelter || !_shelter.Blocks(position, clearance))
-        {
-          // A sheltered drop must never make a sea splash.
-          if (surface == null || !(position.y < surfaceTop)
-            || !surface.TryGetSplashHeight(position, out float level))
-            continue;
-          position.y = level;
-          _splashEmit.position = position;
-          splash.Emit(_splashEmit, Random.Range(1, 4));
-        }
+        if (_particles[i].remainingLifetime <= 0f || position.y >= surfaceTop
+          || !_surface.TryGetSplashHeight(position, out float level))
+          continue;
+        position.y = level;
+        _splashEmit.position = position;
+        emitter.Splash.Emit(_splashEmit, Random.Range(1, 4));
         _particles[i].remainingLifetime = -1f;
         changed = true;
       }
       if (changed)
-        system.SetParticles(_particles, count);
+        rain.SetParticles(_particles, count);
     }
 
     // --- Construction ---------------------------------------------------
@@ -488,6 +478,12 @@ namespace TitanVT.MethaneTempest.Rain
       _rainMaterial = CreateMaterial(dropShader, CreateStreakTexture());
       _splashMaterial = CreateMaterial(splashShader, CreateSplashTexture());
       _emitters = RainEmitter.Create(transform, _rainLayer, _rainMaterial, _splashMaterial);
+      foreach (var emitter in _emitters)
+      {
+        RainParticleFilter.Attach(emitter.Rain, _snapshot, 0f);
+        // A collision burst starts in a hemisphere of radius 5 cm on the hit surface.
+        RainParticleFilter.Attach(emitter.Splash, _snapshot, 0.05f);
+      }
       return true;
     }
 
