@@ -85,7 +85,7 @@ public class HarmonyPatchTests
     public void FindsThePatches()
     {
         // A sanity check on the discovery above: the mod has at least this many.
-        Assert.True(Patches().Count() >= 20, $"only {Patches().Count()} patch classes found");
+        Assert.True(Patches().Count() >= 38, $"only {Patches().Count()} patch classes found");
     }
 
     [Theory]
@@ -245,10 +245,11 @@ public class HarmonyPatchTests
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "TitanVT.sln"))) root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar));
         var literal = new System.Text.RegularExpressions.Regex(@"(GetField|AccessTools\.Field|FieldRefAccess<[^>]*>|AccessTools\.Property|GetProperty|AccessTools\.Method|GetMethod)\(\s*(typeof\([^)]*\),\s*)?""");
-        var hits = Directory.GetFiles(root, "*.cs")
-            .SelectMany(f => File.ReadAllLines(f).Select((line, i) => (file: Path.GetFileName(f), line: i + 1, text: line)))
+        var src = Path.Combine(root, "src");
+        var hits = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .SelectMany(f => File.ReadAllLines(f).Select((line, i) => (file: f, line: i + 1, text: line)))
             .Where(l => literal.IsMatch(l.text))
-            .Select(l => $"{l.file}:{l.line}: {l.text.Trim()}")
+            .Select(l => $"{Path.GetRelativePath(src, l.file)}:{l.line}: {l.text.Trim()}")
             .ToList();
         Assert.Empty(hits);
     }

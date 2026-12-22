@@ -1,37 +1,16 @@
-﻿using Assets.Scripts;
+using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
-using Assets.Scripts.GridSystem;
 using Assets.Scripts.Inventory;
-using Assets.Scripts.Sound;
 using Assets.Scripts.Util;
 using HarmonyLib;
 using JetBrains.Annotations;
-using SimpleSpritePacker;
-using Sound;
-using StormVolumes;
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using Weather;
 
 namespace TitanVT
 {
-    public static class Const
-    {
-        public const string TitanVTId = "TitanVT";
-        public const string TitanMethaneTempestId = "TitanMethaneTempest";
-        public const string TitanDustStormId = "TitanDustStorm";
-        public const string TitanStrongWindsId = "TitanStrongWinds";
-
-        // Only Methane Tempests before this day: new players meet the dust storm after a week, like vanilla's quiet start.
-        public const int RainOnlyDays = 7;
-
-        // Private fields of PlanetaryAtmosphereSimulation the mod reads by name (checked by Tests/TitanVT.GameTests).
-        public const string GlobalGasMixField = "_globalGasMix", LiquidCloudsField = "_liquidClouds",
-            IceCloudsField = "_iceClouds", IceCapsField = "_iceCaps";
-    }
-
     /// Patches StopWeatherEventServer, not the static StopCurrentWeatherEvent every caller goes through: that is
     /// a one-line wrapper small enough for the JIT to inline into its callers, which would then bypass the patch.
     [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.StopWeatherEventServer))]

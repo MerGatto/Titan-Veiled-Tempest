@@ -46,6 +46,8 @@ From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Encela
 If you already play on the current Titan terrain, the plugin carries your charted locations and mining sites over from the Mimas rocket map when you load the world. The old "Titian" destination is now Mimas. Rocket addresses, distances and resource yields stay the same.
 
 ## Building the mod
+The plugin source lives in [`src/`](src/). [`src/TitanVT.cs`](src/TitanVT.cs) loads the plugin and applies the Harmony patches in [`src/Patches/`](src/Patches/). Patch files are grouped by feature. The build tools and test projects live in [`Tools/`](Tools/) and [`Tests/`](Tests/).
+
 Use the .NET 10 SDK for development. TerrainGen, ShaderBuilder and both test projects run on .NET 10. The mod DLL targets .NET Framework 4.8 (`net48`) for the Mono runtime bundled with Stationeers. Players do not need to install .NET 10.
 
 Set `StationeersDirectory` in `TitanVeiledTempest.VS.props` to your Stationeers installation with BepInEx and StationeersLaunchPad. This command builds the DLL without changing your installed mod.
@@ -76,7 +78,7 @@ Regression tests, no game install needed (the shipped GameData must be pulled fr
 ```
 dotnet test Tests/TitanVT.Tests
 ```
-They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry (`SeaGrid.cs`, the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
+They cover the terrain generator (chunk format, methane fill, noise, PNG), the mod's sea geometry ([`src/SeaGrid.cs`](src/SeaGrid.cs), the part of the sea code with no game types), the sea data file as the generator writes it and the mod reads it, and the shipped world: chunks intact, sea data matching the terrain, start locations dry and in the play area, and GameData cross references. After regenerating the terrain, run them before shipping.
 
 A second set runs against the installed game (the `StationeersDirectory` in `TitanVeiledTempest.VS.props`), with the mod's sources compiled into it; run it after every game update:
 ```

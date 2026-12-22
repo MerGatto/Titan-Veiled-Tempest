@@ -4,6 +4,7 @@
         <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
         <!-- Stationeers loads this DLL in Unity's Mono runtime. -->
         <TargetFramework>net48</TargetFramework>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
         <ModName>TitanVeiledTempest</ModName>
         <UserDir>$(HOMEDRIVE)$(HOMEPATH)</UserDir>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -27,15 +28,8 @@
     </PropertyGroup>
     <Import Project="TitanVeiledTempest.VS.props" />
     <ItemGroup>
-        <!-- Terrain and shader build tools are separate console projects. -->
-        <Compile Remove="Tools\**" />
-        <None Remove="Tools\**" />
-        <!-- Regression tests, run with dotnet test Tests/TitanVT.Tests -->
-        <Compile Remove="Tests\**" />
-        <None Remove="Tests\**" />
-        <!-- Claude Code session worktrees, full copies of the repository -->
-        <Compile Remove=".claude\**" />
-        <None Remove=".claude\**" />
+        <Compile Include="src\**\*.cs" />
+        <None Remove="Tools\**;Tests\**;.claude\**" />
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="Tools\ShaderBuilder\shaders.bundle" LogicalName="TitanVT.Shaders" />

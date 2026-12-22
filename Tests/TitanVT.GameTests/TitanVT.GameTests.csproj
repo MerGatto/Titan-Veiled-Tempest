@@ -18,7 +18,7 @@
     <NoWarn>$(NoWarn);CS0169;CS0414;CS0649;CS0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\*.cs" Link="Mod\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\**\*.cs" Link="Mod\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- The same game assemblies as TitanVeiledTempest.csproj. -->
   <ItemGroup>
