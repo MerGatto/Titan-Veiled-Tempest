@@ -190,7 +190,7 @@ namespace TitanVT.MethaneTempest.Patches
           __result = flat.normalized;
       }
       if (WeatherManager.CurrentWeatherEvent?.IdHash == MethaneTempestHash)
-        __result = new Vector3(__result.x, -0.6f, __result.z ).normalized;
+        __result = new Vector3(__result.x, -0.6f, __result.z).normalized;
     }
   }
 }

@@ -27,33 +27,33 @@ public static class Program
     switch (args[0])
     {
       case "decode":
-      {
-        var stats = new Voxel.DecodeStats();
-        var h = Voxel.Decode(args[1], stats);
-        PrintStats(h, stats);
-        Png.Write(args[2], Generator.HeightPreview(h));
-        break;
-      }
+        {
+          var stats = new Voxel.DecodeStats();
+          var h = Voxel.Decode(args[1], stats);
+          PrintStats(h, stats);
+          Png.Write(args[2], Generator.HeightPreview(h));
+          break;
+        }
       case "roundtrip":
-      {
-        var s1 = new Voxel.DecodeStats();
-        var h1 = Voxel.Decode(args[1], s1);
-        PrintStats(h1, s1);
-        Voxel.Encode(h1, null, args[2]);
-        var s2 = new Voxel.DecodeStats();
-        var h2 = Voxel.Decode(args[2], s2);
-        PrintStats(h2, s2);
-        double maxErr = 0, sum = 0; long n = 0;
-        for (int x = 0; x < Voxel.WorldSize; x++)
-          for (int z = 0; z < Voxel.WorldSize; z++)
-          {
-            if (float.IsNaN(h1[x, z])) continue;
-            double e = Math.Abs(h1[x, z] - h2[x, z]);
-            maxErr = Math.Max(maxErr, e); sum += e; n++;
-          }
-        Console.WriteLine($"height error: max {maxErr:F3} m, mean {sum / n:F4} m");
-        break;
-      }
+        {
+          var s1 = new Voxel.DecodeStats();
+          var h1 = Voxel.Decode(args[1], s1);
+          PrintStats(h1, s1);
+          Voxel.Encode(h1, null, args[2]);
+          var s2 = new Voxel.DecodeStats();
+          var h2 = Voxel.Decode(args[2], s2);
+          PrintStats(h2, s2);
+          double maxErr = 0, sum = 0; long n = 0;
+          for (int x = 0; x < Voxel.WorldSize; x++)
+            for (int z = 0; z < Voxel.WorldSize; z++)
+            {
+              if (float.IsNaN(h1[x, z])) continue;
+              double e = Math.Abs(h1[x, z] - h2[x, z]);
+              maxErr = Math.Max(maxErr, e); sum += e; n++;
+            }
+          Console.WriteLine($"height error: max {maxErr:F3} m, mean {sum / n:F4} m");
+          break;
+        }
       case "sand":
         SandTextures.Write(args[1], args.Length > 2 ? int.Parse(args[2]) : 1337);
         break;

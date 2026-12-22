@@ -304,13 +304,18 @@ public static partial class Generator
   /// to iron-copper-silicon next to coal-iron reads as the same ore three times).
   static readonly Dictionary<string, string[]> OreElements = new()
   {
-    ["Iron"] = new[] { "Fe" }, ["Silicon"] = new[] { "Si" },
-      ["IronCopperSilicon"] = new[] { "Fe", "Cu", "Si" },
-    ["Coal"] = new[] { "C" }, ["Nickel"] = new[] { "Ni" }, ["Lead"] = new[] { "Pb" },
-      ["Silver"] = new[] { "Ag" },
-    ["Gold"] = new[] { "Au" }, ["Cobalt"] = new[] { "Co" },
-      ["GoldSilver"] = new[] { "Au", "Ag" },
-    ["SilverLeadNickel"] = new[] { "Ag", "Pb", "Ni" }, ["CoalIron"] = new[] { "C", "Fe" },
+    ["Iron"] = new[] { "Fe" },
+    ["Silicon"] = new[] { "Si" },
+    ["IronCopperSilicon"] = new[] { "Fe", "Cu", "Si" },
+    ["Coal"] = new[] { "C" },
+    ["Nickel"] = new[] { "Ni" },
+    ["Lead"] = new[] { "Pb" },
+    ["Silver"] = new[] { "Ag" },
+    ["Gold"] = new[] { "Au" },
+    ["Cobalt"] = new[] { "Co" },
+    ["GoldSilver"] = new[] { "Au", "Ag" },
+    ["SilverLeadNickel"] = new[] { "Ag", "Pb", "Ni" },
+    ["CoalIron"] = new[] { "C", "Fe" },
   };
 
   static bool SharesElement(int a, int b) =>
@@ -362,16 +367,27 @@ public static partial class Generator
   /// deeps).
   static readonly Dictionary<string, float> OreShare = new()
   {
-    ["Iron"] = 15.0f, ["Silicon"] = 10.3f, ["IronCopperSilicon"] = 8.6f, ["Coal"] = 1.7f,
-    ["Nickel"] = 10.0f, ["Lead"] = 12.4f, ["Silver"] = 10.1f, ["Gold"] = 5.6f,
-    ["Cobalt"] = 8.4f, ["GoldSilver"] = 7.5f, ["SilverLeadNickel"] = 4.0f, ["CoalIron"] = 6.4f,
+    ["Iron"] = 15.0f,
+    ["Silicon"] = 10.3f,
+    ["IronCopperSilicon"] = 8.6f,
+    ["Coal"] = 1.7f,
+    ["Nickel"] = 10.0f,
+    ["Lead"] = 12.4f,
+    ["Silver"] = 10.1f,
+    ["Gold"] = 5.6f,
+    ["Cobalt"] = 8.4f,
+    ["GoldSilver"] = 7.5f,
+    ["SilverLeadNickel"] = 4.0f,
+    ["CoalIron"] = 6.4f,
   };
 
   /// The About tip promises coal and iron together on the sea beds and the dune fields: these
   /// regions always have that much of it.
   static readonly Dictionary<string, string> BedOres = new()
   {
-    ["KrakenBasin"] = "CoalIron", ["LigeiaBasin"] = "CoalIron", ["BeletDuneSea"] = "CoalIron",
+    ["KrakenBasin"] = "CoalIron",
+    ["LigeiaBasin"] = "CoalIron",
+    ["BeletDuneSea"] = "CoalIron",
   };
 
   /// Least part of a BedOres region its bed ore covers.

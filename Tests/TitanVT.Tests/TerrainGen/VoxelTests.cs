@@ -14,7 +14,8 @@ public class VoxelTests
     Assert.Equal(16, chunks.Select(c => c.index).Distinct().Count());
     var corners = chunks.Select(c => (c.x0, c.z0)).OrderBy(c => c).ToList();
     var expected = (from x in new[] { 0, 1024, 2048, 3072 }
-      from z in new[] { 0, 1024, 2048, 3072 } select (x, z)).OrderBy(c => c).ToList();
+                    from z in new[] { 0, 1024, 2048, 3072 }
+                    select (x, z)).OrderBy(c => c).ToList();
     Assert.Equal(expected, corners);
     // The file names the game loads: c1 * 8 + c2 at y = 0.
     Assert.Equal(new[] { 0, 1, 4, 5, 8, 9, 12, 13, 32, 33, 36, 37, 40, 41, 44, 45 },

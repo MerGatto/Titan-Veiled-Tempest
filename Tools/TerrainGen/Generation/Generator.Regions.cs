@@ -211,7 +211,7 @@ public static partial class Generator
     // Seas: the sea and its old shorelines
     if (MathF.Min(KrakenN.Metric(n, wpx, wpz), KrakenS.Metric(n, wpx, wpz)) < 1.05f
       || SegmentDist(wx, wz, StraitA, StraitB) < StraitHalfWidth * 2.5f)
-        return R("KrakenBasin");
+      return R("KrakenBasin");
     if (Ligeia.Metric(n, wpx, wpz) < 1.1f) return R("LigeiaBasin");
     // Craters and domes, with their ejecta
     if (Dist(wx, wz, Soi.Cx, Soi.Cz) < Soi.R * 2.5f) return R("AdiriPlains");
@@ -223,7 +223,7 @@ public static partial class Generator
       || Dist(wx, wz, Erebor.x, Erebor.z) < EreborR
       || Dist(wx, wz, SotraPit.Cx, SotraPit.Cz) < SotraPit.A * 2
         || Flows.Take(4).Any(f => NearFlow(f, 1.4f)))
-        return R("SotraPatera");
+      return R("SotraPatera");
     if (WinnipegPits.Any(p => Dist(wx, wz, p.x, p.z) < p.r * 2.5f)) return R("AdiriPlains");
     // River gorges, before the mountains they cut (their heads stay Mithrim's: the Roof of
     // Titan and the pass are there)

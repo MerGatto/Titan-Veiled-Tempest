@@ -17,26 +17,47 @@ public class OreRateTests
   /// Europa.xml).
   static readonly Dictionary<string, (string Type, int Weight)> VanillaVeins = new()
   {
-    ["GoldSurface"] = ("Gold", 30), ["SilverSurface"] = ("Silver", 10),
+    ["GoldSurface"] = ("Gold", 30),
+    ["SilverSurface"] = ("Silver", 10),
     ["LeadSurface"] = ("Lead", 10),
-    ["DefaultGoldVein"] = ("Gold", 30), ["DefaultSilverVein"] = ("Silver", 10),
+    ["DefaultGoldVein"] = ("Gold", 30),
+    ["DefaultSilverVein"] = ("Silver", 10),
     ["DefaultLeadVein"] = ("Lead", 10),
   };
 
   static readonly Dictionary<string, double> EuropaSurface = Rates(0.6, new()
   {
-    ["Iron"] = 70, ["Ice"] = 20, ["Oxite"] = 60, ["Volatiles"] = 25, ["Copper"] = 40,
-    ["Gold"] = 30, ["Coal"] = 60,
-    ["Silicon"] = 40, ["Cobalt"] = 10, ["Silver"] = 10, ["Nitrice"] = 20,
-    ["Nickel"] = 10, ["Lead"] = 10,
+    ["Iron"] = 70,
+    ["Ice"] = 20,
+    ["Oxite"] = 60,
+    ["Volatiles"] = 25,
+    ["Copper"] = 40,
+    ["Gold"] = 30,
+    ["Coal"] = 60,
+    ["Silicon"] = 40,
+    ["Cobalt"] = 10,
+    ["Silver"] = 10,
+    ["Nitrice"] = 20,
+    ["Nickel"] = 10,
+    ["Lead"] = 10,
   });
 
   static readonly Dictionary<string, double> EuropaDeep = Rates(1.0, new()
   {
-    ["Iron"] = 90, ["Uranium"] = 5, ["Ice"] = 20, ["Oxite"] = 60, ["Volatiles"] = 25,
-    ["Copper"] = 40, ["Gold"] = 30,
-    ["Coal"] = 60, ["Silicon"] = 40, ["Cobalt"] = 10, ["Silver"] = 10, ["Nitrice"] = 20,
-    ["Nickel"] = 10, ["Lead"] = 10,
+    ["Iron"] = 90,
+    ["Uranium"] = 5,
+    ["Ice"] = 20,
+    ["Oxite"] = 60,
+    ["Volatiles"] = 25,
+    ["Copper"] = 40,
+    ["Gold"] = 30,
+    ["Coal"] = 60,
+    ["Silicon"] = 40,
+    ["Cobalt"] = 10,
+    ["Silver"] = 10,
+    ["Nitrice"] = 20,
+    ["Nickel"] = 10,
+    ["Lead"] = 10,
   });
 
   static Dictionary<string, double> Rates(double density, Dictionary<string, int> weights)
@@ -82,18 +103,33 @@ public class OreRateTests
   public void SurfaceMatchesEuropaMultipliers() =>
     AssertMultipliers(ModRates("TitanVTMinablesSurface"), EuropaSurface, new()
     {
-      ["Ice"] = 8, ["Coal"] = 133.0 / 60, ["Volatiles"] = 2, ["Iron"] = 160.0 / 70,
-        ["Copper"] = 2, ["Silicon"] = 2,
-    ["Nickel"] = 2, ["Cobalt"] = 2, ["Nitrice"] = 1.5, ["Oxite"] = 0,
+      ["Ice"] = 8,
+      ["Coal"] = 133.0 / 60,
+      ["Volatiles"] = 2,
+      ["Iron"] = 160.0 / 70,
+      ["Copper"] = 2,
+      ["Silicon"] = 2,
+      ["Nickel"] = 2,
+      ["Cobalt"] = 2,
+      ["Nitrice"] = 1.5,
+      ["Oxite"] = 0,
     });
 
   [Fact]
   public void DeepMatchesEuropaMultipliers() =>
     AssertMultipliers(ModRates("TitanVTMinables"), EuropaDeep, new()
     {
-      ["Ice"] = 8, ["Coal"] = 3.5, ["Volatiles"] = 2, ["Iron"] = 200.0 / 90, ["Copper"] = 2,
-        ["Silicon"] = 2,
-    ["Nickel"] = 2, ["Cobalt"] = 2, ["Nitrice"] = 1.5, ["Oxite"] = 0, ["Uranium"] = 0,
+      ["Ice"] = 8,
+      ["Coal"] = 3.5,
+      ["Volatiles"] = 2,
+      ["Iron"] = 200.0 / 90,
+      ["Copper"] = 2,
+      ["Silicon"] = 2,
+      ["Nickel"] = 2,
+      ["Cobalt"] = 2,
+      ["Nitrice"] = 1.5,
+      ["Oxite"] = 0,
+      ["Uranium"] = 0,
     });
 
   /// Deposits against the planet-wide surface set; ores not listed keep its rate exactly.

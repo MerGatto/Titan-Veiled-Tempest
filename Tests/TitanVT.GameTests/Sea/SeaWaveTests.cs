@@ -242,7 +242,11 @@ public class SeaWaveTests
     var curve = new SeaSurface.Curvature
     {
       Origin = new Vector3(15, -45, -10),
-      Start = 100, Amount = 0.25f, FoldStart = 800, Fold = 0.5f, Lift = 2,
+      Start = 100,
+      Amount = 0.25f,
+      FoldStart = 800,
+      Fold = 0.5f,
+      Lift = 2,
     };
     var source = new[]
     {

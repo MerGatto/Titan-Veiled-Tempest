@@ -35,43 +35,43 @@ public static partial class Generator
     switch (it.Kind)
     {
       case IsletKind.Tableland:
-      {
-        body = it.H * flank + 3 * n.Fbm(wx / 40f + id * 11, wz / 40f, 3) * flank;
-        // Old sea levels cut terraces about every 4 m into the flanks
-        float k = MathF.Floor(body / 4f), f = body / 4f - k;
-        body = Lerp(body, (k + Smoothstep(0.3f, 0.7f, f)) * 4f,
-          0.6f * Smoothstep(0.3f, 0.8f, r));
-        // Pockmarks: pits where gas still bubbles up through the top
-        var (p1, _, pid) = n.Worley(wx / 34f + id * 9, wz / 34f - id * 5);
-        float pitR = 0.1f + 0.05f * (pid % 4);
-        if (pid % 5 == 0)
-          body -= (2 + pid % 3) * Smoothstep(pitR, pitR * 0.35f, p1)
-            * Smoothstep(0.75f, 0.5f, r);
-        break;
-      }
+        {
+          body = it.H * flank + 3 * n.Fbm(wx / 40f + id * 11, wz / 40f, 3) * flank;
+          // Old sea levels cut terraces about every 4 m into the flanks
+          float k = MathF.Floor(body / 4f), f = body / 4f - k;
+          body = Lerp(body, (k + Smoothstep(0.3f, 0.7f, f)) * 4f,
+            0.6f * Smoothstep(0.3f, 0.8f, r));
+          // Pockmarks: pits where gas still bubbles up through the top
+          var (p1, _, pid) = n.Worley(wx / 34f + id * 9, wz / 34f - id * 5);
+          float pitR = 0.1f + 0.05f * (pid % 4);
+          if (pid % 5 == 0)
+            body -= (2 + pid % 3) * Smoothstep(pitR, pitR * 0.35f, p1)
+              * Smoothstep(0.75f, 0.5f, r);
+          break;
+        }
       case IsletKind.VentRing:
-      {
-        // A flat-topped rim round a lagoon well under the sea, its wall breached on one
-        // bearing
-        float rim = it.H * flank * Smoothstep(0.3f, 0.5f, r);
-        float breach = MathF.Exp(-Sq(
-          MathF.Atan2(MathF.Sin(ang - id * 1.3f), MathF.Cos(ang - id * 1.3f)) / 0.22f));
-        body = rim * (1 - 0.97f * breach)
-          + 2 * n.Fbm(wx / 30f, wz / 30f + id, 2) * Smoothstep(0.35f, 0.55f, r) * flank;
-        break;
-      }
+        {
+          // A flat-topped rim round a lagoon well under the sea, its wall breached on one
+          // bearing
+          float rim = it.H * flank * Smoothstep(0.3f, 0.5f, r);
+          float breach = MathF.Exp(-Sq(
+            MathF.Atan2(MathF.Sin(ang - id * 1.3f), MathF.Cos(ang - id * 1.3f)) / 0.22f));
+          body = rim * (1 - 0.97f * breach)
+            + 2 * n.Fbm(wx / 30f, wz / 30f + id, 2) * Smoothstep(0.35f, 0.55f, r) * flank;
+          break;
+        }
       default:
-      {
-        // A low mound broken into knobs and stacks, the low ground between them in and out
-        // of the sea, so the knobs stand in a maze of shallow channels
-        float lowland = (4 + 2.5f * n.Fbm(wx / 35f + id * 5, wz / 35f, 3)) * flank;
-        var (k1, k2, kid) = n.Worley(wx / 42f + id * 13, wz / 42f + id * 3);
-        float knob = it.H * (0.5f + 0.5f * (kid % 5) / 4f) * Smoothstep(0.62f, 0.15f, k1)
-          * (0.85f + 0.3f * n.Ridged(wx / 15f + id, wz / 15f, 2))
-          * Smoothstep(1.1f, 0.5f, r);
-        body = MathF.Max(lowland, knob);
-        break;
-      }
+        {
+          // A low mound broken into knobs and stacks, the low ground between them in and out
+          // of the sea, so the knobs stand in a maze of shallow channels
+          float lowland = (4 + 2.5f * n.Fbm(wx / 35f + id * 5, wz / 35f, 3)) * flank;
+          var (k1, k2, kid) = n.Worley(wx / 42f + id * 13, wz / 42f + id * 3);
+          float knob = it.H * (0.5f + 0.5f * (kid % 5) / 4f) * Smoothstep(0.62f, 0.15f, k1)
+            * (0.85f + 0.3f * n.Ridged(wx / 15f + id, wz / 15f, 2))
+            * Smoothstep(1.1f, 0.5f, r);
+          body = MathF.Max(lowland, knob);
+          break;
+        }
     }
     return MathF.Max(body + crags, apron);
   }

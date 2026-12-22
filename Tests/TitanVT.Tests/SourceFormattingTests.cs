@@ -14,17 +14,17 @@ public class SourceFormattingTests
 
     var violations = new List<string>();
     foreach (var folder in new[] { "src", "Tests", "Tools" })
-    foreach (var path in SourceFiles(Path.Combine(Repository.Root, folder)))
-    {
-      int number = 0;
-      foreach (var line in File.ReadLines(path))
+      foreach (var path in SourceFiles(Path.Combine(Repository.Root, folder)))
       {
-        number++;
-        if (line.Length <= width) continue;
-        var name = Path.GetRelativePath(Repository.Root, path);
-        violations.Add($"{name}:{number} has {line.Length} characters");
+        int number = 0;
+        foreach (var line in File.ReadLines(path))
+        {
+          number++;
+          if (line.Length <= width) continue;
+          var name = Path.GetRelativePath(Repository.Root, path);
+          violations.Add($"{name}:{number} has {line.Length} characters");
+        }
       }
-    }
 
     var summary = $"{violations.Count} lines exceed {width} characters:";
     Assert.True(violations.Count == 0, summary + "\n" + string.Join("\n", violations));

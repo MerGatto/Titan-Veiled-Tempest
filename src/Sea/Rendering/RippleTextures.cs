@@ -47,8 +47,10 @@ namespace TitanVT.Sea.Rendering
     static Texture2D Create(string name, bool linear) =>
       new Texture2D(Size, Size, TextureFormat.RGBA32, true, linear)
       {
-        name = name, wrapMode = TextureWrapMode.Repeat,
-        filterMode = FilterMode.Trilinear, anisoLevel = 8,
+        name = name,
+        wrapMode = TextureWrapMode.Repeat,
+        filterMode = FilterMode.Trilinear,
+        anisoLevel = 8,
       };
 
     /// waves sine waves with wave numbers minK..maxK cycles per tile, mostly along a prevailing
