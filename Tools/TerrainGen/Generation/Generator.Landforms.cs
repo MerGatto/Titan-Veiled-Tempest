@@ -360,14 +360,15 @@ public static partial class Generator
   }
 
   /// Raised-rim pit: flat floor, near-vertical walls, a narrow rampart standing above the plain.
-  static float ApplyRimmedPit(Noise n, float h, float wx, float wz, float cx, float cz, float r0)
+  /// b0: the height its floor and rim are measured from.
+  static float ApplyRimmedPit(Noise n, float h, float wx, float wz, float cx, float cz, float r0,
+    float b0)
   {
     float d = Dist(wx, wz, cx, cz);
     if (d > r0 * 1.7f) return h;
     float ang = MathF.Atan2(wz - cz, wx - cx);
     float dr = d / (r0 * (1 + 0.07f * n.Perlin(ang * 3 + cx, 0.4f)));
     float rim = 0.2f * r0, depth = 0.32f * r0;
-    float b0 = BaseHeight(n, cx, cz, out _, out _);
     // Where the ground falls away below the pit's own level, a rampart holds the pit up to that
     // level, so the wall never dips below the floor and the pit can hold a lake (Winnipeg
     // Lacus).

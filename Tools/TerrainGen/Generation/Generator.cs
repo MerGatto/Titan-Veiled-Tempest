@@ -210,10 +210,10 @@ public static partial class Generator
       new Water.Body("Ligeia Mare", LigeiaDeepAt.x, LigeiaDeepAt.z, Dry(MagicIslands),
         MaxLevel: (int)LigeiaSea),
     }
-    // Winnipeg Lacus: the raised-rim pits hold small deep lakes, each filled to just under its
-    // lowest rim. (MaxRadius allows 16 m past the rim crest for the shore.)
+    // Winnipeg Lacus: the raised-rim pits hold small deep lakes, all at one level under
+    // their lowest rim. (MaxRadius allows 16 m past the rim crest for the shore.)
     .Concat(WinnipegPits.Select((p, i) => new Water.Body($"Winnipeg pit {i}", p.x, p.z, pads,
-      MaxRadius: p.r + 16, MinDepth: 2))),
+      MaxLevel: (int)WinnipegSea, MaxRadius: p.r + 16, MinDepth: 2))),
     // Rivers: Vid Flumina into Kraken, the Xanadu river into Ligeia.
     RiverPoints(rivers), pads, Log);
 

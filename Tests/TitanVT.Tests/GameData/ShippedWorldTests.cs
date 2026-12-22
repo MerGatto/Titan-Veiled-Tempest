@@ -154,6 +154,32 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
     Assert.True(wet > 1000);
   }
 
+  /// The rims between the Winnipeg pits are too thin to hide a step between two lake levels.
+  [Fact]
+  public void WinnipegLakesShareOneLevel()
+  {
+    var pits = new (float x, float z)[]
+    {
+      (-120, 280), (-245, 360), (-10, 375), (-160, 150),
+      (30, 220), (-290, 220), (-60, 450), (-140, 70),
+    };
+    float level = _w.Sea.WetAt(pits[0].x, pits[0].z);
+    Assert.False(float.IsNaN(level), "the largest pit is dry");
+    Assert.All(pits, p => Assert.Equal(level, _w.Sea.WetAt(p.x, p.z)));
+  }
+
+  [Fact]
+  public void NoSteepLiquidSurfaceShows()
+  {
+    var sea = _w.Sea;
+    var level = new float[sea.Size, sea.Size];
+    for (int z = 0; z < sea.Size; z++)
+      for (int x = 0; x < sea.Size; x++) level[x, z] = sea.Vertex(x, z);
+    var log = new List<string>();
+    int steep = Water.Exposed(_w.Height, level, log.Add);
+    Assert.True(steep == 0, string.Join("\n", log));
+  }
+
   [Fact]
   public void StartLocationsAreOnDryGroundInsideThePlayArea()
   {

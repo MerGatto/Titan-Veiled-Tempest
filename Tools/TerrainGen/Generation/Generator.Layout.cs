@@ -207,7 +207,10 @@ public static partial class Generator
 
   // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each
   // holding a lake, out on the open plain between Kraken, Menrva and Doom Mons. The largest
-  // first: the POI is on it.
+  // first: the POI is on it. The rims between neighbours are too thin to hide a step between two
+  // levels in the sea's 8 m grid, so all lakes share one level (WinnipegSea) and all pits are cut
+  // from one height (WinnipegDatum), which puts every floor under it and every rim above it.
+  const float WinnipegDatum = 102, WinnipegSea = 96;
   static readonly (float x, float z, float r)[] WinnipegPits =
   {
     (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
