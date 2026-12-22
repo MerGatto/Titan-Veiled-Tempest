@@ -5,11 +5,11 @@
   <Version>1.0.0</Version>
   <Description>
 [h1]Titan: Veiled Tempest[/h1]
-[b]Needs BepInEx + [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url].[/b] Without it you get no weather and no seas.
+[b]Requires BepInEx + [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url].[/b] This is a hard requirement: too many of this world's systems depend on it.
 
 A harder alternative to Europa: cold, dark, windy, and it rains methane.
 
-Version 1.0 rebuilds the whole thing from scratch. New map, new weather, and liquid methane seas you can actually swim in.
+Version 1.0 rebuilds the whole thing from scratch. New map, new weather, and liquid methane seas you can swim in or pump fuel from.
 
 [h2]Features[/h2]
 [list]
@@ -27,16 +27,15 @@ Version 1.0 rebuilds the whole thing from scratch. New map, new weather, and liq
 [*]No forced follow-up events (like 'Regular' rain).
 [/list]
 
-[h2]Tips[/h2]
+[h2]Gameplay Tips[/h2]
 [list]
-[*][b]Airlocks:[/b] rain leaves methane puddles that don't count as pressure. Early fix: a Liquid Drain in the airlock, piped to an Active Outlet outside.
+[*][b]Airlocks:[/b] rain can leave methane puddles in your airlocks, which regular Active Vents are not able to clear. A good early game fix is a Liquid Drain in the airlock connected to an Active Outlet outside.
 [*][b]Power:[/b] solar is weak, wind is strong in rain and stronger in storms. You start with 6 small wind turbines, heavy cable and a small station battery. Use the heavy cable, storms overload normal cable.
-[*][b]No Oxite:[/b] use Nitrice instead. Its nitrous oxide is a great oxidizer, roughly 5 Nitrice to 1 Volatiles ice in the furnace. Later switch to O2 from greenhouses or electrolyzers.
+[*][b]No Oxite:[/b] use Nitrice instead. Its nitrous oxide is a great oxidizer. I can recommend roughly 5 Nitrice per 1 Volatiles Ice in the furnace. Later switch to O2 from greenhouses or electrolyzers.
 [*][b]Furnaces:[/b] the air is so cold they lose heat fast. Put yours in a room.
 [*][b]Burst pipes:[/b] almost always liquid in the pipe or freezing. Add Passive Liquid Drains to anything exposed to the outside, like furnace and airlock lines.
-[*][b]Mining:[/b] dig into a sea and the tunnel floods. Block the breach (frames work) and it drains again.
+[*][b]Mining:[/b] dig into a sea and the tunnel floods. Block the breach (for example with frames) and it drains again.
 [*][b]Underwater power:[/b] cables are fine on the sea floor, but keep transformers, batteries and APCs dry. A submerged one shorts out and breaks its cable.
-[*][b]Ores:[/b] coal is everywhere, gold, silver and lead are rare on the surface, so use deep miners. Sea beds have coal and iron together, so steel comes from one drill.
 [/list]
 
 [h2]The map[/h2]
@@ -46,12 +45,9 @@ Version 1.0 rebuilds the whole thing from scratch. New map, new weather, and liq
 [*][b]Mithrim Montes[/b] - mountains cut by the flooded [b]Vid Flumina[/b] gorges
 [*][b]Menrva[/b] - Titan's biggest crater, worn down to a broken rim
 [*][b]Doom Mons[/b] - a cryovolcano, next to [b]Sotra Patera[/b], the deepest pit on Titan
-[*]Also: the [b]Belet[/b] dunes, [b]Selk[/b] and [b]Ksa[/b] craters, the [b]Xanadu Highlands[/b] and the [b]Sikun Labyrinthus[/b] canyons
 [/list]
+The preview images include an overview map of the whole world.
 Six starts: Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank.
-
-[h2]Rocket map[/h2]
-From [b]Titan Orbit[/b], follow Saturn's A, B and C rings, or go via [b]Enceladus[/b] and [b]Mimas[/b] to Phoebe and Fornjot. Water in Enceladus' polar plumes, cobalt in Herschel crater's debris on Mimas.
 
 [h2]About the seas[/h2]
 Stationeers doesn't do lakes, so the seas use some hacks. They hold a fixed pressure, temperature and gas/liquid ratio and skip part of the normal atmosphere simulation.
