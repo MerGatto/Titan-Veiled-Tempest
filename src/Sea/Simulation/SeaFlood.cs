@@ -14,6 +14,10 @@ namespace TitanVT.Sea.Simulation
       new Vector3Int(0, 0, -1), new Vector3Int(0, 0, 1)
     };
 
+    // Waves lift the drawn surface this far, at most (SeaWaves.MaxHeight): a floor mined down
+    // to the waterline can still have the buried mesh wash over it.
+    internal const float Lap = 0.25f;
+
     readonly Dictionary<Vector3Int, (float level,
       float floor)> _levels = new Dictionary<Vector3Int, (float, float)>();
     readonly Dictionary<Vector3Int, float> _fills = new Dictionary<Vector3Int, float>();
@@ -28,12 +32,17 @@ namespace TitanVT.Sea.Simulation
       float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
       if (p.y < mapped && (p.y + 1 >= mapped || p.y + 1 > sea.Ground(p.x + 0.5f, p.z + 0.5f)))
         return true;
+      // The smoothed rock face can also uncover the mesh in the next column.
+      for (int i = 0; i < 9; i++)
+        if (AtWaterline(p.y, sea.At(p.x + i % 3 - 0.5f, p.z + i / 3 - 0.5f))) return true;
       var cell = Centre(p);
       if (sea.CellFill(cell.x, cell.y, cell.z) > 0) return true;
       foreach (var face in Faces)
         if (Source(sea, p + face) > p.y) return true;
       return false;
     }
+
+    static bool AtWaterline(int y, float level) => y < level + Lap && y + 1 >= level - Lap;
 
     static float Source(SeaGrid sea, Vector3Int p)
     {
@@ -61,12 +70,13 @@ namespace TitanVT.Sea.Simulation
 
     public SeaFlood(SeaGrid sea, Dictionary<Vector3Int, float> dug, Func<Vector3Int, bool> open,
       Func<Vector3Int, Vector3Int, bool> canPass,
-      IEnumerable<Vector3Int> nearSea = null)
+      IEnumerable<Vector3Int> nearSea = null, Func<int, int, float, bool> clear = null)
     {
+      nearSea = nearSea ?? dug.Keys;
       // An inlet needs an actual open neighbour in the original sea. The ground saved in
       // SeaGrid is a minimum across a whole 2 m column and cannot rule out a thin rock wall.
       var inlets = new List<(Vector3Int point, float level)>();
-      foreach (var p in nearSea ?? dug.Keys)
+      foreach (var p in nearSea)
       {
         float floor = dug[p];
         var cell = Centre(p);
@@ -133,10 +143,54 @@ namespace TitanVT.Sea.Simulation
         }
       }
 
+      CutBuriedMesh(sea, dug, nearSea, clear ?? ((x, z, level) =>
+        open(new Vector3Int(x, Mathf.CeilToInt(level) - 1, z))));
+
       // A steep bank can share a ground minimum with open water in the other half of
       // the same column. A known dry excavation there takes precedence for point tests.
-      foreach (var p in nearSea ?? dug.Keys)
+      foreach (var p in nearSea)
         if (!_levels.ContainsKey(p) && Source(sea, p) > p.y) _levels.Add(p, (0f, p.y));
+    }
+
+    // The mesh continues under the bank to hide its edge. The rock face runs between voxel
+    // samples, so an opening at the waterline uncovers up to half of each column around it, and
+    // waves wash over a floor at the waterline. Cut those columns too, except the ones beside
+    // liquid, which carry its surface up to the rock.
+    void CutBuriedMesh(SeaGrid sea, Dictionary<Vector3Int, float> dug,
+      IEnumerable<Vector3Int> nearSea, Func<int, int, float, bool> clear)
+    {
+      var wet = new Dictionary<Vector2Int, bool>();
+      bool Wet(Vector2Int c)
+      {
+        if (wet.TryGetValue(c, out bool known)) return known;
+        bool result;
+        if (Shore.TryGetValue(c, out float top)) result = !float.IsNaN(top);
+        else
+        {
+          float level = sea.WetAt(c.x + 0.5f, c.y + 0.5f);
+          result = !float.IsNaN(level)
+            && !dug.ContainsKey(new Vector3Int(c.x, Mathf.CeilToInt(level) - 1, c.y))
+            && clear(c.x, c.y, level);
+        }
+        wet.Add(c, result);
+        return result;
+      }
+
+      // Decide them all before cutting any, so the order of the edits cannot matter.
+      var cuts = new HashSet<Vector2Int>();
+      var seen = new HashSet<Vector2Int>();
+      foreach (var p in nearSea)
+        for (int i = 0; i < 9; i++)
+        {
+          var c = new Vector2Int(p.x + i % 3 - 1, p.z + i / 3 - 1);
+          if (!AtWaterline(p.y, sea.At(c.x + 0.5f, c.y + 0.5f))) continue;
+          if (!seen.Add(c) || Shore.ContainsKey(c)) continue;
+          bool shore = false;
+          for (int j = 0; j < 9 && !shore; j++)
+            shore = Wet(new Vector2Int(c.x + j % 3 - 1, c.y + j / 3 - 1));
+          if (!shore) cuts.Add(c);
+        }
+      foreach (var c in cuts) Shore.Add(c, float.NaN);
     }
 
     // WorldGrid centres are odd metres, including on the negative side of the origin.

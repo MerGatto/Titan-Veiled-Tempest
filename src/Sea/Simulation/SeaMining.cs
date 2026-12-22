@@ -80,7 +80,7 @@ namespace TitanVT.Sea.Simulation
         _root = tree.Root;
         float span = sea.Cell * (sea.Size - 1);
         _highest = sea.MaxLevelIn(sea.OriginX, sea.OriginZ, sea.OriginX + span,
-          sea.OriginZ + span);
+          sea.OriginZ + span) + SeaFlood.Lap;
         ReadEdits(_root, -VoxelConstants.OriginOffsetInt, tree.MaxDepth, 0, _highest,
           Original, MarkDirty);
         rebuild = true;
@@ -94,7 +94,7 @@ namespace TitanVT.Sea.Simulation
       if (!rebuild) return;
       SeaLevel.Flood = NearSea.Count == 0
         ? null
-        : new SeaFlood(sea, Dug, Open, CanPass, NearSea);
+        : new SeaFlood(sea, Dug, Open, CanPass, NearSea, Clear);
     }
 
     static NodeInfo Original(Vector3Int p) =>
@@ -102,6 +102,18 @@ namespace TitanVT.Sea.Simulation
         (sbyte)VoxelTerrain.MaxDepth);
 
     static bool Open(Vector3Int p) => Density(p) <= Surface;
+
+    static bool Clear(int x, int z, float level) => Clear(x, z, level, Density);
+
+    // True where the ground is under the level: the density there, between the samples half a
+    // metre above each integer, is below the threshold.
+    internal static bool Clear(int x, int z, float level, Func<Vector3Int, byte> density)
+    {
+      int y = Mathf.FloorToInt(level - 0.5f);
+      float t = level - 0.5f - y;
+      return density(new Vector3Int(x, y, z)) * (1 - t)
+        + density(new Vector3Int(x, y + 1, z)) * t < Surface;
+    }
 
     static void MarkDirty(Vector3Int p)
     {
