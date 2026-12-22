@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="..\..\src\Sea\Simulation\SeaGrid.cs" Link="Mod\Sea\Simulation\SeaGrid.cs" />
     <ProjectReference Include="..\..\Tools\TerrainGen\TerrainGen.csproj" />
+    <ProjectReference Include="..\..\Tools\VanillaPackage\VanillaPackage.csproj" />
   </ItemGroup>
 </Project>

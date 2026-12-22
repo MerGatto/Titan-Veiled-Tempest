@@ -66,6 +66,21 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "Build & deploy vanilla mod",
+      "detail": "Builds the plugin-free TitanVTV mod from GameData and Vanilla and deploys it to Stationeers. Close the game first.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "-c", "Release", "--project", "Tools/VanillaPackage", "--", "deploy"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
       "label": "Run tests",
       "detail": "Regression tests for the terrain generator, the sea code and the shipped GameData.",
       "type": "process",

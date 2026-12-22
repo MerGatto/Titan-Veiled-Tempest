@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetadata xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Name>Titan: Veiled Tempest (Vanilla)</Name>
+  <ModID>TitanVeiledTempestVanilla</ModID>
+  <Author>MerGatto</Author>
+  <Version>1.0.0</Version>
+  <ModSide>Both</ModSide>
+  <Description>
+[h1]Titan: Veiled Tempest (Vanilla)[/h1]
+[b]No BepInEx and no StationeersLaunchPad needed.[/b] This is the plugin-free version of [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3418110764]Titan: Veiled Tempest[/url]. It has the same map, but the methane seas have dried up.
+
+A harder alternative to Europa: cold, dark and windy.
+
+[h2]Which version should I use?[/h2]
+[list]
+[*][b]The full version[/b] if you can use StationeersLaunchPad. It adds liquid methane seas, visible methane rain and storms that come in chains.
+[*][b]This version[/b] if you want to play without plugins.
+[/list]
+You can have both installed at the same time. They are separate worlds, and a save from one can't be continued in the other.
+
+[h2]Features[/h2]
+[list]
+[*][b]Terrain[/b] - regions and points of interest based on the real Titan, with dry sea beds and river gorges to explore and build in.
+[*][b]Weather[/b] - Methane Tempests, Strong Winds and Dust Storms. Only the Dust Storm damages equipment.
+[*][b]Resources[/b] - what you find depends on where you dig, with deep mining regions and a space map of its own.
+[*][b]Six starts[/b] - Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields and Doom Mons Flank.
+[/list]
+
+[h2]Gameplay Tips[/h2]
+[list]
+[*][b]Power:[/b] solar is weak, wind is strong in storms. You start with 6 small wind turbines, heavy cable and a small station battery. Use the heavy cable, storms overload normal cable.
+[*][b]No Oxite:[/b] use Nitrice instead. Its nitrous oxide is a great oxidizer. I can recommend roughly 5 Nitrice per 1 Volatiles Ice in the furnace. Later switch to O2 from greenhouses or electrolyzers.
+[*][b]Furnaces:[/b] the air is so cold they lose heat fast. Put yours in a room.
+[*][b]Burst pipes:[/b] almost always liquid in the pipe or freezing. Add Passive Liquid Drains to anything exposed to the outside, like furnace and airlock lines.
+[*][b]Sea beds:[/b] the dry sea floors hold coal and iron together, everything for steel in one deep miner.
+[/list]
+
+[h2]Development note[/h2]
+I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images or terrain directly. They come from that generator's code or from the game itself.
+
+[h2]Credits[/h2]
+[list]
+[*][url=https://steamcommunity.com/profiles/76561198187662981/]Vivien[/url] and [url=https://steamcommunity.com/id/iammurk]murk[/url] for the original inspiration
+[*][b]NASA[/b] and [b]ESA[/b] for actually going to Titan
+[/list]
+</Description>
+  <ChangeLog>
+[h2]1.0.0[/h2]
+First release.
+</ChangeLog>
+  <Tags>
+    <Tag>World Settings</Tag>
+    <Tag>Mod</Tag>
+    <Tag>Start Conditions</Tag>
+  </Tags>
+</ModMetadata>

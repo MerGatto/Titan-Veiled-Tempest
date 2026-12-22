@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces the elements of the same name in the main mod's World entry. -->
+<World>
+  <!-- Picked at random. Each is listed once: the world selection prints a line per entry. -->
+  <WeatherEvent Id="TitanVTVMethaneTempest" />
+  <WeatherEvent Id="TitanVTVStrongWinds" />
+  <WeatherEvent Id="TitanVTVDustStorm" />
+</World>

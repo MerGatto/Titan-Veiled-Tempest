@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds the plugin-free TitanVTV mod from the main mod's GameData and Vanilla/. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>TitanVT.Tools.VanillaPackage</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- For the world ID and the name of the sea data file. -->
+    <ProjectReference Include="..\TerrainGen\TerrainGen.csproj" />
+  </ItemGroup>
+</Project>
