@@ -60,6 +60,9 @@ Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and b
 
 Runtime namespaces follow the folders under `src`. For example, a patch in `src/Sea/Patches/` uses `TitanVT.Sea.Patches`. The two features compile into one DLL and each depends only on shared code and external libraries. Keep their integration in `TitanPlugin` so either feature can move into a separate project.
 
+Keep C# and shader lines within 100 characters. The offline test suite checks the limit in
+[`.editorconfig`](.editorconfig) across `src`, `Tests` and `Tools`.
+
 ## Building the mod
 Use the .NET 10 SDK for development. The plugin targets .NET Framework 4.8 for the Mono runtime bundled with Stationeers. Set `StationeersDirectory` in [TitanVeiledTempest.VS.props](TitanVeiledTempest.VS.props) to your Stationeers installation with BepInEx and StationeersLaunchPad.
 
