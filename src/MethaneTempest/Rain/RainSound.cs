@@ -25,7 +25,7 @@ namespace TitanVT.MethaneTempest.Rain
     // seconds, used when neither ShellData nor clip length is known
     private const float DefaultCoolDown = 4f;
     // under a roof / in a room; the game also occludes the sources
-    private const float EnclosedVolume = 0.40f;
+    private const float EnclosedVolume = 0.65f;
     private const float SubmergedVolume = 0.35f;
     private const float FadeInSeconds = 6f;
     private const float FadeOutSeconds = 3f;
