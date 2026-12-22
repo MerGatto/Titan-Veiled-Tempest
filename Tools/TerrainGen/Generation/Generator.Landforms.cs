@@ -284,6 +284,8 @@ public static partial class Generator
     {
       float b0 = BaseHeight(n, c.Cx, c.Cz, out _, out _);
       h = Lerp(h, b0, Smoothstep(1.0f, 0.6f, dr));
+      // Broken rock on the floor, lower than in the blast pits: these are old and shallow.
+      delta += 0.5f * PitRubble(n, wx, wz) * Smoothstep(0.85f, 0.55f, dr);
     }
     return h + delta;
   }
@@ -352,6 +354,9 @@ public static partial class Generator
     if (along > 0.4f && along < 2.0f)
     {
       float bed = Lerp(floorH + 3, b0 - 4, Smoothstep(0.5f, 1.8f, along));
+      // Rockfall from the walls, thinning out where the gorge opens onto the floor and the plain.
+      bed += 0.6f * PitRubble(n, wx, wz) * Smoothstep(0.55f, 0.75f, along)
+        * Smoothstep(2.0f, 1.7f, along);
       float w = Smoothstep(80, 16, across * (1 + 0.3f * n.Perlin(along * 6, 3.3f)))
         * Smoothstep(0.4f, 0.55f, along) * Smoothstep(2.0f, 1.75f, along);
       h = Lerp(h, MathF.Min(h, bed), w);
@@ -359,7 +364,7 @@ public static partial class Generator
     return h;
   }
 
-  /// What fell back into a blast pit: uneven ground, slumped blocks and boulders.
+  /// Broken rock, as fell back into a blast pit: uneven ground, slumped blocks and boulders.
   static float PitRubble(Noise n, float wx, float wz)
   {
     float ground = 5 * n.Fbm(wx / 20f + 17, wz / 20f - 9, 3)

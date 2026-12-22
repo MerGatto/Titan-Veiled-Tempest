@@ -105,6 +105,17 @@ public static partial class Generator
       h -= 1.6f * k * Smoothstep(0.78f, 0.95f, n.Ridged(qx / 320f + 9, qz / 70f + 3, 3));
     }
 
+    // The rounded ice cobbles Huygens landed among, on the floodplain and the flats around it.
+    if (dhu < 440)
+    {
+      float cobbles = 0.7f * n.Fbm(wx / 13f + 5, wz / 13f - 8, 3);
+      var (c1, _, cid) = n.Worley(wx / 6f - 11, wz / 6f + 14);
+      if (cid % 3 != 0) cobbles += (0.4f + 0.2f * (cid % 4)) * Smoothstep(0.45f, 0.1f, c1);
+      var (b1, _, bid) = n.Worley(wx / 15f + 28, wz / 15f - 3);
+      if (bid % 4 == 0) cobbles += (0.8f + 0.3f * (bid % 3)) * Smoothstep(0.25f, 0.08f, b1);
+      h += cobbles * Smoothstep(440, 330, dhu);
+    }
+
     // Sikun Labyrinthus: a plateau dissected by a dense, branching network of winding valleys,
     // gullies joining into tributaries and trunks that drain out to the plains. Where the
     // plateau has worn back, lone buttes stand out on the plains in front of it.
