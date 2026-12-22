@@ -72,14 +72,18 @@ public static class PixelFont
     }
 
     /// Width in pixels at the given scale (1 px gap between glyphs).
-    public static int Measure(string text, int scale) => Prepare(text).Length * (GlyphW + 1) * scale;
+    public static int Measure(string text, int scale) =>
+        Prepare(text).Length * (GlyphW + 1) * scale;
 
-    /// Draws text with its top-left at (x, y); outline > 0 draws a 1-pixel-per-scale dark halo first.
-    public static void Draw(Image img, int x, int y, string text, int scale, (float r, float g, float b) color, bool outline = false)
+    /// Draws text with its top-left at (x, y); outline > 0 draws a 1-pixel-per-scale dark halo
+    /// first.
+    public static void Draw(Image img, int x, int y, string text, int scale,
+        (float r, float g, float b) color, bool outline = false)
     {
         string s = Prepare(text);
         if (outline)
-            foreach (var (ox, oy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1) })
+            foreach (var (ox, oy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1),
+                (-1, 1), (1, -1) })
                 Raster(img, x + ox * scale, y + oy * scale, s, scale, (0.05f, 0.05f, 0.05f));
         Raster(img, x, y, s, scale, color);
     }

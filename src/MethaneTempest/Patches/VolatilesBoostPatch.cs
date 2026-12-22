@@ -9,27 +9,30 @@ using Weather;
 namespace TitanVT.MethaneTempest.Patches
 {
     /// <summary>
-    /// "Pressure-holding" methane tempest: while TitanMethaneTempest cools the planet, Volatiles are fed into
-    /// the global atmosphere so the outdoor pressure stays at its no-rain value minus a small
-    /// storm-front dip. The game condenses gas by total pressure, so the cooled air sits right at
-    /// the condensation point and keeps raining Volatiles into the clouds while the boost tops
-    /// the gas up again.
+    /// "Pressure-holding" methane tempest: while TitanMethaneTempest cools the planet, Volatiles
+    /// are fed into the global atmosphere so the outdoor pressure stays at its no-rain value minus
+    /// a small storm-front dip. The game condenses gas by total pressure, so the cooled air sits
+    /// right at the condensation point and keeps raining Volatiles into the clouds while the boost
+    /// tops the gas up again.
     ///
     /// Outside the rain, the total Volatiles (gas, liquid, clouds, ice caps) go back to the world's
     /// starting amount. The planet's pressure therefore never rises above normal, which keeps the
     /// night temperature (127 K) above the condensation point (about 123.7 K at 147 kPa).
     /// </summary>
-    [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation), nameof(PlanetaryAtmosphereSimulation.TickPlanetarySimulation))]
+    [HarmonyPatch(typeof(PlanetaryAtmosphereSimulation),
+        nameof(PlanetaryAtmosphereSimulation.TickPlanetarySimulation))]
     [UsedImplicitly]
     public static class PlanetaryAtmosphereSimulation_TickPlanetarySimulation_Patch
     {
         // Pressure dip below the no-rain pressure while it rains, in kPa.
         private const double RainPressureDipKPa = 8.0;
 
-        // Safety cap on all Volatiles on the planet during rain, as a multiple of the starting amount.
+        // Safety cap on all Volatiles on the planet during rain, as a multiple of the starting
+        // amount.
         private const double MaxVolatilesMultiplier = 10.0;
 
-        private static readonly int MethaneTempestHash = Animator.StringToHash(WeatherConstants.TitanMethaneTempestId);
+        private static readonly int MethaneTempestHash = Animator.StringToHash(
+            WeatherConstants.TitanMethaneTempestId);
 
         // Log the planet's state every this many ticks while it rains (a tick is about 0.5 s).
         private const int LogEveryTicks = 20;
@@ -40,15 +43,19 @@ namespace TitanVT.MethaneTempest.Patches
         private static int _logTick;
         private static double _rainedOutSinceLog;
 
-        // Planetary reservoirs that hold methane besides the global gas mix. They are private in the game.
+        // Planetary reservoirs that hold methane besides the global gas mix. They are private in
+        // the game.
         private static readonly System.Reflection.FieldInfo[] ReservoirInfos =
         {
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), WeatherConstants.LiquidCloudsField),
-            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), WeatherConstants.IceCloudsField),
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation),
+                WeatherConstants.LiquidCloudsField),
+            AccessTools.Field(typeof(PlanetaryAtmosphereSimulation),
+                WeatherConstants.IceCloudsField),
             AccessTools.Field(typeof(PlanetaryAtmosphereSimulation), WeatherConstants.IceCapsField)
         };
 
-        private static readonly Chemistry.GasType[] VolatileTypes = { Chemistry.GasType.Methane, Chemistry.GasType.LiquidMethane };
+        private static readonly Chemistry.GasType[] VolatileTypes = { Chemistry.GasType.Methane,
+            Chemistry.GasType.LiquidMethane };
 
         public static void Prefix()
         {
@@ -69,7 +76,8 @@ namespace TitanVT.MethaneTempest.Patches
             if (_baseVolatiles <= 0.0)
                 return;
 
-            // Order matters for trimming: outdoor gas first, then liquid on the ground, then clouds and caps.
+            // Order matters for trimming: outdoor gas first, then liquid on the ground, then clouds
+            // and caps.
             var reservoirs = new GlobalGasMix[1 + ReservoirInfos.Length];
             reservoirs[0] = global;
             for (int i = 0; i < ReservoirInfos.Length; i++)
@@ -79,19 +87,19 @@ namespace TitanVT.MethaneTempest.Patches
             foreach (GlobalGasMix mix in reservoirs)
                 total += TotalVolatiles(mix);
 
-            // Vanilla stores condensation heat forever and only gives it back when the liquid evaporates.
-            // The boost replaces condensed gas and the cleanup deletes the extra liquid, so that heat
-            // would pile up rain after rain (+18 K in a test save). Keep it at zero on this world; this
-            // also repairs saves that already carry it. Without the boost, dust-storm condensation and
-            // the evaporation afterwards roughly cancel out anyway.
+            // Vanilla stores condensation heat forever and only gives it back when the liquid
+            // evaporates. The boost replaces condensed gas and the cleanup deletes the extra
+            // liquid, so that heat would pile up rain after rain (+18 K in a test save). Keep it at
+            // zero on this world; this also repairs saves that already carry it. Without the boost,
+            // dust-storm condensation and the evaporation afterwards roughly cancel out anyway.
             PlanetaryAtmosphereSimulation.LatentEnergyOffset = MoleEnergy.Zero;
 
             WeatherEvent rain = MethaneTempest();
             if (rain != null)
             {
-                // Rain-out: what condensed into the clouds last tick falls out of the atmosphere. Without
-                // this the clouds filled up to the safety cap within minutes, the boost stopped, and the
-                // remaining gas condensed away (pressure fell about 30 kPa).
+                // Rain-out: what condensed into the clouds last tick falls out of the atmosphere.
+                // Without this the clouds filled up to the safety cap within minutes, the boost
+                // stopped, and the remaining gas condensed away (pressure fell about 30 kPa).
                 double rainedOut = RainOut(reservoirs);
                 total -= rainedOut;
                 _rainedOutSinceLog += rainedOut;
@@ -114,21 +122,28 @@ namespace TitanVT.MethaneTempest.Patches
             PlanetaryAtmosphereSimulation.CacheTemperatureCurveOffsets();
         }
 
-        private static void LogState(GlobalGasMix global, GlobalAtmosphereData data, GlobalGasMix[] reservoirs)
+        private static void LogState(GlobalGasMix global, GlobalAtmosphereData data,
+            GlobalGasMix[] reservoirs)
         {
             // Per 8000 L grid cell, the same scale the world XML and the analyzer use.
             double perCell = (Chemistry.GridVolume / global.Volume).ToDouble();
             double temp = global.GetGlobalGasMixTemperature(data).ToDouble();
-            var pressure = new PressurekPa(global.TotalQuantityGas(), new TemperatureKelvin(temp), global.VolumeForGas());
-            double condenseBelow = MoleHelper.EvaporationTemperature(Chemistry.GasType.Methane, pressure).ToDouble()
-                                   + GlobalGasMix.GlobalTemperatureStateChangeOffset.ToDouble();
+            var pressure = new PressurekPa(global.TotalQuantityGas(), new TemperatureKelvin(temp),
+                global.VolumeForGas());
+            double condenseBelow = MoleHelper.EvaporationTemperature(Chemistry.GasType.Methane,
+                pressure).ToDouble()
+                + GlobalGasMix.GlobalTemperatureStateChangeOffset.ToDouble();
             double clouds = 0.0;
             for (int i = 1; i < reservoirs.Length; i++)
                 clouds += TotalVolatiles(reservoirs[i]);
-            string line = $"Rain: T={temp:F1} K, condenses below {condenseBelow:F1} K, P={pressure.ToDouble():F1} kPa, " +
-                      $"Volatiles gas={global.Get(Chemistry.GasType.Methane).ToDouble() * perCell:F1}, " +
-                      $"liquid={global.Get(Chemistry.GasType.LiquidMethane).ToDouble() * perCell:F1}, " +
-                      $"clouds/caps={clouds * perCell:F1}, rained out={_rainedOutSinceLog * perCell:F1} mol per cell, latent={PlanetaryAtmosphereSimulation.LatentOffset.ToDouble():F2} K";
+            string line =
+                $"Rain: T={temp:F1} K, condenses below {condenseBelow:F1} K, " +
+                $"P={pressure.ToDouble():F1} kPa, " +
+                $"Volatiles gas={global.Get(Chemistry.GasType.Methane).ToDouble() * perCell:F1}, " +
+                $"liquid={global.Get(Chemistry.GasType.LiquidMethane).ToDouble() * perCell:F1}, " +
+                $"clouds/caps={clouds * perCell:F1}, " +
+                $"rained out={_rainedOutSinceLog * perCell:F1} mol per cell, " +
+                $"latent={PlanetaryAtmosphereSimulation.LatentOffset.ToDouble():F2} K";
             ModLog.Info(line);
             _rainedOutSinceLog = 0.0;
         }
@@ -138,7 +153,8 @@ namespace TitanVT.MethaneTempest.Patches
         /// without the rain's cooling, minus the dip. Removing only touches the gas, so the
         /// condensed rain stays in the clouds until the event ends.
         /// </summary>
-        private static void HoldPressure(GlobalGasMix global, GlobalAtmosphereData data, WeatherEvent rain, double totalVolatiles)
+        private static void HoldPressure(GlobalGasMix global, GlobalAtmosphereData data,
+            WeatherEvent rain, double totalVolatiles)
         {
             float solarAngle = Vector3.Angle(Vector3.up, OrbitalSimulation.WorldSunVector);
             double tempNow = global.GetGlobalGasMixTemperature(data).ToDouble();
@@ -149,10 +165,12 @@ namespace TitanVT.MethaneTempest.Patches
             double methaneGas = global.Get(Chemistry.GasType.Methane).ToDouble();
             double otherGas = global.TotalQuantityGas().ToDouble() - methaneGas;
 
-            // Normal pressure: today's non-Volatiles gas plus the starting Volatiles (all gas), at the no-rain temperature.
+            // Normal pressure: today's non-Volatiles gas plus the starting Volatiles (all gas), at
+            // the no-rain temperature.
             double normalMoles = otherGas + _baseVolatiles;
             VolumeLitres volume = global.VolumeForGas();
-            double normalKPa = new PressurekPa(new MoleQuantity(normalMoles), new TemperatureKelvin(tempNoRain), volume).ToDouble();
+            double normalKPa = new PressurekPa(new MoleQuantity(normalMoles),
+                new TemperatureKelvin(tempNoRain), volume).ToDouble();
             if (normalKPa <= RainPressureDipKPa)
                 return;
 
@@ -165,7 +183,8 @@ namespace TitanVT.MethaneTempest.Patches
             if (delta > 0.0)
             {
                 // Never feed more than the safety cap allows across all reservoirs.
-                delta = System.Math.Min(delta, _baseVolatiles * MaxVolatilesMultiplier - totalVolatiles);
+                delta = System.Math.Min(delta, _baseVolatiles * MaxVolatilesMultiplier
+                    - totalVolatiles);
                 if (delta <= 0.0)
                     return;
             }
@@ -173,7 +192,8 @@ namespace TitanVT.MethaneTempest.Patches
                 global.Set(new MoleQuantity(methaneGas + delta), Chemistry.GasType.Methane);
         }
 
-        /// <summary>Removes all Volatiles from the liquid and ice clouds. Returns the amount removed.</summary>
+        /// <summary>Removes all Volatiles from the liquid and ice clouds. Returns the amount
+        /// removed.</summary>
         private static double RainOut(GlobalGasMix[] reservoirs)
         {
             double removed = 0.0;
@@ -227,7 +247,9 @@ namespace TitanVT.MethaneTempest.Patches
             if (!WeatherManager.IsWeatherEventRunning)
                 return null;
             WeatherEvent weatherEvent = WeatherManager.CurrentWeatherEvent;
-            return weatherEvent != null && weatherEvent.IdHash == MethaneTempestHash ? weatherEvent : null;
+            return weatherEvent != null && weatherEvent.IdHash == MethaneTempestHash
+                ? weatherEvent
+                : null;
         }
     }
 }

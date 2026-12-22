@@ -7,9 +7,9 @@ using Weather;
 namespace TitanVT.MethaneTempest.Rain
 {
     /// <summary>
-    /// Client-side particle rain for TitanMethaneTempest.
-    /// The game no longer renders WeatherEvent.ParticleId, so we build our own particle system at runtime.
-    /// Purely visual: driven by the (network-synced) current weather event and storm direction.
+    /// Client-side particle rain for TitanMethaneTempest. The game no longer renders
+    /// WeatherEvent.ParticleId, so we build our own particle system at runtime. Purely visual:
+    /// driven by the (network-synced) current weather event and storm direction.
     /// </summary>
     public class RainEffect : MonoBehaviour
     {
@@ -19,11 +19,13 @@ namespace TitanVT.MethaneTempest.Rain
         private const float NightBrightness = 0.2f;
         private const string BorrowedLayerName = "CharacterCreation";
         private const int DefaultLayer = 0;
-        // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are drawn
-        // before window glass, so the glass blends over them instead of hiding them via its depth.
+        // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are
+        // drawn before window glass, so the glass blends over them instead of hiding them via its
+        // depth.
         private const int DropRenderQueue = 2501;
 
-        private static readonly int MethaneTempestHash = Animator.StringToHash(WeatherConstants.TitanMethaneTempestId);
+        private static readonly int MethaneTempestHash = Animator.StringToHash(
+            WeatherConstants.TitanMethaneTempestId);
 
         private const string StandardParticleShader = "Particles/Standard Unlit";
         private static readonly string[] ShaderCandidates =
@@ -38,28 +40,35 @@ namespace TitanVT.MethaneTempest.Rain
         private bool _buildFailed;
         private float _fade;
 
-        // The game's storm haze is a full-screen pass drawn after the main camera's particles, which buries
-        // the drops. So the rain lives on its own layer and is drawn by an overlay camera after the haze.
+        // The game's storm haze is a full-screen pass drawn after the main camera's particles,
+        // which buries the drops. So the rain lives on its own layer and is drawn by an overlay
+        // camera after the haze.
         private int _rainLayer = -1;
         private Camera _overlayCamera;
 
-        // The overlay starts from an empty depth buffer, so on its own it would draw drops over terrain and
-        // walls in front of them (e.g. rain falling above a tunnel's ceiling). The main camera's depth is
-        // copied each frame and the drop shader's soft-particle test fades out drops behind it.
-        internal static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
+        // The overlay starts from an empty depth buffer, so on its own it would draw drops over
+        // terrain and walls in front of them (e.g. rain falling above a tunnel's ceiling). The main
+        // camera's depth is copied each frame and the drop shader's soft-particle test fades out
+        // drops behind it.
+        internal static readonly int CameraDepthTextureId = Shader.PropertyToID(
+            "_CameraDepthTexture");
         private static readonly int UseSceneDepthId = Shader.PropertyToID("_UseSceneDepth");
-        private const float DepthFadeSharpness = 10f;   // 1/m: a drop 10 cm behind the ground is gone
+        // 1/m: a drop 10 cm behind the ground is gone
+        private const float DepthFadeSharpness = 10f;
         private Material _rainMaterial;
         private Material _splashMaterial;
 
-        // Indoors the overlay can't be used: it has no depth from the main camera, so drops would be drawn
-        // over walls. There the main camera draws the rain (depth-tested, so it shows through open doors
-        // and windows) and drops that strayed into any room are removed.
+        // Indoors the overlay can't be used: it has no depth from the main camera, so drops would
+        // be drawn over walls. There the main camera draws the rain (depth-tested, so it shows
+        // through open doors and windows) and drops that strayed into any room are removed.
         private bool _sheltered;
         private ParticleSystem.Particle[] _particles;
         // Frames in a row the drops have been drawn (their renderer bounds are current).
         private int _shownFrames;
-        private ParticleSystem.EmitParams _splashEmit = new ParticleSystem.EmitParams { applyShapeToPosition = true };
+        private ParticleSystem.EmitParams _splashEmit = new ParticleSystem.EmitParams
+        {
+            applyShapeToPosition = true
+        };
 
         public static void Create(IRainSurface surface = null)
         {
@@ -100,8 +109,8 @@ namespace TitanVT.MethaneTempest.Rain
                 return;
             }
 
-            // Under the sea the drops would be drawn over the murk (the overlay camera even after it): hide
-            // them, but keep them falling so the rain is all there again on surfacing.
+            // Under the sea the drops would be drawn over the murk (the overlay camera even after
+            // it): hide them, but keep them falling so the rain is all there again on surfacing.
             bool submerged = _surface?.Submerged(camera.transform.position) == true;
             UpdateRain(camera.transform.position, !submerged);
             _shownFrames = submerged ? 0 : _shownFrames + 1;
@@ -119,7 +128,8 @@ namespace TitanVT.MethaneTempest.Rain
                 return;
             foreach (var emitter in _emitters)
             {
-                if (emitter.Rain.isPlaying || emitter.Rain.particleCount > 0 || emitter.Splash.particleCount > 0)
+                if (emitter.Rain.isPlaying || emitter.Rain.particleCount > 0
+                    || emitter.Splash.particleCount > 0)
                     emitter.Rain.Stop(true, behavior);
             }
         }
@@ -129,13 +139,14 @@ namespace TitanVT.MethaneTempest.Rain
             if (_rainLayer < 0)
                 return; // no free layer: rain stays on the main camera
 
-            // The game rewrites the main camera's mask (e.g. first/third person), so re-apply every frame.
+            // The game rewrites the main camera's mask (e.g. first/third person), so re-apply every
+            // frame.
             main.cullingMask &= ~(1 << _rainLayer);
 
-            // Outside, the overlay draws the rain above the storm haze. When sheltered (no haze indoors) the
-            // drops move to the Default layer so the main camera draws them, depth-tested against the walls.
-            // Moving the drops is more reliable than adding our layer to the main camera's mask, which the
-            // game may overwrite later in the frame.
+            // Outside, the overlay draws the rain above the storm haze. When sheltered (no haze
+            // indoors) the drops move to the Default layer so the main camera draws them,
+            // depth-tested against the walls. Moving the drops is more reliable than adding our
+            // layer to the main camera's mask, which the game may overwrite later in the frame.
             int dropLayer = visible ? _rainLayer : DefaultLayer;
             if (_emitters[0].Rain.gameObject.layer != dropLayer)
             {
@@ -144,7 +155,9 @@ namespace TitanVT.MethaneTempest.Rain
                     emitter.Rain.gameObject.layer = dropLayer;
                     emitter.Splash.gameObject.layer = dropLayer;
                 }
-                ModLog.Info($"RainEffect: {(visible ? "outdoors, overlay camera" : "sheltered, main camera")} draws the rain (layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
+                var location = visible ? "outdoors, overlay camera" : "sheltered, main camera";
+                ModLog.Info($"RainEffect: {location} draws the rain " +
+                    $"(layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
             }
 
             if (_overlayCamera == null || _overlayCamera.transform.parent != main.transform)
@@ -155,19 +168,21 @@ namespace TitanVT.MethaneTempest.Rain
             }
 
             _overlayCamera.enabled = visible;
-            // Indoors the main camera depth-tests the drops itself; the copy would only be a frame late there.
+            // Indoors the main camera depth-tests the drops itself; the copy would only be a frame
+            // late there.
             UpdateDepthTest(main, visible);
             if (!visible)
                 return;
 
             _overlayCamera.fieldOfView = main.fieldOfView;
-            // Same clip planes as the main camera: the depth test decodes the main camera's depth with the
-            // overlay's _ZBufferParams.
+            // Same clip planes as the main camera: the depth test decodes the main camera's depth
+            // with the overlay's _ZBufferParams.
             _overlayCamera.nearClipPlane = main.nearClipPlane;
             _overlayCamera.farClipPlane = main.farClipPlane;
             _overlayCamera.rect = main.rect;
             _overlayCamera.targetTexture = main.targetTexture;
-            _overlayCamera.depth = main.depth + 0.01f; // right after the main camera, before UI/helmet cameras
+            // right after the main camera, before UI/helmet cameras
+            _overlayCamera.depth = main.depth + 0.01f;
         }
 
         private Camera CreateOverlayCamera(Camera main)
@@ -176,7 +191,8 @@ namespace TitanVT.MethaneTempest.Rain
             var cameraObject = new GameObject(TitanWorld.ObjectPrefix + "RainCamera");
             cameraObject.transform.SetParent(main.transform, false);
             var overlay = cameraObject.AddComponent<Camera>();
-            overlay.clearFlags = CameraClearFlags.Depth; // keep the finished frame, draw drops on top
+            // keep the finished frame, draw drops on top
+            overlay.clearFlags = CameraClearFlags.Depth;
             overlay.cullingMask = 1 << _rainLayer;
             overlay.renderingPath = RenderingPath.Forward;
             overlay.allowHDR = false;
@@ -195,11 +211,12 @@ namespace TitanVT.MethaneTempest.Rain
         }
 
         /// <summary>
-        /// While the overlay draws the rain, has the drop materials fade out drops behind the main camera's
-        /// depth. RainDepthGrab copies that depth during the main camera's image effects (where the storm
-        /// haze reads it too); a command buffer on the overlay binds the copy as _CameraDepthTexture right
-        /// before the drops are drawn, replacing whatever the overlay camera bound under that name. The fade
-        /// is only on while the copy works, so if it ever fails the rain is drawn as it was without it.
+        /// While the overlay draws the rain, has the drop materials fade out drops behind the main
+        /// camera's depth. RainDepthGrab copies that depth during the main camera's image effects
+        /// (where the storm haze reads it too); a command buffer on the overlay binds the copy as
+        /// _CameraDepthTexture right before the drops are drawn, replacing whatever the overlay
+        /// camera bound under that name. The fade is only on while the copy works, so if it ever
+        /// fails the rain is drawn as it was without it.
         /// </summary>
         private void UpdateDepthTest(Camera main, bool on)
         {
@@ -226,12 +243,16 @@ namespace TitanVT.MethaneTempest.Rain
                 if (_depthBindCamera != null && _depthBindCommands != null)
                     _depthBindCamera.RemoveCommandBuffer(DepthBindEvent, _depthBindCommands);
                 _depthBindCommands?.Release();
-                _depthBindCommands = new UnityEngine.Rendering.CommandBuffer { name = TitanWorld.Id + " rain depth bind" };
+                _depthBindCommands = new UnityEngine.Rendering.CommandBuffer
+                {
+                    name = TitanWorld.Id + " rain depth bind"
+                };
                 _depthBindCommands.SetGlobalTexture(CameraDepthTextureId, depth);
                 _overlayCamera.AddCommandBuffer(DepthBindEvent, _depthBindCommands);
                 _depthBindCamera = _overlayCamera;
                 _depthBindTarget = depth;
-                ModLog.Info("RainEffect: depth-testing the overlay rain against the main camera's depth.");
+                ModLog.Info(
+                    "RainEffect: depth-testing the overlay rain against the main camera's depth.");
             }
 
             // Copied this frame or the last (this runs before the frame is rendered).
@@ -239,7 +260,8 @@ namespace TitanVT.MethaneTempest.Rain
             SetDepthFade(copied);
         }
 
-        private const UnityEngine.Rendering.CameraEvent DepthBindEvent = UnityEngine.Rendering.CameraEvent.BeforeForwardAlpha;
+        private const UnityEngine.Rendering.CameraEvent DepthBindEvent =
+            UnityEngine.Rendering.CameraEvent.BeforeForwardAlpha;
         private RainDepthGrab _depthGrab;
         private UnityEngine.Rendering.CommandBuffer _depthBindCommands;
         private Camera _depthBindCamera;
@@ -263,7 +285,8 @@ namespace TitanVT.MethaneTempest.Rain
                     material.SetFloat(UseSceneDepthId, on ? 1f : 0f);
                 else
                 {
-                    // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses _FADING_ON.
+                    // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses
+                    // _FADING_ON.
                     SetKeyword(material, "SOFTPARTICLES_ON", on);
                     SetKeyword(material, "_FADING_ON", on);
                 }
@@ -290,7 +313,8 @@ namespace TitanVT.MethaneTempest.Rain
 
         private static int FindRainLayer(Camera main)
         {
-            // 1. A layer without a name is unused by the game (Unity's built-in layers 0-2, 4, 5 are always named;
+            // 1. A layer without a name is unused by the game (Unity's built-in layers 0-2, 4, 5
+            // are always named;
             //    3, 6 and 7 are user layers and unnamed in Stationeers).
             for (int layer = 31; layer >= 0; layer--)
             {
@@ -298,8 +322,10 @@ namespace TitanVT.MethaneTempest.Rain
                     return layer;
             }
 
-            // 2. Stationeers names all 32 layers. CharacterCreation is only used for the character-creation
-            //    model, which is never on screen in-world, so we borrow it and strip it from the main camera.
+            // 2. Stationeers names all 32 layers. CharacterCreation is only used for the
+            // character-creation
+            //    model, which is never on screen in-world, so we borrow it and strip it from the
+            //    main camera.
             var skipped = new System.Collections.Generic.List<string>();
             for (int layer = 0; layer < 32; layer++)
             {
@@ -334,7 +360,8 @@ namespace TitanVT.MethaneTempest.Rain
             float now = Time.time;
             Vector3 wind = RainEmitter.WindAt(WeatherManager.StormDirectionVector, now);
             float rate = _fade * RainEmitter.RateAt(now);
-            float brightness = Mathf.Lerp(NightBrightness, 1f, Mathf.Clamp01(OrbitalSimulation.SolarIntensity));
+            float brightness = Mathf.Lerp(NightBrightness, 1f,
+                Mathf.Clamp01(OrbitalSimulation.SolarIntensity));
             _sheltered = TitanWorld.IsSheltered(cameraPosition);
             RoomController rooms = _sheltered ? RoomController.World : null;
             var surface = _surface?.Shown == true ? _surface : null;
@@ -369,40 +396,46 @@ namespace TitanVT.MethaneTempest.Rain
             }
         }
 
-        /// True when there is terrain or a structure straight above the camera: in a tunnel or cave, under an
-        /// overhang or a roof. Only then can drops that slipped through it be seen.
+        /// True when there is terrain or a structure straight above the camera: in a tunnel or
+        /// cave, under an overhang or a roof. Only then can drops that slipped through it be seen.
         private static bool IsCovered(Vector3 cameraPosition)
         {
-            return Physics.Raycast(cameraPosition, Vector3.up, CoverColumnCache.RayHeight, CoverMask,
+            return Physics.Raycast(cameraPosition, Vector3.up,
+                CoverColumnCache.RayHeight, CoverMask,
                 QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>
         /// Removes drops that have no business being drawn:
-        /// - in a room, when sheltered: the roof doesn't always catch them (particle collision skips checks),
-        ///   and indoors the main camera draws them, so they would be seen through open doors. Outside every
-        ///   room is the open world, where drops belong.
-        /// - below the sea surface, which has no collider: the overlay camera ignores depth, so drops falling
+        /// - in a room, when sheltered: the roof doesn't always catch them (particle collision
+        /// skips checks),
+        ///   and indoors the main camera draws them, so they would be seen through open doors.
+        ///   Outside every room is the open world, where drops belong.
+        /// - below the sea surface, which has no collider: the overlay camera ignores depth, so
+        /// drops falling
         ///   on through the liquid would show through it. Those splash on the surface instead.
-        /// - under the first surface above them, when the camera is under cover itself: particle collision
-        ///   misses some of the fast drops, which then fall on through the rock or roof, in front of it.
+        /// - under the first surface above them, when the camera is under cover itself: particle
+        /// collision
+        ///   misses some of the fast drops, which then fall on through the rock or roof, in front
+        ///   of it.
         /// </summary>
-        private void CullDrops(RainEmitter emitter, RoomController rooms, IRainSurface surface, bool covered)
+        private void CullDrops(RainEmitter emitter, RoomController rooms,
+            IRainSurface surface, bool covered)
         {
             ParticleSystem rain = emitter.Rain;
             int count = rain.particleCount;
             if (count == 0)
                 return;
-            // Only the sea under the drops matters: the highest surface below where they are now (the bounds
-            // are from the last simulation step, so pad them by more than a drop falls in a frame). Off the sea,
-            // and outdoors, the drops are not read back at all.
+            // Only the sea under the drops matters: the highest surface below where they are now
+            // (the bounds are from the last simulation step, so pad them by more than a drop falls
+            // in a frame). Off the sea, and outdoors, the drops are not read back at all.
             float surfaceTop = float.NaN;
             if (surface != null)
             {
                 Bounds drops = emitter.RainRenderer.bounds;
                 drops.Expand(2f * DropBoundsPadding);
-                // A hidden renderer may not keep its bounds up to date: until it has been drawn for a frame
-                // again, check every drop against the sea.
+                // A hidden renderer may not keep its bounds up to date: until it has been drawn for
+                // a frame again, check every drop against the sea.
                 bool boundsValid = _shownFrames >= 2;
                 surfaceTop = boundsValid ? surface.MaxHeightIn(drops) : float.PositiveInfinity;
                 if (boundsValid && drops.min.y >= surfaceTop)
@@ -419,7 +452,8 @@ namespace TitanVT.MethaneTempest.Rain
             for (int i = 0; i < count; i++)
             {
                 Vector3 position = _particles[i].position;
-                if (surface != null && position.y < surfaceTop && surface.TryGetSplashHeight(position, out float level))
+                if (surface != null && position.y < surfaceTop
+                    && surface.TryGetSplashHeight(position, out float level))
                 {
                     position.y = level;
                     _splashEmit.position = position;
@@ -445,14 +479,16 @@ namespace TitanVT.MethaneTempest.Rain
         private readonly CoverColumnCache _coverColumns = new CoverColumnCache();
 
         /// <summary>
-        /// The height of the first surface (terrain or structure) in each 1 m column near the camera, for
-        /// culling drops that slipped through it. Each column is ray-cast straight down from high above, so
-        /// the first hit is the outer surface (the top of the hill or roof, not a tunnel's floor), and kept for
-        /// RefreshSeconds, so mining and building show within that time. Only used while under cover.
+        /// The height of the first surface (terrain or structure) in each 1 m column near the
+        /// camera, for culling drops that slipped through it. Each column is ray-cast straight down
+        /// from high above, so the first hit is the outer surface (the top of the hill or roof, not
+        /// a tunnel's floor), and kept for RefreshSeconds, so mining and building show within that
+        /// time. Only used while under cover.
         /// </summary>
         private sealed class CoverColumnCache
         {
-            public const float RayHeight = 400f;      // metres above the drop the ray starts: above any hill
+            // metres above the drop the ray starts: above any hill
+            public const float RayHeight = 400f;
             private const float RefreshSeconds = 2f;
             private const int Size = 64;               // 64 x 64 m: all of the falling rain
 
@@ -469,23 +505,26 @@ namespace TitanVT.MethaneTempest.Rain
                 if (_keys[index] == key && _expires[index] > now)
                     return _cover[index];
                 var top = new Vector3(x + 0.5f, position.y + RayHeight, z + 0.5f);
-                float cover = Physics.Raycast(top, Vector3.down, out RaycastHit hit, 2f * RayHeight, CoverMask,
+                float cover = Physics.Raycast(top, Vector3.down, out RaycastHit hit,
+                    2f * RayHeight, CoverMask,
                     QueryTriggerInteraction.Ignore)
                     ? hit.point.y
                     : float.NegativeInfinity;
                 _keys[index] = key;
-                // Jittered, so the columns filled together on taking cover don't all expire in one frame.
+                // Jittered, so the columns filled together on taking cover don't all expire in one
+                // frame.
                 _expires[index] = now + RefreshSeconds * Random.Range(0.5f, 1f);
                 _cover[index] = cover;
                 return cover;
             }
         }
 
-        /// Which 2 m cells near the camera are in a room, for the thousands of drops tested each frame while
-        /// sheltered: each cell is looked up in the game's room table once per RefreshSeconds, not once per drop
-        /// per frame. A room that is built or opened shows in the rain within that time.
-        /// Cells are the game's (WorldGrid: round((p - 1) / 2) per axis), kept in a ring around the camera
-        /// indexed by cell; an entry from another cell or out of date is looked up again.
+        /// Which 2 m cells near the camera are in a room, for the thousands of drops tested each
+        /// frame while sheltered: each cell is looked up in the game's room table once per
+        /// RefreshSeconds, not once per drop per frame. A room that is built or opened shows in the
+        /// rain within that time. Cells are the game's (WorldGrid: round((p - 1) / 2) per axis),
+        /// kept in a ring around the camera indexed by cell; an entry from another cell or out of
+        /// date is looked up again.
         private sealed class RoomCellCache
         {
             private const float RefreshSeconds = 0.5f;
@@ -507,8 +546,10 @@ namespace TitanVT.MethaneTempest.Rain
                 int x = Mathf.RoundToInt((position.x - 1f) * 0.5f);
                 int y = Mathf.RoundToInt((position.y - 1f) * 0.5f);
                 int z = Mathf.RoundToInt((position.z - 1f) * 0.5f);
-                long key = ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (long)(z & 0x1FFFFF);
-                int index = ((x & (SizeXZ - 1)) * SizeY + (y & (SizeY - 1))) * SizeXZ + (z & (SizeXZ - 1));
+                long key = ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21)
+                    | (long)(z & 0x1FFFFF);
+                int index = ((x & (SizeXZ - 1)) * SizeY + (y & (SizeY - 1))) * SizeXZ
+                    + (z & (SizeXZ - 1));
                 if (_keys[index] == key && _expires[index] > now)
                     return _inRoom[index];
                 bool inRoom = rooms.GetRoom(position) != null;
@@ -526,17 +567,21 @@ namespace TitanVT.MethaneTempest.Rain
             Shader splashShader = FindShader();
             if (splashShader == null)
             {
-                ModLog.Error("RainEffect: no usable particle shader found, rain particles disabled.");
+                ModLog.Error(
+                    "RainEffect: no usable particle shader found, rain particles disabled.");
                 return false;
             }
             Shader dropShader = LoadDropShader(splashShader);
-            ModLog.Info($"RainEffect: using '{dropShader.name}' for drops and '{splashShader.name}' for splashes.");
+            ModLog.Info($"RainEffect: using '{dropShader.name}' for drops " +
+                $"and '{splashShader.name}' for splashes.");
 
             _rainLayer = FindRainLayer(camera);
             if (_rainLayer < 0)
-                ModLog.Warning("RainEffect: no usable layer, drawing rain with the main camera (storm haze will cover it).");
+                ModLog.Warning("RainEffect: no usable layer, drawing rain with the main camera " +
+                    "(storm haze will cover it).");
             else
-                ModLog.Info($"RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
+                ModLog.Info($"RainEffect: drawing rain on layer {_rainLayer} " +
+                    $"('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
 
             _rainMaterial = CreateMaterial(dropShader, CreateStreakTexture());
             _splashMaterial = CreateMaterial(splashShader, CreateSplashTexture());
@@ -555,7 +600,8 @@ namespace TitanVT.MethaneTempest.Rain
             }
             catch (System.Exception e)
             {
-                ModLog.Warning($"Rain shader could not load, distance fading disabled: {e.Message}");
+                ModLog.Warning(
+                    $"Rain shader could not load, distance fading disabled: {e.Message}");
             }
             return fallback;
         }
@@ -579,7 +625,8 @@ namespace TitanVT.MethaneTempest.Rain
                 // Configure the standard particle shader for alpha-blended ("Fade") rendering.
                 ModShaders.SetTransparentBlend(material, mode: 2f);
                 material.EnableKeyword(ModShaders.AlphaBlendKeyword);
-                material.SetVector("_SoftParticleFadeParams", new Vector4(0f, DepthFadeSharpness, 0f, 0f));
+                material.SetVector("_SoftParticleFadeParams",
+                    new Vector4(0f, DepthFadeSharpness, 0f, 0f));
             }
             // Both the bundled and legacy shaders use _InvFade * distance in front of the scene.
             material.SetFloat("_InvFade", DepthFadeSharpness);

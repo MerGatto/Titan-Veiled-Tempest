@@ -13,7 +13,8 @@ namespace TitanVT.Sea.Rendering
         internal static readonly int BumpScale = Shader.PropertyToID("_BumpScale");
         internal static readonly int DetailAlbedoMap = Shader.PropertyToID("_DetailAlbedoMap");
         internal static readonly int DetailNormalMap = Shader.PropertyToID("_DetailNormalMap");
-        internal static readonly int DetailNormalMapScale = Shader.PropertyToID("_DetailNormalMapScale");
+        internal static readonly int DetailNormalMapScale = Shader.PropertyToID(
+            "_DetailNormalMapScale");
         internal static readonly int UVSec = Shader.PropertyToID("_UVSec");
 
         // Sea refraction
@@ -27,8 +28,10 @@ namespace TitanVT.Sea.Rendering
 
         // Stationeers world curvature
         internal static readonly int GlobalSphereStart = Shader.PropertyToID("_GlobalSphereStart");
-        internal static readonly int GlobalSphereAmount = Shader.PropertyToID("_GlobalSphereAmount");
-        internal static readonly int GlobalSphereFoldStart = Shader.PropertyToID("_GlobalSphereFoldStart");
+        internal static readonly int GlobalSphereAmount = Shader.PropertyToID(
+            "_GlobalSphereAmount");
+        internal static readonly int GlobalSphereFoldStart = Shader.PropertyToID(
+            "_GlobalSphereFoldStart");
         internal static readonly int GlobalSphereFold = Shader.PropertyToID("_GlobalSphereFold");
         internal static readonly int GlobalSphereLift = Shader.PropertyToID("_GlobalSphereLift");
     }

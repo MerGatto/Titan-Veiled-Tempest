@@ -9,15 +9,16 @@ using TitanVT.Shared;
 
 namespace TitanVT.Sea.Patches
 {
-    /// Storm push (DynamicThing.OnThreadUpdate), storm slowdown (MovementController) and the storm on the
-    /// helmet visor all ask this; the game answers "not in a room".
+    /// Storm push (DynamicThing.OnThreadUpdate), storm slowdown (MovementController) and the storm
+    /// on the helmet visor all ask this; the game answers "not in a room".
     [HarmonyPatch(typeof(DynamicThing), nameof(DynamicThing.CanBeExposedToStorm))]
     [UsedImplicitly]
     public static class DynamicThing_CanBeExposedToStorm_Patch
     {
         public static void Postfix(DynamicThing __instance, ref bool __result)
         {
-            if (__result && SeaStormShelter.Submerged(__instance.RootParent ?? __instance)) __result = false;
+            if (__result && SeaStormShelter.Submerged(__instance.RootParent ?? __instance))
+                __result = false;
         }
     }
 
@@ -32,8 +33,8 @@ namespace TitanVT.Sea.Patches
         }
     }
 
-    /// Storm damage to solar panels and radiators (SolarRadiators): only where they are exposed to the planet's
-    /// air, and the sea's cells read as the planet's shared atmosphere.
+    /// Storm damage to solar panels and radiators (SolarRadiators): only where they are exposed to
+    /// the planet's air, and the sea's cells read as the planet's shared atmosphere.
     [HarmonyPatch(typeof(Structure), nameof(Structure.IsExposedToGlobal))]
     [UsedImplicitly]
     public static class Structure_IsExposedToGlobal_Patch
@@ -45,7 +46,8 @@ namespace TitanVT.Sea.Patches
     }
 
     /// A wind turbine wholly under the sea has no air to catch: no power, storm or not.
-    [HarmonyPatch(typeof(WindTurbineGenerator), nameof(WindTurbineGenerator.CalculateGenerationRate))]
+    [HarmonyPatch(typeof(WindTurbineGenerator),
+        nameof(WindTurbineGenerator.CalculateGenerationRate))]
     [UsedImplicitly]
     public static class WindTurbineGenerator_CalculateGenerationRate_Patch
     {
@@ -55,26 +57,31 @@ namespace TitanVT.Sea.Patches
         }
     }
 
-    /// The sun ray of a solar panel finds no collider on the sea surface: a panel under the sea saw full sun.
+    /// The sun ray of a solar panel finds no collider on the sea surface: a panel under the sea saw
+    /// full sun.
     [HarmonyPatch(typeof(SolarPanelArm), nameof(SolarPanelArm.CalculateSolarEfficiency))]
     [UsedImplicitly]
     public static class SolarPanelArm_CalculateSolarEfficiency_Patch
     {
         public static void Postfix(SolarPanelArm __instance, ref float __result)
         {
-            if (__result > 0f && __instance.Cells != null && SeaAtmosphere.IsUnder(__instance.Cells.position)) __result = 0f;
+            if (__result > 0f && __instance.Cells != null
+                && SeaAtmosphere.IsUnder(__instance.Cells.position))
+                __result = 0f;
         }
     }
-    /// The same for a rotatable radiator: its sun rays find no collider on the sea surface either, so one wholly
-    /// under the sea kept its full solar heating. Its visibility and heating are only recalculated on the frames
-    /// the method reports true.
+    /// The same for a rotatable radiator: its sun rays find no collider on the sea surface either,
+    /// so one wholly under the sea kept its full solar heating. Its visibility and heating are only
+    /// recalculated on the frames the method reports true.
     [HarmonyPatch(typeof(RadiatorRotatable), nameof(RadiatorRotatable.CalculateSolarEfficiency))]
     [UsedImplicitly]
     public static class RadiatorRotatable_CalculateSolarEfficiency_Patch
     {
         // Both properties have private setters (checked by Tests/TitanVT.GameTests).
-        internal static readonly Action<RadiatorRotatable, float> SolarVisibilitySetter = Setter(nameof(RadiatorRotatable.SolarVisibility));
-        internal static readonly Action<RadiatorRotatable, float> HeatingEfficiencySetter = Setter(nameof(RadiatorRotatable.HeatingEfficiency));
+        internal static readonly Action<RadiatorRotatable, float> SolarVisibilitySetter = Setter(
+            nameof(RadiatorRotatable.SolarVisibility));
+        internal static readonly Action<RadiatorRotatable, float> HeatingEfficiencySetter = Setter(
+            nameof(RadiatorRotatable.HeatingEfficiency));
 
         static Action<RadiatorRotatable, float> Setter(string property)
         {

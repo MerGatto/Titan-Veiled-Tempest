@@ -6,23 +6,25 @@ namespace TitanVT.Tools.TerrainGen.Generation;
 public static partial class Generator
 {
     /// Volcanic cone with radial gullies and a small summit crater.
-    static float ApplyCone(Noise n, float h, float wx, float wz, (float x, float z) c, float r0, float height, int id)
+    static float ApplyCone(Noise n, float h, float wx, float wz, (float x, float z) c, float r0,
+        float height, int id)
     {
         float d = Dist(wx, wz, c.x, c.z);
         if (d > r0) return h;
         float r = d / r0;
         float ang = MathF.Atan2(wz - c.z, wx - c.x);
-        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + id * 40, MathF.Sin(ang) * 3 + r * 4, 3);
+        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + id * 40,
+            MathF.Sin(ang) * 3 + r * 4, 3);
         float cone = height * MathF.Pow(1 - r, 1.5f) * gullies
                    + 9 * r * (1 - r) * 4 * n.Ridged(wx / 110f + id * 5, wz / 110f, 4);
         cone -= 14 * Smoothstep(0.11f, 0.06f, r);
         return h + cone;
     }
 
-    /// Menrva: an old multi-ring impact basin, worn down and filled in. A flat sediment floor with a shallow moat
-    /// inside the rim, a ring of hills about halfway in, the rim itself broken into arcs (inner side steep, outer
-    /// side a long ejecta slope), a low outer ring further out, and a breach in the south-west rim where
-    /// Elivagar Flumina runs out of it.
+    /// Menrva: an old multi-ring impact basin, worn down and filled in. A flat sediment floor with
+    /// a shallow moat inside the rim, a ring of hills about halfway in, the rim itself broken into
+    /// arcs (inner side steep, outer side a long ejecta slope), a low outer ring further out, and a
+    /// breach in the south-west rim where Elivagar Flumina runs out of it.
     static float ApplyMenrva(Noise n, float h, float wx, float wz)
     {
         float d = Dist(wx, wz, Menrva.x, Menrva.z);
@@ -31,41 +33,51 @@ public static partial class Generator
         float ca = MathF.Cos(ang), sa = MathF.Sin(ang);
         float r = d / (MenrvaR * (1 + 0.07f * n.Fbm(ca * 1.8f + 3, sa * 1.8f - 2, 3)));
         float breachA = MenrvaBreachDeg * MathF.PI / 180f;
-        float breach = MathF.Exp(-Sq(MathF.Atan2(MathF.Sin(ang - breachA), MathF.Cos(ang - breachA)) / 0.2f));
+        float breach = MathF.Exp(
+            -Sq(MathF.Atan2(MathF.Sin(ang - breachA), MathF.Cos(ang - breachA)) / 0.2f));
 
         // Floor: sediment over everything inside the rim, the mountains' feet included.
         // Low swells, knobs of buried hills poking through, and a moat just inside the rim.
-        float floor = MenrvaFloor + 8 * n.Fbm(wx / 220f + 8, wz / 220f, 3) + 4 * n.Fbm(wx / 60f - 3, wz / 60f + 7, 3)
-                    + 6 * MathF.Max(0, n.Ridged(wx / 110f + 15, wz / 110f - 4, 3) - 0.35f)
-                    - 6 * MathF.Exp(-Sq((r - 0.8f) / 0.1f));
+        float floor = MenrvaFloor + 8 * n.Fbm(wx / 220f + 8, wz / 220f, 3)
+            + 4 * n.Fbm(wx / 60f - 3, wz / 60f + 7, 3)
+            + 6 * MathF.Max(0, n.Ridged(wx / 110f + 15, wz / 110f - 4, 3) - 0.35f)
+            - 6 * MathF.Exp(-Sq((r - 0.8f) / 0.1f));
         h = Lerp(h, floor, Smoothstep(1.0f, 0.8f, r));
         // Through the breach the floor runs out onto the plain.
         float outside = Smoothstep(0.9f, 1.4f, r);
         h = Lerp(h, Lerp(floor, h, outside), breach * Smoothstep(1.7f, 1.2f, r));
 
         // The rim: worn into arcs with low gaps between them.
-        float worn = 0.55f + 0.45f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.2f + 1, sa * 2.2f + 2.3f));
-        float rimH = 50 * worn * (1 - 0.95f * breach) * (0.7f + 0.6f * n.Ridged(wx / 90f + 2, wz / 90f - 5, 3));
-        float profile = r < 1 ? MathF.Exp(-Sq((r - 1) / 0.07f)) : MathF.Exp(-(r - 1) / 0.22f) * Smoothstep(1.75f, 1.45f, r);
+        float worn = 0.55f + 0.45f * Smoothstep(-0.3f, 0.3f,
+            n.Perlin(ca * 2.2f + 1, sa * 2.2f + 2.3f));
+        float rimH = 50 * worn * (1 - 0.95f * breach)
+            * (0.7f + 0.6f * n.Ridged(wx / 90f + 2, wz / 90f - 5, 3));
+        float profile = r < 1
+            ? MathF.Exp(-Sq((r - 1) / 0.07f))
+            : MathF.Exp(-(r - 1) / 0.22f) * Smoothstep(1.75f, 1.45f, r);
         h += rimH * profile;
         // The outer ring: a low, broken scarp.
         float worn2 = Smoothstep(-0.1f, 0.35f, n.Perlin(ca * 1.8f - 5, sa * 1.8f + 6.1f));
-        h += 12 * worn2 * (1 - breach) * MathF.Exp(-Sq((r - 1.5f) / 0.08f)) * (0.7f + 0.6f * n.Ridged(wx / 60f, wz / 60f + 9, 2));
-        // The inner ring: massifs standing out of the floor, gaps between them.
-        // The inner ring: one unbroken, rounded ridge of low hills (no gaps through it), higher in some stretches
-        // than others, and inside it the centre sunk a few metres more.
-        float rw = (r - 0.45f - 0.05f * n.Perlin(ca * 2f + 8.8f, sa * 2f)) / (0.09f + 0.03f * n.Perlin(ca * 3f, sa * 3f - 6));
+        h += 12 * worn2 * (1 - breach) * MathF.Exp(-Sq((r - 1.5f) / 0.08f))
+            * (0.7f + 0.6f * n.Ridged(wx / 60f, wz / 60f + 9, 2));
+        // The inner ring: massifs standing out of the floor, gaps between them. The inner ring: one
+        // unbroken, rounded ridge of low hills (no gaps through it), higher in some stretches than
+        // others, and inside it the centre sunk a few metres more.
+        float rw = (r - 0.45f - 0.05f * n.Perlin(ca * 2f + 8.8f, sa * 2f))
+            / (0.09f + 0.03f * n.Perlin(ca * 3f, sa * 3f - 6));
         float band = MathF.Exp(-rw * rw);
-        float along = 0.65f + 0.35f * Smoothstep(-0.3f, 0.3f, n.Perlin(ca * 2.5f - 2, sa * 2.5f + 4.4f));
+        float along = 0.65f + 0.35f * Smoothstep(-0.3f, 0.3f,
+            n.Perlin(ca * 2.5f - 2, sa * 2.5f + 4.4f));
         h += 13 * band * along * (0.8f + 0.35f * n.Fbm(wx / 35f - 4, wz / 35f + 1, 3));
         h -= 4 * Smoothstep(0.45f, 0.3f, r);
         return h;
     }
 
-    /// Doom Mons, after Cassini's view of it: a broad cryovolcano with concave flanks steepening to the top, a
-    /// summit caldera with a broken rim (steep walls; a frozen pond with pressure ridges on its floor and a vent
-    /// pit at one side), tongues of cryolava radiating down the flanks (levees, wrinkled backs, steep snouts),
-    /// a few parasitic cones, and gullies cut down between the lobes. Sotra Patera opens on its north-east flank.
+    /// Doom Mons, after Cassini's view of it: a broad cryovolcano with concave flanks steepening to
+    /// the top, a summit caldera with a broken rim (steep walls; a frozen pond with pressure ridges
+    /// on its floor and a vent pit at one side), tongues of cryolava radiating down the flanks
+    /// (levees, wrinkled backs, steep snouts), a few parasitic cones, and gullies cut down between
+    /// the lobes. Sotra Patera opens on its north-east flank.
     static float ApplyDoom(Noise n, float h, float wx, float wz)
     {
         var c = DoomMons;
@@ -73,12 +85,15 @@ public static partial class Generator
         if (d > DoomR) return h;
         float r = d / DoomR;
         float ang = MathF.Atan2(wz - c.z, wx - c.x);
-        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + 40, MathF.Sin(ang) * 3 + r * 4, 3);
+        float gullies = 1 + 0.12f * r * n.Fbm(MathF.Cos(ang) * 3 + 40,
+            MathF.Sin(ang) * 3 + r * 4, 3);
         float cone = DoomHeight * MathF.Pow(1 - r, 1.5f) * gullies
                    + 9 * r * (1 - r) * 4 * n.Ridged(wx / 110f + 5, wz / 110f, 4);
         // Radial gullies: zero lines of noise around the cone, deepest at mid-flank.
-        float g = n.Perlin(MathF.Cos(ang) * 2.5f + 0.25f * n.Perlin(wx / 90f, wz / 90f), MathF.Sin(ang) * 2.5f + r * 1.2f + 11);
-        cone -= 5 * Smoothstep(0.05f, 0f, MathF.Abs(g)) * Smoothstep(0.2f, 0.4f, r) * Smoothstep(0.95f, 0.65f, r);
+        float g = n.Perlin(MathF.Cos(ang) * 2.5f + 0.25f * n.Perlin(wx / 90f, wz / 90f),
+            MathF.Sin(ang) * 2.5f + r * 1.2f + 11);
+        cone -= 5 * Smoothstep(0.05f, 0f, MathF.Abs(g)) * Smoothstep(0.2f, 0.4f, r)
+            * Smoothstep(0.95f, 0.65f, r);
 
         // Flow lobes, max-combined so overlapping tongues stack instead of adding up.
         float lobes = 0;
@@ -88,15 +103,19 @@ public static partial class Generator
             float from = l.From * DoomR, to = l.To * DoomR * (1 + 0.08f * n.Perlin(i * 3.1f, 7));
             if (d < from - 10 || d > to + l.HalfWidth) continue;
             // The tongue wanders as it runs down, and widens toward its snout.
-            float dir = l.Deg * MathF.PI / 180f + 0.35f * n.Perlin(d / 160f + i * 5, i * 2.3f) * Smoothstep(from, to, d);
+            float dir = l.Deg * MathF.PI / 180f + 0.35f * n.Perlin(d / 160f + i * 5, i * 2.3f)
+                * Smoothstep(from, to, d);
             float da = MathF.Atan2(MathF.Sin(ang - dir), MathF.Cos(ang - dir));
             float t = Math.Clamp((d - from) / (to - from), 0, 1);
-            float w = l.HalfWidth * (0.6f + 0.6f * t) * (1 + 0.2f * n.Fbm(d / 40f + i, i * 1.7f, 2));
+            float w = l.HalfWidth * (0.6f + 0.6f * t)
+                * (1 + 0.2f * n.Fbm(d / 40f + i, i * 1.7f, 2));
             float lat = MathF.Abs(da * d) / w;
             float snout = to - d;
-            float body = Smoothstep(1f, 0.75f, lat) * Smoothstep(0f, 6f, snout) * Smoothstep(from - 10, from + 20, d);
+            float body = Smoothstep(1f, 0.75f, lat) * Smoothstep(0f, 6f, snout)
+                * Smoothstep(from - 10, from + 20, d);
             // Tip: a rounded front.
-            float tip = Smoothstep(1f, 0.7f, MathF.Sqrt(lat * lat + Sq(MathF.Max(0, -snout) / l.HalfWidth))) * Smoothstep(-l.HalfWidth, 0, snout);
+            float tip = Smoothstep(1f, 0.7f, MathF.Sqrt(lat * lat
+                + Sq(MathF.Max(0, -snout) / l.HalfWidth))) * Smoothstep(-l.HalfWidth, 0, snout);
             float shape = MathF.Max(body, tip);
             if (shape <= 0) continue;
             float levee = 0.5f * MathF.Exp(-Sq((lat - 0.78f) / 0.12f));
@@ -111,23 +130,28 @@ public static partial class Generator
         {
             float va = v.Deg * MathF.PI / 180f;
             float vx = c.x + MathF.Cos(va) * v.R * DoomR, vz = c.z + MathF.Sin(va) * v.R * DoomR;
-            float vd = Dist(wx, wz, vx, vz) * (1 + 0.1f * n.Perlin(wx / 20f + v.Deg, wz / 20f)) / v.Radius;
+            float vd = Dist(wx, wz, vx, vz)
+                * (1 + 0.1f * n.Perlin(wx / 20f + v.Deg, wz / 20f)) / v.Radius;
             if (vd > 1) continue;
-            float vc = v.Height * MathF.Pow(1 - vd, 1.3f) - v.Height * 0.6f * Smoothstep(0.32f, 0.18f, vd);
+            float vc = v.Height * MathF.Pow(1 - vd, 1.3f)
+                - v.Height * 0.6f * Smoothstep(0.32f, 0.18f, vd);
             cone += vc;
         }
 
         // Summit caldera.
-        float cr = DoomCalderaR * (1 + 0.12f * n.Fbm(MathF.Cos(ang) * 1.6f + 9, MathF.Sin(ang) * 1.6f - 4, 3));
+        float cr = DoomCalderaR
+            * (1 + 0.12f * n.Fbm(MathF.Cos(ang) * 1.6f + 9, MathF.Sin(ang) * 1.6f - 4, 3));
         float rimH = DoomHeight * MathF.Pow(1 - DoomCalderaR / DoomR, 1.5f);
         float dc = d / cr;
         if (dc < 1.6f)
         {
             // A rim crest, broken down in one sector (toward Sotra) where the wall has slumped.
-            float breach = MathF.Exp(-Sq(MathF.Atan2(MathF.Sin(ang - 0.75f), MathF.Cos(ang - 0.75f)) / 0.35f));
+            float breach = MathF.Exp(
+                -Sq(MathF.Atan2(MathF.Sin(ang - 0.75f), MathF.Cos(ang - 0.75f)) / 0.35f));
             cone += 6 * (1 - 0.7f * breach) * MathF.Exp(-Sq((dc - 1) / 0.18f));
             float floorH = rimH - DoomCalderaDepth + 2 * n.Fbm(wx / 30f, wz / 30f, 2)
-                         + 1.2f * n.Ridged(wx / 11f + 3, wz / 11f - 2, 2) * Smoothstep(0.8f, 0.3f, dc);
+                + 1.2f * n.Ridged(wx / 11f + 3, wz / 11f - 2, 2)
+                    * Smoothstep(0.8f, 0.3f, dc);
             // Vent pit near the western wall.
             float vx = c.x - 0.45f * DoomCalderaR, vz = c.z + 0.1f * DoomCalderaR;
             floorH -= 9 * Smoothstep(14, 6, Dist(wx, wz, vx, vz));
@@ -137,7 +161,8 @@ public static partial class Generator
     }
 
     /// Steep-sided, flat-topped pancake dome with a summit pit.
-    static float ApplyDome(Noise n, float h, float wx, float wz, (float x, float z) c, float r0, float height, float pitR, float pitDepth)
+    static float ApplyDome(Noise n, float h, float wx, float wz, (float x, float z) c, float r0,
+        float height, float pitR, float pitDepth)
     {
         float d = Dist(wx, wz, c.x, c.z);
         if (d > r0 * 1.3f) return h;
@@ -149,7 +174,8 @@ public static partial class Generator
     }
 
     /// Footprint of a flow at (wx, wz): 0 outside, 1 on its body, with the lobed margin in between.
-    static float FlowMask(Noise n, Flow f, float wx, float wz, out float along, out float across, out float prog, out float w)
+    static float FlowMask(Noise n, Flow f, float wx, float wz, out float along, out float across,
+        out float prog, out float w)
     {
         along = across = prog = w = 0;
         float dx = wx - f.X, dz = wz - f.Z;
@@ -157,19 +183,22 @@ public static partial class Generator
         if (dx * dx + dz * dz > reach * reach) return 0;
         float a = f.AngleDeg * MathF.PI / 180f, ca = MathF.Cos(a), sa = MathF.Sin(a);
         along = dx * ca + dz * sa;
-        across = -dx * sa + dz * ca + 0.25f * f.HalfWidth * n.Perlin(along / 150f + f.Id * 9, f.Id * 1.7f);
+        across = -dx * sa + dz * ca
+            + 0.25f * f.HalfWidth * n.Perlin(along / 150f + f.Id * 9, f.Id * 1.7f);
         if (along < 0) return 0;
         prog = along / f.Length;
         w = f.HalfWidth * (0.35f + 0.65f * Smoothstep(0, 0.6f, prog));
         float tip = f.Length - w;
-        float m = along > tip ? MathF.Sqrt(Sq((along - tip) / w) + Sq(across / w)) : MathF.Abs(across) / w;
+        float m = along > tip
+            ? MathF.Sqrt(Sq((along - tip) / w) + Sq(across / w))
+            : MathF.Abs(across) / w;
         // Lobed margins, raggedest at the front where the flow broke out in toes
         m /= 1 + (0.15f + 0.2f * prog) * n.Fbm(along / 60f + f.Id * 3, across / 60f, 3);
         return Smoothstep(1.0f, 0.75f, m) * Smoothstep(0, 0.25f, prog);
     }
 
-    /// How much of the Belet dune field covers a point, 0..1, in BaseHeight's warped coordinates (wpx, wpz).
-    /// The Sikun maze in the south-west stands clear of it.
+    /// How much of the Belet dune field covers a point, 0..1, in BaseHeight's warped coordinates
+    /// (wpx, wpz). The Sikun maze in the south-west stands clear of it.
     static float DuneCover(Noise n, float wpx, float wpz)
     {
         // The dunes stop at Sikun's edge, so they do not bury its outliers.
@@ -181,16 +210,19 @@ public static partial class Generator
     static float SlushCover(Noise n, float wx, float wz)
     {
         float c = 0;
-        foreach (var f in Flows) c = MathF.Max(c, FlowMask(n, f, wx, wz, out _, out _, out _, out _));
+        foreach (var f in Flows)
+            c = MathF.Max(c, FlowMask(n, f, wx, wz, out _, out _, out _, out _));
         return c;
     }
 
     static float ApplyFlow(Noise n, Flow f, float h, float wx, float wz)
     {
-        float mask = FlowMask(n, f, wx, wz, out float along, out float across, out float prog, out float w);
+        float mask = FlowMask(n, f, wx, wz, out float along, out float across,
+            out float prog, out float w);
         if (mask <= 0) return h;
         // Thin near the vent, thick at the front; curved pressure ridges, convex downstream
-        float thick = f.Thickness * (0.35f + 0.9f * Smoothstep(0.1f, 0.9f, prog)) * (0.85f + 0.15f * n.Fbm(wx / 80f, wz / 80f, 2));
+        float thick = f.Thickness * (0.35f + 0.9f * Smoothstep(0.1f, 0.9f, prog))
+            * (0.85f + 0.15f * n.Fbm(wx / 80f, wz / 80f, 2));
         float ridges = 0.5f + 0.5f * MathF.Sin((along - Sq(across) / (w * 1.5f)) / 14f);
         return h + mask * (thick + 1.2f * ridges * prog);
     }
@@ -204,17 +236,25 @@ public static partial class Generator
         float k = MathF.Floor(mask * 4), f = mask * 4 - k;
         float t = Lerp(mask, (k + Smoothstep(0.3f, 1.0f, f)) / 4f, 0.3f);
         float e = SotraPit.Metric(n, wx, wz);
-        // The floor is the wreck of what fell in, not a flat sheet: rubble and boulders everywhere, big slumped
-        // blocks out from the walls, talus aprons banked against their feet, and a second, smaller collapse
-        // dropping below the rest (the deepest point).
-        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2) + 7f * n.Fbm(wx / 22f + 5, wz / 22f - 3, 3) + 3f * n.Ridged(wx / 40f - 6, wz / 40f + 1, 3);
+        // The floor is the wreck of what fell in, not a flat sheet: rubble and boulders everywhere,
+        // big slumped blocks out from the walls, talus aprons banked against their feet, and a
+        // second, smaller collapse dropping below the rest (the deepest point).
+        float floor = SotraPitFloor + 1.5f * n.Fbm(wx / 60f, wz / 60f, 2) + 7f
+            * n.Fbm(wx / 22f + 5, wz / 22f - 3, 3) + 3f * n.Ridged(wx / 40f - 6, wz / 40f + 1, 3);
         var (f1, _, bid) = n.Worley(wx / 16f + 9, wz / 16f - 4);
-        float boulder = bid % 3 == 0 ? (1.5f + 3.5f * (bid % 5) / 4f) * Smoothstep(0.45f, 0.15f, f1) : 0;
+        float boulder = bid % 3 == 0
+            ? (1.5f + 3.5f * (bid % 5) / 4f) * Smoothstep(0.45f, 0.15f, f1)
+            : 0;
         var (g1, _, sid) = n.Worley(wx / 38f - 7, wz / 38f + 2);
-        float slump = sid % 2 == 0 ? (5 + 7f * (sid % 4) / 3f + 1.5f * n.Ridged(wx / 12f, wz / 12f, 2)) * Smoothstep(0.42f, 0.3f, g1) : 0;
+        float slump = sid % 2 == 0
+            ? (5 + 7f * (sid % 4) / 3f + 1.5f * n.Ridged(wx / 12f, wz / 12f, 2))
+                * Smoothstep(0.42f, 0.3f, g1)
+            : 0;
         slump *= Smoothstep(0.25f, 0.6f, e);
-        float apron = 16 * MathF.Pow(Smoothstep(0.45f, 0.85f, e + 0.06f * n.Fbm(wx / 30f + 2, wz / 30f, 2)), 1.6f);
-        float sx = wx - SotraPit.Cx + 15 + 10 * n.Fbm(wx / 25f + 3, wz / 25f, 2), sz = wz - SotraPit.Cz - 8 + 10 * n.Fbm(wx / 25f, wz / 25f + 3, 2);
+        float apron = 16 * MathF.Pow(
+            Smoothstep(0.45f, 0.85f, e + 0.06f * n.Fbm(wx / 30f + 2, wz / 30f, 2)), 1.6f);
+        float sx = wx - SotraPit.Cx + 15 + 10 * n.Fbm(wx / 25f + 3, wz / 25f, 2),
+            sz = wz - SotraPit.Cz - 8 + 10 * n.Fbm(wx / 25f, wz / 25f + 3, 2);
         float sub = 11 * Smoothstep(1f, 0.5f, MathF.Sqrt(sx * sx + sz * sz) / 24f);
         floor += MathF.Max(boulder, slump) * (1 - Smoothstep(0.3f, 0.8f, sub / 11f)) + apron - sub;
         return Lerp(h, floor, t);
@@ -235,8 +275,10 @@ public static partial class Generator
         {
             // Lobed blanket ending in a low rampart, streaked by rays.
             float edge = dr * (1 + 0.15f * n.Perlin(ang * 5 + c.Cx, 2.3f));
-            float rays = 0.5f + 0.5f * Smoothstep(-0.2f, 0.4f, n.Perlin(ang * 14 + c.Cz, dr * 1.5f));
-            delta += c.Ejecta * (Smoothstep(2.5f, 2.0f, edge) * rays + 0.5f * MathF.Exp(-Sq((edge - 2.25f) / 0.12f)));
+            float rays = 0.5f + 0.5f * Smoothstep(-0.2f, 0.4f,
+                n.Perlin(ang * 14 + c.Cz, dr * 1.5f));
+            delta += c.Ejecta * (Smoothstep(2.5f, 2.0f, edge) * rays
+                + 0.5f * MathF.Exp(-Sq((edge - 2.25f) / 0.12f)));
         }
         if (dr < 1)
         {
@@ -246,8 +288,8 @@ public static partial class Generator
         return h + delta;
     }
 
-    // Selk's base height, cached per generation run: keyed on the run's Noise so a later run with another seed
-    // in the same process doesn't reuse it (same pattern as SikunNet).
+    // Selk's base height, cached per generation run: keyed on the run's Noise so a later run with
+    // another seed in the same process doesn't reuse it (same pattern as SikunNet).
     static (Noise Noise, float Base)? _selkBase;
     static readonly object SelkBaseLock = new();
 
@@ -255,13 +297,14 @@ public static partial class Generator
     {
         lock (SelkBaseLock)
         {
-            if (_selkBase?.Noise != n) _selkBase = (n, BaseHeight(n, Selk.Cx, Selk.Cz, out _, out _));
+            if (_selkBase?.Noise != n)
+                _selkBase = (n, BaseHeight(n, Selk.Cx, Selk.Cz, out _, out _));
             return _selkBase.Value.Base;
         }
     }
 
-    /// Selk: terraced walls, a flat melt sheet cracked into cooling polygons, a central peak cluster,
-    /// hummocky ejecta and a river gorge breaching the southern rim down to the floor.
+    /// Selk: terraced walls, a flat melt sheet cracked into cooling polygons, a central peak
+    /// cluster, hummocky ejecta and a river gorge breaching the southern rim down to the floor.
     static float ApplySelk(Noise n, float h, float wx, float wz)
     {
         var c = Selk;
@@ -278,7 +321,8 @@ public static partial class Generator
             if (dr < 0.5f)
             {
                 var (f1, f2, _) = n.Worley(wx / 45f + 70, wz / 45f);
-                rel = -c.Depth + 0.6f * n.Fbm(wx / 200f, wz / 200f, 2) - 1.4f * Smoothstep(0.12f, 0.03f, f2 - f1);
+                rel = -c.Depth + 0.6f * n.Fbm(wx / 200f, wz / 200f, 2)
+                    - 1.4f * Smoothstep(0.12f, 0.03f, f2 - f1);
             }
             else
             {
@@ -287,21 +331,24 @@ public static partial class Generator
                 float prof = Lerp(MathF.Pow(s, 1.6f), (k + Smoothstep(0.3f, 0.95f, f)) / 3f, 0.45f);
                 rel = Lerp(-c.Depth, c.Rim, prof) + 2 * n.Fbm(wx / 60f, wz / 60f, 2) * s;
             }
-            rel += c.Peak * MathF.Exp(-Sq(dr / 0.13f)) * (0.6f + 0.6f * n.Ridged(wx / 70f, wz / 70f, 3));
+            rel += c.Peak * MathF.Exp(-Sq(dr / 0.13f))
+                * (0.6f + 0.6f * n.Ridged(wx / 70f, wz / 70f, 3));
             h = Lerp(h, b0, Smoothstep(1.0f, 0.75f, dr)) + rel;
         }
         else
         {
             float edge = dr * (1 + 0.12f * n.Perlin(ang * 4 + 11, 0.7f));
             h += c.Rim * MathF.Exp(-(dr - 1) * 4f)
-               + 7 * Smoothstep(2.2f, 1.3f, edge) * Smoothstep(1.0f, 1.15f, dr) * (0.4f + 0.6f * n.Ridged(wx / 90f, wz / 90f, 3));
+                + 7 * Smoothstep(2.2f, 1.3f, edge) * Smoothstep(1.0f, 1.15f, dr)
+                    * (0.4f + 0.6f * n.Ridged(wx / 90f, wz / 90f, 3));
         }
 
         // The breach: a gorge cut through the rim, its bed ramping from the floor out to the plain.
         float ba = SelkBreachDeg * MathF.PI / 180f;
         float along = ((wx - c.Cx) * MathF.Cos(ba) + (wz - c.Cz) * MathF.Sin(ba)) / c.R;
         float across = MathF.Abs(-(wx - c.Cx) * MathF.Sin(ba) + (wz - c.Cz) * MathF.Cos(ba)
-                                 + 35 * n.Perlin(along * 2.2f, 7.1f) + 10 * n.Perlin(along * 7, 1.3f));
+            + 35 * n.Perlin(along * 2.2f, 7.1f)
+            + 10 * n.Perlin(along * 7, 1.3f));
         if (along > 0.4f && along < 2.0f)
         {
             float bed = Lerp(floorH + 3, b0 - 4, Smoothstep(0.5f, 1.8f, along));
@@ -321,11 +368,13 @@ public static partial class Generator
         float dr = d / (r0 * (1 + 0.07f * n.Perlin(ang * 3 + cx, 0.4f)));
         float rim = 0.2f * r0, depth = 0.32f * r0;
         float b0 = BaseHeight(n, cx, cz, out _, out _);
-        // Where the ground falls away below the pit's own level, a rampart holds the pit up to that level, so the
-        // wall never dips below the floor and the pit can hold a lake (Winnipeg Lacus).
+        // Where the ground falls away below the pit's own level, a rampart holds the pit up to that
+        // level, so the wall never dips below the floor and the pit can hold a lake (Winnipeg
+        // Lacus).
         float datum = Lerp(MathF.Max(h, b0), h, Smoothstep(1.0f, 1.5f, dr));
         if (dr >= 1) return datum + rim * MathF.Exp(-Sq((dr - 1) / 0.16f));
-        float inner = Lerp(-depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2), rim, MathF.Pow(Smoothstep(0.78f, 1.0f, dr), 1.4f));
+        float inner = Lerp(-depth + 0.5f * n.Fbm(wx / 40f, wz / 40f, 2), rim,
+            MathF.Pow(Smoothstep(0.78f, 1.0f, dr), 1.4f));
         return Lerp(datum, b0, Smoothstep(1.0f, 0.7f, dr)) + inner;
     }
 }

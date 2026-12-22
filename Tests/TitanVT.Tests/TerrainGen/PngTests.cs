@@ -26,6 +26,8 @@ public class PngTests
         Assert.Equal(img.Height, back.Height);
         Assert.Equal(channels, back.Channels);
         float step = sixteenBit ? 1f / 65535 : 1f / 255;
-        for (int i = 0; i < img.Data.Length; i++) Assert.True(MathF.Abs(img.Data[i] - back.Data[i]) <= step, $"sample {i}: {img.Data[i]} read back as {back.Data[i]}");
+        for (int i = 0; i < img.Data.Length; i++)
+            Assert.True(MathF.Abs(img.Data[i] - back.Data[i]) <= step,
+                $"sample {i}: {img.Data[i]} read back as {back.Data[i]}");
     }
 }

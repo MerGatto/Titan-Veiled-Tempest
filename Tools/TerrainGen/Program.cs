@@ -12,10 +12,14 @@ public static class Program
         if (args.Length == 0)
         {
             Console.WriteLine("""
-                TerrainGen generate <worldDir> [seed]   build terrain chunks + textures into GameData/Worlds/<world>
-                TerrainGen decode <terrainDir> <out.png> heightmap preview + stats of existing chunks
-                TerrainGen roundtrip <terrainDir> <tmpDir> decode, re-encode, decode again and compare
-                TerrainGen sand <textureDir> [seed]     write the tileable sand detail texture set
+                TerrainGen generate <worldDir> [seed]
+                    build terrain chunks + textures into GameData/Worlds/<world>
+                TerrainGen decode <terrainDir> <out.png>
+                    heightmap preview + stats of existing chunks
+                TerrainGen roundtrip <terrainDir> <tmpDir>
+                    decode, re-encode, decode again and compare
+                TerrainGen sand <textureDir> [seed]
+                    write the tileable sand detail texture set
                 """);
             return 1;
         }
@@ -72,8 +76,11 @@ public static class Program
             if (float.IsNaN(v)) { missing++; continue; }
             min = Math.Min(min, v); max = Math.Max(max, v); sum += v; n++;
         }
-        Console.WriteLine($"height min {min:F2} max {max:F2} mean {sum / n:F2}, columns without ground {missing}");
-        Console.WriteLine($"leaves {s.Leaves:N0}, inner {s.Inner:N0}, unmodified {s.Unmodified:N0}, raw {s.RawBytes / 1e6:F1} MB, gz {s.CompressedBytes / 1e6:F1} MB");
+        Console.WriteLine($"height min {min:F2} max {max:F2} mean {sum / n:F2}, " +
+            $"columns without ground {missing}");
+        Console.WriteLine(
+            $"leaves {s.Leaves:N0}, inner {s.Inner:N0}, unmodified {s.Unmodified:N0}, " +
+            $"raw {s.RawBytes / 1e6:F1} MB, gz {s.CompressedBytes / 1e6:F1} MB");
         for (int t = 0; t < 256; t++)
             if (s.LeafTypes[t] > 0) Console.WriteLine($"  leaf type {t}: {s.LeafTypes[t]:N0}");
     }

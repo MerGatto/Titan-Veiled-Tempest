@@ -33,7 +33,15 @@ public static class Png
             }
             pos += 12 + len;
         }
-        int samples = colorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, 6 => 4, _ => throw new NotSupportedException() };
+        int samples = colorType switch
+        {
+            0 => 1,
+            2 => 3,
+            3 => 1,
+            4 => 2,
+            6 => 4,
+            _ => throw new NotSupportedException()
+        };
         int bytesPerSample = bitDepth == 16 ? 2 : 1;
         if (bitDepth < 8) throw new NotSupportedException("bit depth " + bitDepth);
         int bpp = samples * bytesPerSample;
@@ -98,7 +106,13 @@ public static class Png
     /// Writes 8-bit (or 16-bit) gray, RGB or RGBA depending on img.Channels (1, 3, 4).
     public static void Write(string path, Image img, bool sixteenBit = false)
     {
-        int colorType = img.Channels switch { 1 => 0, 3 => 2, 4 => 6, _ => throw new NotSupportedException() };
+        int colorType = img.Channels switch
+        {
+            1 => 0,
+            3 => 2,
+            4 => 6,
+            _ => throw new NotSupportedException()
+        };
         int bps = sixteenBit ? 2 : 1;
         int bpp = img.Channels * bps;
         int stride = img.Width * bpp;
@@ -133,7 +147,9 @@ public static class Png
                 line[0] = 4;
                 for (int i = 0; i < stride; i++)
                 {
-                    int a = i >= bpp ? cur[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+                    int a = i >= bpp
+                        ? cur[i - bpp]
+                        : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
                     line[i + 1] = (byte)(cur[i] - Paeth(a, b, c));
                 }
                 z.Write(line);

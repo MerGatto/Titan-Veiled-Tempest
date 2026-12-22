@@ -14,7 +14,8 @@ namespace TitanVT.Sea.Simulation
             new Vector3Int(0, 0, -1), new Vector3Int(0, 0, 1)
         };
 
-        readonly Dictionary<Vector3Int, (float level, float floor)> _levels = new Dictionary<Vector3Int, (float, float)>();
+        readonly Dictionary<Vector3Int, (float level,
+            float floor)> _levels = new Dictionary<Vector3Int, (float, float)>();
         readonly Dictionary<Vector3Int, float> _fills = new Dictionary<Vector3Int, float>();
         readonly HashSet<Vector3Int> _above = new HashSet<Vector3Int>();
         // Overrides of the drawn height field. NaN cuts a dry opening in its buried shore margin.
@@ -25,7 +26,8 @@ namespace TitanVT.Sea.Simulation
         internal static bool NearSea(SeaGrid sea, Vector3Int p)
         {
             float mapped = sea.At(p.x + 0.5f, p.z + 0.5f);
-            if (p.y < mapped && (p.y + 1 >= mapped || p.y + 1 > sea.Ground(p.x + 0.5f, p.z + 0.5f))) return true;
+            if (p.y < mapped && (p.y + 1 >= mapped || p.y + 1 > sea.Ground(p.x + 0.5f, p.z + 0.5f)))
+                return true;
             var cell = Centre(p);
             if (sea.CellFill(cell.x, cell.y, cell.z) > 0) return true;
             foreach (var face in Faces)
@@ -44,7 +46,8 @@ namespace TitanVT.Sea.Simulation
 
         // The saved minimum includes the far edges of the column. Retain the original
         // atmosphere only if some part of that sea is actually open inside this cell.
-        static float OriginalFill(SeaGrid sea, Vector3Int cell, Dictionary<Vector3Int, float> dug, Func<Vector3Int, bool> open)
+        static float OriginalFill(SeaGrid sea, Vector3Int cell, Dictionary<Vector3Int, float> dug,
+            Func<Vector3Int, bool> open)
         {
             float mapped = sea.CellFill(cell.x, cell.y, cell.z);
             if (mapped <= 0f) return 0f;
@@ -57,7 +60,8 @@ namespace TitanVT.Sea.Simulation
         }
 
         public SeaFlood(SeaGrid sea, Dictionary<Vector3Int, float> dug, Func<Vector3Int, bool> open,
-                        Func<Vector3Int, Vector3Int, bool> canPass, IEnumerable<Vector3Int> nearSea = null)
+            Func<Vector3Int, Vector3Int, bool> canPass,
+            IEnumerable<Vector3Int> nearSea = null)
         {
             // An inlet needs an actual open neighbour in the original sea. The ground saved in
             // SeaGrid is a minimum across a whole 2 m column and cannot rule out a thin rock wall.
@@ -108,15 +112,21 @@ namespace TitanVT.Sea.Simulation
                         {
                             if (float.IsNaN(top)) Shore[column] = level;
                         }
-                        else if (!(sea.WetAt(p.x + 0.5f, p.z + 0.5f) > level)) Shore.Add(column, level);
+                        else if (!(sea.WetAt(p.x + 0.5f, p.z + 0.5f) > level))
+                            Shore.Add(column, level);
                         _above.Add(cell + Vector3Int.up * 2);
                     }
                     foreach (var face in Faces)
                     {
                         var q = p + face;
-                        if (q.y >= level || !dug.TryGetValue(q, out float bottom) || bottom >= level || _levels.ContainsKey(q)) continue;
-                        // A sloping shelf admits flow over the top, but still seals the rock underneath.
-                        if ((q.y < p.y && floor > p.y) || (q.y > p.y && bottom > q.y) || !canPass(p, q)) continue;
+                        if (q.y >= level || !dug.TryGetValue(q, out float bottom) || bottom >= level
+                            || _levels.ContainsKey(q))
+                            continue;
+                        // A sloping shelf admits flow over the top, but still seals the rock
+                        // underneath.
+                        if ((q.y < p.y && floor > p.y) || (q.y > p.y && bottom > q.y)
+                            || !canPass(p, q))
+                            continue;
                         _levels.Add(q, (level, bottom));
                         pending.Enqueue(q);
                     }
@@ -130,7 +140,8 @@ namespace TitanVT.Sea.Simulation
         }
 
         // WorldGrid centres are odd metres, including on the negative side of the origin.
-        internal static Vector3Int Centre(Vector3Int p) => new Vector3Int(p.x | 1, p.y | 1, p.z | 1);
+        internal static Vector3Int Centre(Vector3Int p) =>
+            new Vector3Int(p.x | 1, p.y | 1, p.z | 1);
 
         internal bool Touches(Vector3Int p)
         {
@@ -150,7 +161,8 @@ namespace TitanVT.Sea.Simulation
 
         public float Depth(Vector3 position, float original = 0f)
         {
-            if (!_levels.TryGetValue(Vector3Int.FloorToInt(position), out var water)) return original;
+            if (!_levels.TryGetValue(Vector3Int.FloorToInt(position), out var water))
+                return original;
             return position.y >= water.floor ? Math.Max(0, water.level - position.y) : 0f;
         }
 
@@ -160,7 +172,8 @@ namespace TitanVT.Sea.Simulation
             _fills.TryGetValue(Vector3Int.RoundToInt(centre), out float fill) ? fill : original;
 
         public bool Surface(Vector3 p, out float level) =>
-            Shore.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)), out level);
+            Shore.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)),
+                out level);
 
         public float MaxLevelIn(Vector3 min, Vector3 max, float level)
         {

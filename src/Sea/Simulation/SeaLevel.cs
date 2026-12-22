@@ -7,14 +7,16 @@ using UnityEngine;
 
 namespace TitanVT.Sea.Simulation
 {
-    /// Where the liquid methane is: the one place the rest of the mod asks. The data is a height field written by
-    /// Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where there is none. Between vertices the
-    /// surface follows triangles with a level at all three corners. SeaSurface subdivides these near the camera
-    /// for visual waves. Swimming and atmosphere cells always use the undisturbed level here.
-    /// SeaFlood adds connected mining edits to that original sea.
+    /// Where the liquid methane is: the one place the rest of the mod asks. The data is a height
+    /// field written by Tools/TerrainGen (Water.Save): grid x grid vertex levels, NaN where there
+    /// is none. Between vertices the surface follows triangles with a level at all three corners.
+    /// SeaSurface subdivides these near the camera for visual waves. Swimming and atmosphere cells
+    /// always use the undisturbed level here. SeaFlood adds connected mining edits to that original
+    /// sea.
     public static class SeaLevel
     {
-        /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled mods).
+        /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled
+        /// mods).
         const string WorldDirectory = "GameData/Worlds/" + TitanWorld.Id;
         static WorldSetting _world;   // the world the data was loaded for
         static SeaGrid _sea;
@@ -25,7 +27,9 @@ namespace TitanVT.Sea.Simulation
         public static int Version { get; private set; }
 
         /// True when sea data is loaded for the world that is loaded now.
-        public static bool Active => _sea != null && WorldSetting.Current != null && ReferenceEquals(WorldSetting.Current, _world);
+        public static bool Active =>
+            _sea != null && WorldSetting.Current != null
+                && ReferenceEquals(WorldSetting.Current, _world);
 
         public static int Grid => _sea?.Size ?? 0;
         public static float OriginX => _sea?.OriginX ?? 0f;
@@ -51,7 +55,8 @@ namespace TitanVT.Sea.Simulation
                 : null;
             if (!File.Exists(path))
             {
-                ModLog.Warning($"no sea data ({WorldDirectory}/{SeaFileFormat.FileName}), Titan has no methane seas");
+                ModLog.Warning($"no sea data ({WorldDirectory}/{SeaFileFormat.FileName}), " +
+                    "Titan has no methane seas");
                 return;
             }
             try
@@ -60,7 +65,8 @@ namespace TitanVT.Sea.Simulation
                 _sea = sea;
                 _world = world;
                 Version++;
-                ModLog.Info($"sea data: {sea.Size}x{sea.Size} vertices, {sea.Cell} m apart, from {path}");
+                ModLog.Info(
+                    $"sea data: {sea.Size}x{sea.Size} vertices, {sea.Cell} m apart, from {path}");
             }
             catch (Exception e)
             {
@@ -68,16 +74,20 @@ namespace TitanVT.Sea.Simulation
             }
         }
 
-        /// Drawn surface height (m), including the buried margin and edits that reach the waterline.
+        /// Drawn surface height (m), including the buried margin and edits that reach the
+        /// waterline.
         public static float At(Vector3 position)
         {
             var sea = _sea;
             if (sea == null || !Active) return float.NaN;
             var flood = Flood;
-            return flood != null && flood.Surface(position, out float level) ? level : sea.At(position.x, position.z);
+            return flood != null && flood.Surface(position, out float level)
+                ? level
+                : sea.At(position.x, position.z);
         }
 
-        /// Highest surface (m) over a world-space box's x/z footprint, or NaN where there is no sea (see SeaGrid.MaxLevelIn).
+        /// Highest surface (m) over a world-space box's x/z footprint, or NaN where there is no sea
+        /// (see SeaGrid.MaxLevelIn).
         public static float MaxLevelIn(Bounds bounds)
         {
             var sea = _sea;
@@ -87,8 +97,8 @@ namespace TitanVT.Sea.Simulation
             return Flood?.MaxLevelIn(min, max, level) ?? level;
         }
 
-        /// Lowest original ground (m) in the 2 m column over a point (the game's atmosphere cells), or -infinity if
-        /// not known (see SeaGrid.Ground). Safe from worker threads.
+        /// Lowest original ground (m) in the 2 m column over a point (the game's atmosphere cells),
+        /// or -infinity if not known (see SeaGrid.Ground). Safe from worker threads.
         public static float Ground(Vector3 position)
         {
             var sea = _sea;
@@ -101,14 +111,19 @@ namespace TitanVT.Sea.Simulation
             var sea = _sea;
             if (sea == null || !Active) return float.NaN;
             var flood = Flood;
-            if (flood == null) return position.y < sea.Ground(position.x, position.z) ? float.NaN : sea.WetAt(position.x, position.z);
+            if (flood == null)
+                return position.y < sea.Ground(position.x, position.z)
+                    ? float.NaN
+                    : sea.WetAt(position.x, position.z);
             float depth = flood.Depth(position, sea.Depth(position.x, position.y, position.z));
             if (depth > 0) return position.y + depth;
-            if (!flood.Surface(position, out float level)) level = sea.WetAt(position.x, position.z);
+            if (!flood.Surface(position, out float level))
+                level = sea.WetAt(position.x, position.z);
             return position.y >= level ? level : float.NaN;
         }
 
-        /// How far a point lies below the surface (m); 0 when above it or where there is no sea (see SeaGrid.Depth).
+        /// How far a point lies below the surface (m); 0 when above it or where there is no sea
+        /// (see SeaGrid.Depth).
         public static float Depth(Vector3 position)
         {
             var sea = _sea;
@@ -119,7 +134,8 @@ namespace TitanVT.Sea.Simulation
 
         public static bool IsUnder(Vector3 position) => Depth(position) > 0f;
 
-        /// Liquid share of the 2 m cell centred at `centre`, 0..1 (see SeaGrid.FillUnder). Safe from worker threads.
+        /// Liquid share of the 2 m cell centred at `centre`, 0..1 (see SeaGrid.FillUnder). Safe
+        /// from worker threads.
         public static float CellFill(Vector3 centre)
         {
             var sea = _sea;

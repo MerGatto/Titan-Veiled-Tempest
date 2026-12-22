@@ -26,7 +26,8 @@ public class PluginMetadataTests
         Assert.Equal((string)about.Element("Version"), plugin.Version.ToString());
         var infoPath = Path.Combine(Repository.Root, "TitanVeiledTempest.info");
         using var info = JsonDocument.Parse(File.ReadAllText(infoPath));
-        Assert.Equal(info.RootElement.GetProperty("_version").GetString(), plugin.Version.ToString());
+        Assert.Equal(info.RootElement.GetProperty("_version").GetString(),
+            plugin.Version.ToString());
 
         var english = XElement.Load(Repository.GameData("Language", "english.xml"));
         var title = english.Descendants("Record")

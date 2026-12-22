@@ -58,7 +58,8 @@ Shader "TitanVT/Rain"
                 // Indoors the main camera's ordinary Z test handles walls and windows.
                 if (_UseSceneDepth > 0.5)
                 {
-                    float raw = SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture, UNITY_PROJ_COORD(i.screen));
+                    float raw = SAMPLE_DEPTH_TEXTURE_PROJ(
+                        _CameraDepthTexture, UNITY_PROJ_COORD(i.screen));
                     color.a *= saturate((LinearEyeDepth(raw) - i.screen.z) * _InvFade);
                 }
                 return color;

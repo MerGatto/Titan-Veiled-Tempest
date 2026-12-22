@@ -26,7 +26,8 @@ public class SeaWaveTests
                 if (x + 1 == N || z + 1 == N) continue;
                 triangles.AddRange(new[] { i, i + N, i + N + 1, i, i + N + 1, i + 1 });
             }
-        return new SeaWaves(points, Enumerable.Repeat(Vector3.up, points.Length).ToArray(), triangles.ToArray(), Cell);
+        return new SeaWaves(points, Enumerable.Repeat(Vector3.up, points.Length).ToArray(),
+            triangles.ToArray(), Cell);
     }
 
     [Fact]
@@ -62,7 +63,8 @@ public class SeaWaveTests
                 Assert.False(Math.Floor(middle.x) == -1 && Math.Floor(middle.z) == -3);
                 if (middle.x > Edge)
                 {
-                    var drawn = (positions[top[i]] + positions[top[i + 1]] + positions[top[i + 2]]) / 3;
+                    var drawn = (positions[top[i]] + positions[top[i + 1]]
+                        + positions[top[i + 2]]) / 3;
                     Assert.Equal(drawn.y, sea.Offset(drawn), 5);
                 }
             }
@@ -81,7 +83,8 @@ public class SeaWaveTests
         {
             var sea = Ocean();
             sea.SetShore(order);
-            return sea.Triangles.Select(i => sea.Flat[i]).Where(p => p.x == 61).Distinct().OrderBy(p => p.z).ToArray();
+            return sea.Triangles.Select(i => sea.Flat[i]).Where(p => p.x == 61).Distinct()
+                .OrderBy(p => p.z).ToArray();
         }
         var forward = Shore(edits);
         Assert.Equal(2, forward.Length);
@@ -110,8 +113,11 @@ public class SeaWaveTests
     public void FineGridJoinsTheCoarseSeaWithoutGapsOrOverdraw()
     {
         var sea = Ocean();
-        foreach (var eye in new[] { _eye, _eye + new Vector3(-8, 0, 8), _eye + new Vector3(8, 0, -8),
-                                    _eye + Vector3.up * 100, _eye })
+        foreach (var eye in new[]
+        {
+            _eye, _eye + new Vector3(-8, 0, 8), _eye + new Vector3(8, 0, -8),
+            _eye + Vector3.up * 100, _eye
+        })
         {
             Assert.True(sea.Recentre(eye));
             CheckFaces(sea);
@@ -134,7 +140,8 @@ public class SeaWaveTests
             Assert.Equal(indices[i], underside[i + 2]);
             Assert.Equal(indices[i + 1], underside[i + 1]);
             Assert.Equal(indices[i + 2], underside[i]);
-            Vector3 a = sea.Flat[indices[i]], b = sea.Flat[indices[i + 1]], c = sea.Flat[indices[i + 2]];
+            Vector3 a = sea.Flat[indices[i]], b = sea.Flat[indices[i + 1]],
+                c = sea.Flat[indices[i + 2]];
             float twice = Vector3.Cross(b - a, c - a).y;
             Assert.True(twice > 0);
             area += twice / 2;
@@ -144,7 +151,8 @@ public class SeaWaveTests
         }
         Assert.Equal(4 * Edge * Edge, area, 2);
         Assert.Equal(4 * (N - 1), edges.Count);
-        Assert.All(edges, edge => Assert.True(Math.Abs(edge.Item1.x) == Edge || Math.Abs(edge.Item1.z) == Edge));
+        Assert.All(edges, edge => Assert.True(Math.Abs(edge.Item1.x) == Edge
+            || Math.Abs(edge.Item1.z) == Edge));
     }
 
     [Theory]
@@ -209,7 +217,8 @@ public class SeaWaveTests
         var positions = new Vector3[sea.Flat.Length];
         var normals = new Vector3[positions.Length];
         // Cross the shore, reverse direction, jump beyond the overlap, then return from dry land.
-        foreach (var cell in new[] { (0, 0), (1, -1), (2, -1), (3, 0), (5, 3), (4, 2), (-6, -2), (-12, 0), (0, 0) })
+        foreach (var cell in new[] { (0, 0), (1, -1), (2, -1), (3, 0), (5, 3), (4, 2), (-6, -2),
+            (-12, 0), (0, 0) })
         {
             var eye = _eye + new Vector3(cell.Item1 * Cell, 0, cell.Item2 * Cell);
             Assert.True(sea.Recentre(eye));
@@ -325,7 +334,8 @@ public class SeaWaveTests
         var indices = sea.Triangles;
         for (int i = 0; i < indices.Count; i += 3)
         {
-            Vector3 p = (positions[indices[i]] + positions[indices[i + 1]] + positions[indices[i + 2]]) / 3;
+            Vector3 p = (positions[indices[i]] + positions[indices[i + 1]]
+                + positions[indices[i + 2]]) / 3;
             Assert.InRange(Math.Abs(p.y - sea.Offset(p)), 0, 2e-6f);
         }
     }
@@ -384,12 +394,15 @@ public class SeaWaveTests
             var b = sea.WaveB;
             var offsets = tiles.Select(sea.TextureOffset).ToArray();
             sea.Advance(0.25f, wind, _eye, sea.Flat, positions, normals);
-            Assert.Equal(a.x * step.x + a.y * step.y, Mathf.Repeat(sea.WaveA.z - a.z, 2 * Mathf.PI), 1e-6f);
-            Assert.Equal(b.x * step.x + b.y * step.y, Mathf.Repeat(sea.WaveB.z - b.z, 2 * Mathf.PI), 1e-6f);
+            Assert.Equal(a.x * step.x + a.y * step.y,
+                Mathf.Repeat(sea.WaveA.z - a.z, 2 * Mathf.PI), 1e-6f);
+            Assert.Equal(b.x * step.x + b.y * step.y,
+                Mathf.Repeat(sea.WaveB.z - b.z, 2 * Mathf.PI), 1e-6f);
             for (int j = 0; j < tiles.Length; j++)
             {
                 var delta = offsets[j] - sea.TextureOffset(tiles[j]);
-                var moved = new Vector2(delta.x - Mathf.Round(delta.x), delta.y - Mathf.Round(delta.y)) * tiles[j];
+                var moved = new Vector2(delta.x - Mathf.Round(delta.x),
+                    delta.y - Mathf.Round(delta.y)) * tiles[j];
                 Assert.InRange((moved - uvStep).magnitude, 0, 0.00002f);
             }
         }

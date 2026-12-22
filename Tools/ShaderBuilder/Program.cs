@@ -16,16 +16,20 @@ internal static class Program
             return 1;
         }
 
-        var unity = args.Length == 2 ? args[1] : Environment.GetEnvironmentVariable("UNITY_EDITOR_PATH")
+        var unity = args.Length == 2
+            ? args[1]
+            : Environment.GetEnvironmentVariable("UNITY_EDITOR_PATH")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                             "Unity", "Hub", "Editor", UnityVersion, "Editor", "Unity.exe");
         if (!File.Exists(unity))
         {
-            Console.Error.WriteLine($"Unity editor not found at {unity}. Set UNITY_EDITOR_PATH or pass --unity.");
+            Console.Error.WriteLine(
+                $"Unity editor not found at {unity}. Set UNITY_EDITOR_PATH or pass --unity.");
             return 1;
         }
 
-        // dotnet run starts in Tools/ShaderBuilder. Keep Unity's generated files under the repository's obj.
+        // dotnet run starts in Tools/ShaderBuilder. Keep Unity's generated files under the
+        // repository's obj.
         var project = Path.GetFullPath("../../obj/ShaderBuilder");
         PrepareProject(project);
 
@@ -36,8 +40,11 @@ internal static class Program
             UseShellExecute = false,
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
-            ArgumentList = { "-batchmode", "-quit", "-projectPath", project, "-logFile", log,
-                             "-executeMethod", "TitanVT.Tools.ShaderBuilder.Editor.BuildShaders.Build" }
+            ArgumentList =
+            {
+                "-batchmode", "-quit", "-projectPath", project, "-logFile", log,
+                "-executeMethod", "TitanVT.Tools.ShaderBuilder.Editor.BuildShaders.Build"
+            }
         })!;
         editor.WaitForExit();
         if (editor.ExitCode != 0)
@@ -58,13 +65,16 @@ internal static class Program
         Directory.CreateDirectory(editor);
         Directory.CreateDirectory(Path.Combine(project, "Packages"));
         Directory.CreateDirectory(Path.Combine(project, "ProjectSettings"));
-        // Without the version file Unity replaces the manifest with the full default project template.
-        File.WriteAllText(Path.Combine(project, "ProjectSettings", "ProjectVersion.txt"), $"m_EditorVersion: {UnityVersion}\n");
+        // Without the version file Unity replaces the manifest with the full default project
+        // template.
+        File.WriteAllText(Path.Combine(project, "ProjectSettings", "ProjectVersion.txt"),
+            $"m_EditorVersion: {UnityVersion}\n");
         File.WriteAllText(Path.Combine(project, "Packages", "manifest.json"),
                           """{"dependencies":{"com.unity.modules.assetbundle":"1.0.0"}}""");
         CopyShader("../../src/Sea/Rendering", ShaderAssets.SeaRefraction);
         CopyShader("../../src/MethaneTempest/Rain", ShaderAssets.Rain);
-        File.Copy(Path.Combine(SharedDirectory, "ShaderAssets.cs"), Path.Combine(editor, "ShaderAssets.cs"), true);
+        File.Copy(Path.Combine(SharedDirectory, "ShaderAssets.cs"),
+            Path.Combine(editor, "ShaderAssets.cs"), true);
         File.Copy("Editor/BuildShaders.cs", Path.Combine(editor, "BuildShaders.cs"), true);
 
         void CopyShader(string sourceDirectory, string asset)

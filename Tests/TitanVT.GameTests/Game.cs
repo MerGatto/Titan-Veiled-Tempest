@@ -10,10 +10,12 @@ namespace TitanVT.GameTests;
 /// The installed game, as this build was compiled against it.
 static class Game
 {
-    public static readonly string Directory = typeof(Game).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+    public static readonly string Directory =
+        typeof(Game).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .First(a => a.Key == "StationeersDirectory").Value;
 
-    /// The game's other assemblies (what Assembly-CSharp references) load from its folders on demand.
+    /// The game's other assemblies (what Assembly-CSharp references) load from its folders on
+    /// demand.
     [ModuleInitializer]
     internal static void ResolveFromGame()
     {
@@ -39,7 +41,8 @@ static class Game
         return true;
     });
 
-    /// What the game sets up at start for its chemistry: the in-world liquid volume multipliers (MoleHelper), which
-    /// a world (World mode) atmosphere's liquid volume needs. Once per test run: the game adds them to a dictionary.
+    /// What the game sets up at start for its chemistry: the in-world liquid volume multipliers
+    /// (MoleHelper), which a world (World mode) atmosphere's liquid volume needs. Once per test
+    /// run: the game adds them to a dictionary.
     public static void InitializeChemistry() => _ = Chemistry.Value;
 }

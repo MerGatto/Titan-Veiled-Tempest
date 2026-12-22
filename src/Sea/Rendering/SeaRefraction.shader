@@ -53,9 +53,11 @@ Shader "TitanVT/SeaRefraction"
                 o.eyeDepth = o.pos.w;
                 float3 world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.toEye = _WorldSpaceCameraPos - world;
-                o.swellUV.xy = float2(dot(world.xz, _WaveA.xy) - _WaveA.z, dot(world.xz, _WaveB.xy) - _WaveB.z);
+                o.swellUV.xy = float2(dot(world.xz, _WaveA.xy) - _WaveA.z,
+                                      dot(world.xz, _WaveB.xy) - _WaveB.z);
                 o.swellUV.zw = v.texcoord.xy * _SwellUV.xy + _SwellUV.zw;
-                o.rippleUV = float4(TRANSFORM_TEX(v.texcoord, _Broad), TRANSFORM_TEX(v.texcoord, _Fine));
+                o.rippleUV = float4(TRANSFORM_TEX(v.texcoord, _Broad),
+                                    TRANSFORM_TEX(v.texcoord, _Fine));
                 // Follow the same wind-turned tangents as the highlights, even as the camera turns.
                 float3 across = cross(v.normal, v.tangent.xyz) * v.tangent.w;
                 o.axes = float4(mul((float3x3)UNITY_MATRIX_MV, v.tangent.xyz).xy,
@@ -107,10 +109,12 @@ Shader "TitanVT/SeaRefraction"
                 // Only favourably tilted facets pick up the brighter part of the sky.
                 half glint = smoothstep(0.35, 0.70, roll + dot(ripples, half2(1.3, 0.8)));
                 roll += 0.45 * glint;
-                return roll * (1 - smoothstep(100, 220, i.eyeDepth)) * saturate(1.25 - view.y * view.y);
+                return roll * (1 - smoothstep(100, 220, i.eyeDepth))
+                    * saturate(1.25 - view.y * view.y);
             }
 
-            // Mix in perceptual colour so a bright machine loses similar contrast in both colour spaces.
+            // Mix in perceptual colour so a bright machine loses similar contrast
+            // in both colour spaces.
             half3 methaneHaze(half3 scene, half haze, half roll)
             {
                 half3 tint = _Murk.rgb;
@@ -143,7 +147,8 @@ Shader "TitanVT/SeaRefraction"
                 float scale = (1 - exp2(-2 * path)) * max(0.9, _ScreenParams.y / 1080.0);
                 float2 slope = UnpackNormal(tex2D(_Broad, i.rippleUV.xy)).xy * _Strength.x
                              + UnpackNormal(tex2D(_Fine, i.rippleUV.zw)).xy * (_Strength.y * 0.30);
-                float2 bend = clamp(41 * (slope.x * i.axes.xy + slope.y * i.axes.zw), -5.7, 5.7) * scale;
+                float2 bend = clamp(41 * (slope.x * i.axes.xy + slope.y * i.axes.zw), -5.7, 5.7)
+                    * scale;
 
                 // Four inner and eight outer taps. Limit the gaps between samples on 4K displays.
                 half4 original = sampleScene(uv.xy, path);

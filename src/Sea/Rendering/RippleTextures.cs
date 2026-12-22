@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace TitanVT.Sea.Rendering
 {
-    /// Tileable ripple textures, made once: normal maps from a sum of sine waves with whole wave numbers per
-    /// tile (so they wrap seamlessly), and a faint albedo mottle from the same heights.
+    /// Tileable ripple textures, made once: normal maps from a sum of sine waves with whole wave
+    /// numbers per tile (so they wrap seamlessly), and a faint albedo mottle from the same heights.
     static class RippleTextures
     {
         const int Size = 512;
@@ -13,8 +13,13 @@ namespace TitanVT.Sea.Rendering
         static Texture2D _broad, _fine, _albedo;
         static float[] _broadHeights;
 
-        public static Texture2D Broad => _broad ? _broad : (_broad = Normals(TitanWorld.ObjectPrefix + "RippleBroad", 1234, 24, 3, 14, out _broadHeights));
-        public static Texture2D Fine => _fine ? _fine : (_fine = Normals(TitanWorld.ObjectPrefix + "RippleFine", 987, 24, 5, 20, out _));
+        public static Texture2D Broad => _broad
+            ? _broad
+            : (_broad = Normals(TitanWorld.ObjectPrefix + "RippleBroad", 1234, 24, 3, 14,
+                out _broadHeights));
+        public static Texture2D Fine => _fine
+            ? _fine
+            : (_fine = Normals(TitanWorld.ObjectPrefix + "RippleFine", 987, 24, 5, 20, out _));
 
         public static Texture2D Albedo
         {
@@ -42,11 +47,14 @@ namespace TitanVT.Sea.Rendering
         static Texture2D Create(string name, bool linear) =>
             new Texture2D(Size, Size, TextureFormat.RGBA32, true, linear)
             {
-                name = name, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8,
+                name = name, wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear, anisoLevel = 8,
             };
 
-        /// waves sine waves with wave numbers minK..maxK cycles per tile, mostly along a prevailing direction.
-        static Texture2D Normals(string name, int seed, int waves, int minK, int maxK, out float[] heights)
+        /// waves sine waves with wave numbers minK..maxK cycles per tile, mostly along a prevailing
+        /// direction.
+        static Texture2D Normals(string name, int seed, int waves, int minK, int maxK,
+            out float[] heights)
         {
             var rng = new System.Random(seed);
             var kx = new int[waves];
@@ -58,7 +66,8 @@ namespace TitanVT.Sea.Rendering
                 int x, y;
                 do
                 {
-                    float angle = Prevailing + (float)(rng.NextDouble() - 0.5) * (w % 3 == 0 ? Mathf.PI * 2f : 1.6f);
+                    float angle = Prevailing + (float)(rng.NextDouble() - 0.5)
+                        * (w % 3 == 0 ? Mathf.PI * 2f : 1.6f);
                     float k = minK + (float)rng.NextDouble() * (maxK - minK);
                     x = Mathf.RoundToInt(Mathf.Cos(angle) * k);
                     y = Mathf.RoundToInt(Mathf.Sin(angle) * k);
@@ -103,7 +112,8 @@ namespace TitanVT.Sea.Rendering
                 byte x = (byte)Mathf.RoundToInt((n.x * 0.5f + 0.5f) * 255);
                 byte y = (byte)Mathf.RoundToInt((n.y * 0.5f + 0.5f) * 255);
                 byte z = (byte)Mathf.RoundToInt((n.z * 0.5f + 0.5f) * 255);
-                // X in alpha with red at 1 and Y in green: reads right both as DXT5nm (AG) and as RG-or-AG.
+                // X in alpha with red at 1 and Y in green: reads right both as DXT5nm (AG) and as
+                // RG-or-AG.
                 pixels[i] = new Color32(255, y, z, x);
             }
             var texture = Create(name, true);

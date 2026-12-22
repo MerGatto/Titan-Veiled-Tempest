@@ -16,8 +16,9 @@ namespace TitanVT.Sea.Rendering
     /// rolling waves and steepen as the wind rises.
     public class SeaSurface : MonoBehaviour
     {
-        // Near-black with a faint wine cast: a nod to the game's red liquid methane, dark enough that the sea
-        // reads as dark glass, mostly reflection, rather than an opaque red or brown surface.
+        // Near-black with a faint wine cast: a nod to the game's red liquid methane, dark enough
+        // that the sea reads as dark glass, mostly reflection, rather than an opaque red or brown
+        // surface.
         static readonly Color Methane = new Color(0.04f, 0.02f, 0.024f, 1f);
         const string SurfaceName = TitanWorld.ObjectPrefix + "Methane";
         const string UndersideName = SurfaceName + "Underside";
@@ -29,31 +30,35 @@ namespace TitanVT.Sea.Rendering
         /// At full wind both layers are at their steepest and the surface dulls a little.
         /// The sea responds over roughly the time it takes the storm haze to fade in.
         const float FullWind = 15f, WindLag = 8f;
-        const float CalmBroadBump = 0.25f, WindyBroadBump = 0.7f, CalmFineBump = 0.5f, WindyFineBump = 1.1f;
+        const float CalmBroadBump = 0.25f, WindyBroadBump = 0.7f, CalmFineBump = 0.5f,
+            WindyFineBump = 1.1f;
         // Spread the sun across more of each ripple while keeping the crests distinct.
         const float CalmGloss = 0.74f, WindyGloss = 0.69f;
-        /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea even when a
-        /// hill hides it. Every SunCheckEvery seconds: find where the glint sits (the view, mirrored in the sea,
-        /// points at the sun; searched in GlintStep m steps out to GlintReach m) and ask the game's voxel terrain
-        /// whether ground blocks the sun from GlintLift m above it, as solar panels do. Then the sea's layer is
-        /// taken out of the sun light's culling mask: no sun glint (and no sun on the near-black albedo), sky
-        /// reflections stay. The Standard shader's _SPECULARHIGHLIGHTS_OFF keyword did nothing in game (deferred
-        /// lighting computes the sun's specular in its own pass, or the variant is not in the build).
-        /// The answer only switches the glint once it has held for SunHoldFor seconds: near a ridge's edge, or with
-        /// the camera bobbing, single checks flip back and forth, and the whole sea's glint flashed on and off.
-        const float SunCheckEvery = 0.1f, SunHoldFor = 0.5f, GlintStep = 8f, GlintReach = 4000f, GlintLift = 1f;
+        /// Unity's shadows reach only a few hundred metres, so past them the sun glints on the sea
+        /// even when a hill hides it. Every SunCheckEvery seconds: find where the glint sits (the
+        /// view, mirrored in the sea, points at the sun; searched in GlintStep m steps out to
+        /// GlintReach m) and ask the game's voxel terrain whether ground blocks the sun from
+        /// GlintLift m above it, as solar panels do. Then the sea's layer is taken out of the sun
+        /// light's culling mask: no sun glint (and no sun on the near-black albedo), sky
+        /// reflections stay. The Standard shader's _SPECULARHIGHLIGHTS_OFF keyword did nothing in
+        /// game (deferred lighting computes the sun's specular in its own pass, or the variant is
+        /// not in the build). The answer only switches the glint once it has held for SunHoldFor
+        /// seconds: near a ridge's edge, or with the camera bobbing, single checks flip back and
+        /// forth, and the whole sea's glint flashed on and off.
+        const float SunCheckEvery = 0.1f, SunHoldFor = 0.5f, GlintStep = 8f,
+            GlintReach = 4000f, GlintLift = 1f;
 
         Material _material, _refraction, _stormDepth;
         bool _reportedRefraction;
         /// Wind strength now seen by the sea, 0..1 of FullWind.
         float _wind;
-        /// Seconds to the next sun check, whether the sun's highlight is off now, and for how many seconds the
-        /// checks have disagreed with that (see SunHoldFor).
+        /// Seconds to the next sun check, whether the sun's highlight is off now, and for how many
+        /// seconds the checks have disagreed with that (see SunHoldFor).
         float _sunCheckIn, _sunDisagreedFor;
         bool _sunBlocked;
-        /// The sea's layer: Unity's built-in Water layer, which the game leaves unused, so the sun can skip the
-        /// sea alone. CheckSun makes sure the main camera draws it. -1 while not chosen; 0 (Default) when there
-        /// is no such layer, and then the glint stays.
+        /// The sea's layer: Unity's built-in Water layer, which the game leaves unused, so the sun
+        /// can skip the sea alone. CheckSun makes sure the main camera draws it. -1 while not
+        /// chosen; 0 (Default) when there is no such layer, and then the glint stays.
         int _seaLayer = -1;
         const string SeaLayerName = "Water";
 
@@ -80,13 +85,15 @@ namespace TitanVT.Sea.Rendering
         internal static float WaveOffset(Vector3 p) => _instance != null && _instance._waves != null
             ? _instance._waves.Offset(p) : 0f;
 
-        /// Creates the surface and the underwater tint once there is a sea to draw (not on a dedicated server).
+        /// Creates the surface and the underwater tint once there is a sea to draw (not on a
+        /// dedicated server).
         public static void Ensure()
         {
             if (GameManager.IsBatchMode || !SeaLevel.Active) return;
             if (_instance == null)
             {
-                var go = new GameObject(SurfaceName + "Sea", typeof(MeshFilter), typeof(MeshRenderer));
+                var go = new GameObject(SurfaceName + "Sea", typeof(MeshFilter),
+                    typeof(MeshRenderer));
                 DontDestroyOnLoad(go);
                 _instance = go.AddComponent<SeaSurface>();
             }
@@ -109,7 +116,8 @@ namespace TitanVT.Sea.Rendering
                 _refraction = CreateRefraction();
             }
 
-            var under = new GameObject(UndersideName, typeof(MeshFilter), typeof(MeshRenderer)).transform;
+            var under = new GameObject(UndersideName, typeof(MeshFilter),
+                typeof(MeshRenderer)).transform;
             under.SetParent(transform, false);
             _underFilter = under.GetComponent<MeshFilter>();
             _underRenderer = under.GetComponent<MeshRenderer>();
@@ -117,7 +125,10 @@ namespace TitanVT.Sea.Rendering
 
             var depthShader = Shader.Find("Custom/SceneDepth");
             if (depthShader != null && depthShader.isSupported)
-                _stormDepth = new Material(depthShader) { name = TitanWorld.ObjectPrefix + "StormDepth" };
+                _stormDepth = new Material(depthShader)
+                {
+                    name = TitanWorld.ObjectPrefix + "StormDepth"
+                };
             else
                 ModLog.Warning("no storm depth shader, storm haze can extend below the sea");
         }
@@ -162,8 +173,10 @@ namespace TitanVT.Sea.Rendering
                 c.a = UnderAlpha;
                 material.color = c;
             }
-            if (material.HasProperty(SeaShaderIds.Glossiness)) material.SetFloat(SeaShaderIds.Glossiness, CalmGloss);
-            if (material.HasProperty(SeaShaderIds.Metallic)) material.SetFloat(SeaShaderIds.Metallic, 0f);
+            if (material.HasProperty(SeaShaderIds.Glossiness))
+                material.SetFloat(SeaShaderIds.Glossiness, CalmGloss);
+            if (material.HasProperty(SeaShaderIds.Metallic))
+                material.SetFloat(SeaShaderIds.Metallic, 0f);
             if (material.HasProperty(SeaShaderIds.BumpMap))
             {
                 // Mesh UVs are world metres; the tiling turns them into ripple tiles.
@@ -195,7 +208,10 @@ namespace TitanVT.Sea.Rendering
                     ModLog.Warning("sea refraction shader unavailable, using the clear surface");
                     return null;
                 }
-                var pass = new Material(shader) { name = TitanWorld.ObjectPrefix + "SeaRefraction" };
+                var pass = new Material(shader)
+                {
+                    name = TitanWorld.ObjectPrefix + "SeaRefraction"
+                };
                 pass.SetColor(SeaShaderIds.Murk, MethaneTint.Murk);
                 pass.SetTexture(SeaShaderIds.Broad, RippleTextures.Broad);
                 pass.SetTextureScale(SeaShaderIds.Broad, Vector2.one / BroadTile);
@@ -205,7 +221,8 @@ namespace TitanVT.Sea.Rendering
             }
             catch (System.Exception e)
             {
-                ModLog.Warning($"could not load sea refraction, using the clear surface: {e.Message}");
+                ModLog.Warning(
+                    $"could not load sea refraction, using the clear surface: {e.Message}");
                 return null;
             }
         }
@@ -213,7 +230,8 @@ namespace TitanVT.Sea.Rendering
         void LateUpdate()
         {
             var state = GameManager.GameState;
-            bool show = SeaLevel.Active && (state == GameState.Running || state == GameState.Paused);
+            bool show = SeaLevel.Active
+                && (state == GameState.Running || state == GameState.Paused);
             if (show && _builtVersion != SeaLevel.Version) Build();
             show &= _filter.sharedMesh != null && _renderer.sharedMaterial != null;
             _renderer.enabled = show;
@@ -227,8 +245,9 @@ namespace TitanVT.Sea.Rendering
             DrawRefraction();
         }
 
-        /// Only the top mesh, after the game's opaque terrain fog and before the transparent surface.
-        /// Leave the storm camera and the underwater view alone. The shader needs perspective depth.
+        /// Only the top mesh, after the game's opaque terrain fog and before the transparent
+        /// surface. Leave the storm camera and the underwater view alone. The shader needs
+        /// perspective depth.
         void DrawRefraction()
         {
             var camera = Camera.main;
@@ -247,30 +266,35 @@ namespace TitanVT.Sea.Rendering
             if (!_reportedRefraction)
             {
                 ModLog.Info($"submitted sea refraction and methane tint to {camera.name} " +
-                          $"({camera.actualRenderingPath}, {camera.pixelWidth}x{camera.pixelHeight})");
+                    $"({camera.actualRenderingPath}, {camera.pixelWidth}x{camera.pixelHeight})");
                 _reportedRefraction = true;
             }
         }
 
-        /// The storm marches to the nearer of the main camera's depth and the storm card camera's room
-        /// boundaries. The transparent sea leaves the seabed in the main depth buffer. Draw the same bent
-        /// surface into the storm camera alone so the haze stops at the water while the seabed stays visible.
+        /// The storm marches to the nearer of the main camera's depth and the storm card camera's
+        /// room boundaries. The transparent sea leaves the seabed in the main depth buffer. Draw
+        /// the same bent surface into the storm camera alone so the haze stops at the water while
+        /// the seabed stays visible.
         void DrawStormDepth()
         {
             var cameras = CameraController.Instance;
             if (_stormDepth == null || cameras == null || cameras.MainCamera == null) return;
             var storm = cameras.StormCardCamera;
             if (storm == null || !storm.isActiveAndEnabled) return;
-            if (!cameras.MainCamera.TryGetComponent<StormPostEffect>(out var haze) || !haze.isActiveAndEnabled) return;
+            if (!cameras.MainCamera.TryGetComponent<StormPostEffect>(out var haze)
+                || !haze.isActiveAndEnabled)
+                return;
 
-            // Custom/SceneDepth culls front faces. The underside's reversed triangles survive from above.
+            // Custom/SceneDepth culls front faces. The underside's reversed triangles survive from
+            // above.
             var draw = new RenderParams(_stormDepth)
             {
                 camera = storm,
                 layer = storm.gameObject.layer,
                 worldBounds = _underRenderer.bounds,
             };
-            Graphics.RenderMesh(draw, _underFilter.sharedMesh, 0, _underRenderer.localToWorldMatrix);
+            Graphics.RenderMesh(draw, _underFilter.sharedMesh, 0,
+                _underRenderer.localToWorldMatrix);
         }
 
         void CheckSun(float dt)
@@ -278,7 +302,8 @@ namespace TitanVT.Sea.Rendering
             if (_seaLayer < 0 && !ChooseLayer()) return;
             if (_seaLayer == 0) return;
             int bit = 1 << _seaLayer;
-            // Every frame, so the sea never drops out of view should the game reset the camera's mask.
+            // Every frame, so the sea never drops out of view should the game reset the camera's
+            // mask.
             var camera = Camera.main;
             if (camera != null && (camera.cullingMask & bit) == 0) camera.cullingMask |= bit;
 
@@ -292,9 +317,11 @@ namespace TitanVT.Sea.Rendering
             {
                 _sunBlocked = !_sunBlocked;
                 _sunDisagreedFor = 0f;
-                ModLog.Info("sea sun glint " + (_sunBlocked ? "hidden: terrain blocks the sun" : "shown"));
+                ModLog.Info("sea sun glint "
+                    + (_sunBlocked ? "hidden: terrain blocks the sun" : "shown"));
             }
-            // Every check, not only on a change: the game sets the sun's mask anew when a world loads.
+            // Every check, not only on a change: the game sets the sun's mask anew when a world
+            // loads.
             int mask = _sunBlocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
             if (mask != sun.cullingMask) sun.cullingMask = mask;
         }
@@ -309,20 +336,26 @@ namespace TitanVT.Sea.Rendering
             _underFilter.gameObject.layer = _seaLayer;
             if (_seaLayer == 0)
             {
-                ModLog.Info($"no '{SeaLayerName}' layer, the sea's sun glint shows even behind hills");
+                ModLog.Info(
+                    $"no '{SeaLayerName}' layer, the sea's sun glint shows even behind hills");
                 return true;
             }
-            // The game's code never uses the layer; should a prefab sit on it, it loses the sun with the glint.
+            // The game's code never uses the layer; should a prefab sit on it, it loses the sun
+            // with the glint.
             int others = 0;
             foreach (var renderer in FindObjectsOfType<Renderer>())
-                if (renderer.gameObject.layer == _seaLayer && renderer != _renderer && renderer != _underRenderer) others++;
-            ModLog.Info($"sea on layer {_seaLayer} ('{SeaLayerName}'), {others} other renderers there; camera renders " +
-                      $"{camera.actualRenderingPath}, mask 0x{camera.cullingMask:X8}, sun mask 0x{OrbitalSimulation.WorldSun?.cullingMask ?? 0:X8}");
+                if (renderer.gameObject.layer == _seaLayer && renderer != _renderer
+                    && renderer != _underRenderer)
+                    others++;
+            ModLog.Info($"sea on layer {_seaLayer} ('{SeaLayerName}'), " +
+                $"{others} other renderers there; camera renders " +
+                $"{camera.actualRenderingPath}, mask 0x{camera.cullingMask:X8}, " +
+                $"sun mask 0x{OrbitalSimulation.WorldSun?.cullingMask ?? 0:X8}");
             return true;
         }
 
-        /// True when terrain hides the sun from the spot where it glints on the sea. False when unsure (no
-        /// terrain, sun down, no sea along the mirrored view).
+        /// True when terrain hides the sun from the spot where it glints on the sea. False when
+        /// unsure (no terrain, sun down, no sea along the mirrored view).
         static bool SunBlockedAtGlint()
         {
             var terrain = VoxelTerrain.Instance;
@@ -331,10 +364,13 @@ namespace TitanVT.Sea.Rendering
             if (sun.y <= 0f) return false;
             sun.Normalize();
 
-            // The mirrored view: down at the sun's elevation, toward the sun. TerrainCurvature is fresh (Bend).
+            // The mirrored view: down at the sun's elevation, toward the sun. TerrainCurvature is
+            // fresh (Bend).
             var from = CameraController.CameraPosition;
             float horizontal = Mathf.Sqrt(sun.x * sun.x + sun.z * sun.z);
-            var toward = horizontal > 1e-4f ? new Vector2(sun.x / horizontal, sun.z / horizontal) : Vector2.zero;
+            var toward = horizontal > 1e-4f
+                ? new Vector2(sun.x / horizontal, sun.z / horizontal)
+                : Vector2.zero;
             float fall = horizontal > 1e-4f ? sun.y / horizontal : 0f;   // m down per m out
             for (float r = 0f; r <= GlintReach; r += GlintStep)
             {
@@ -342,7 +378,8 @@ namespace TitanVT.Sea.Rendering
                 float level = SeaLevel.At(flat);
                 if (float.IsNaN(level)) continue;
                 flat.y = level;
-                // The sea there is drawn bent down; the view ray meets it once it is no higher than the ray.
+                // The sea there is drawn bent down; the view ray meets it once it is no higher than
+                // the ray.
                 if (level - TerrainCurvature.Drop(flat, from) < from.y - fall * r)
                 {
                     if (toward == Vector2.zero) break;   // sun overhead: only the spot below counts
@@ -365,7 +402,8 @@ namespace TitanVT.Sea.Rendering
         void UpdateWind(float dt)
         {
             _wind = Mathf.Lerp(_wind, WeatherWind(), 1f - Mathf.Exp(-dt / WindLag));
-            _waves.Steer(dt, WeatherManager.IsWeatherEventRunning, WeatherManager.StormDirectionVector);
+            _waves.Steer(dt, WeatherManager.IsWeatherEventRunning,
+                WeatherManager.StormDirectionVector);
         }
 
         void ApplyRipples()
@@ -384,16 +422,17 @@ namespace TitanVT.Sea.Rendering
             if (_refraction != null)
             {
                 Vector2 swell = _waves.TextureOffset(SwellTile);
-                _refraction.SetVector(SeaShaderIds.SwellUV, new Vector4(1f / SwellTile, 1f / SwellTile, swell.x, swell.y));
+                _refraction.SetVector(SeaShaderIds.SwellUV,
+                    new Vector4(1f / SwellTile, 1f / SwellTile, swell.x, swell.y));
                 _refraction.SetTextureOffset(SeaShaderIds.Broad, broadOffset);
                 _refraction.SetTextureOffset(SeaShaderIds.Fine, fineOffset);
                 _refraction.SetVector(SeaShaderIds.Strength, new Vector4(broad, fine, 0, 0));
             }
         }
 
-        /// The terrain shader bends the world down with distance from the camera (TerrainSettings Curvature,
-        /// ~215 m at 2 km for 0.25), so a flat sea would hang above the distant horizon. Bend the sea the same
-        /// way whenever the camera moves.
+        /// The terrain shader bends the world down with distance from the camera (TerrainSettings
+        /// Curvature, ~215 m at 2 km for 0.25), so a flat sea would hang above the distant horizon.
+        /// Bend the sea the same way whenever the camera moves.
         void Bend(float dt)
         {
             TerrainCurvature.Refresh();
@@ -401,7 +440,8 @@ namespace TitanVT.Sea.Rendering
             _waves.SetShore(SeaLevel.Flood?.Shore);
             if (_positions.Length != _waves.Flat.Length) ConfigureBuffers(_renderer.localBounds);
             bool changed = _waves.Recentre(from);
-            // Drop 1 km out: changes when the curvature settings do (orbital view), not only when the camera moves.
+            // Drop 1 km out: changes when the curvature settings do (orbital view), not only when
+            // the camera moves.
             float probe = TerrainCurvature.Drop(from + new Vector3(1000f, 0f, 0f), from);
             var moved = new Vector2(from.x - _bentFrom.x, from.z - _bentFrom.z);
             bool bend = changed || probe != _bentProbe || moved.sqrMagnitude >= 0.25f * 0.25f;
@@ -546,8 +586,8 @@ namespace TitanVT.Sea.Rendering
             _normals = top.normals;
             _waves = new SeaWaves(top.vertices, _normals, top.triangles, SeaLevel.Cell);
             _waves.SetShore(SeaLevel.Flood?.Shore);
-            // Generous bounds, so the sea is never culled while any part of it is in view; deep below too, for
-            // the curvature drop.
+            // Generous bounds, so the sea is never culled while any part of it is in view; deep
+            // below too, for the curvature drop.
             var bounds = top.bounds;
             bounds.Expand(new Vector3(bounds.size.x, 2 * SeaWaves.MaxHeight, bounds.size.z));
             bounds.Encapsulate(bounds.min - new Vector3(0f, 3000f, 0f));
@@ -576,7 +616,8 @@ namespace TitanVT.Sea.Rendering
                     new VertexAttributeDescriptor(VertexAttribute.Position),
                     new VertexAttributeDescriptor(VertexAttribute.Normal, stream: 1),
                     new VertexAttributeDescriptor(VertexAttribute.Tangent, dimension: 4, stream: 1),
-                    new VertexAttributeDescriptor(VertexAttribute.TexCoord0, dimension: 2, stream: 1));
+                    new VertexAttributeDescriptor(VertexAttribute.TexCoord0,
+                        dimension: 2, stream: 1));
                 mesh.bounds = bounds;
             }
             _renderer.localBounds = bounds;
@@ -599,7 +640,8 @@ namespace TitanVT.Sea.Rendering
                 {
                     float level = SeaLevel.Vertex(x, z);
                     float wx = ox + x * cell, wz = oz + z * cell;
-                    vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz); // NaN: never used
+                    // NaN: never used
+                    vertices[z * grid + x] = new Vector3(wx, float.IsNaN(level) ? 0f : level, wz);
                 }
 
             // SeaWaves looks up rows by the first vertex of each triangle. Emit in (z, x)
@@ -609,12 +651,23 @@ namespace TitanVT.Sea.Rendering
                 for (int x = 0; x < grid - 1; x++)
                 {
                     int i = z * grid + x;
-                    bool a = !float.IsNaN(SeaLevel.Vertex(x, z)), d = !float.IsNaN(SeaLevel.Vertex(x + 1, z + 1));
+                    bool a = !float.IsNaN(SeaLevel.Vertex(x, z)),
+                        d = !float.IsNaN(SeaLevel.Vertex(x + 1, z + 1));
                     if (!a || !d) continue;
-                    // Clockwise seen from above: the front faces up. Each triangle only where all its corners have a level
-                    // (SeaLevel.At splits the cell the same way).
-                    if (!float.IsNaN(SeaLevel.Vertex(x, z + 1))) { triangles.Add(i); triangles.Add(i + grid); triangles.Add(i + grid + 1); }
-                    if (!float.IsNaN(SeaLevel.Vertex(x + 1, z))) { triangles.Add(i); triangles.Add(i + grid + 1); triangles.Add(i + 1); }
+                    // Clockwise seen from above: the front faces up. Each triangle only where all
+                    // its corners have a level (SeaLevel.At splits the cell the same way).
+                    if (!float.IsNaN(SeaLevel.Vertex(x, z + 1)))
+                    {
+                        triangles.Add(i);
+                        triangles.Add(i + grid);
+                        triangles.Add(i + grid + 1);
+                    }
+                    if (!float.IsNaN(SeaLevel.Vertex(x + 1, z)))
+                    {
+                        triangles.Add(i);
+                        triangles.Add(i + grid + 1);
+                        triangles.Add(i + 1);
+                    }
                 }
             if (triangles.Count == 0)
             {
@@ -622,8 +675,8 @@ namespace TitanVT.Sea.Rendering
                 return null;
             }
 
-            // Keep only the vertices the triangles use: the dry grid is most of it, and the curvature bend
-            // rewrites every vertex whenever the camera moves.
+            // Keep only the vertices the triangles use: the dry grid is most of it, and the
+            // curvature bend rewrites every vertex whenever the camera moves.
             var remap = new int[vertices.Length];
             for (int i = 0; i < remap.Length; i++) remap[i] = -1;
             var usedVertices = new System.Collections.Generic.List<Vector3>();

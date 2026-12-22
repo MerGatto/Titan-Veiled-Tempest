@@ -6,9 +6,10 @@ using Weather;
 
 namespace TitanVT.Sea.Patches
 {
-    /// The storm haze is a full-screen pass drawn after everything else, the underwater tint included, so under
-    /// the sea it painted the storm over the murk. The game switches it on every frame outside rooms
-    /// (WeatherManager.ManagerUpdate); switch it off again while the camera is under the sea.
+    /// The storm haze is a full-screen pass drawn after everything else, the underwater tint
+    /// included, so under the sea it painted the storm over the murk. The game switches it on every
+    /// frame outside rooms (WeatherManager.ManagerUpdate); switch it off again while the camera is
+    /// under the sea.
     [HarmonyPatch(typeof(WeatherManager), nameof(WeatherManager.ManagerUpdate))]
     [UsedImplicitly]
     public static class WeatherManager_ManagerUpdate_UnderwaterPatch
@@ -22,7 +23,8 @@ namespace TitanVT.Sea.Patches
         {
             if (GameManager.IsBatchMode) return;
             var haze = PostEffect(__instance);
-            if (haze != null && haze.enabled && MethaneTint.Submerged(CameraController.CameraPosition))
+            if (haze != null && haze.enabled
+                && MethaneTint.Submerged(CameraController.CameraPosition))
                 haze.enabled = false;
         }
     }

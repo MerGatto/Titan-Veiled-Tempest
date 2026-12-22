@@ -4,7 +4,8 @@ namespace TitanVT.Tools.TerrainGen.Generation;
 
 public static partial class Generator
 {
-    sealed record Poi(string Key, string Name, string Description, float X, float Z, int R, int G, int B);
+    sealed record Poi(string Key, string Name, string Description, float X, float Z,
+        int R, int G, int B);
 
     const float PoiRadius = 56;
 
@@ -23,7 +24,8 @@ public static partial class Generator
                     float v = score(x, z);
                     if (v > best) { best = v; at = (wx, wz); }
                 }
-            if (float.IsNaN(at.Item1)) throw new InvalidOperationException("POI search found no candidate");
+            if (float.IsNaN(at.Item1))
+                throw new InvalidOperationException("POI search found no candidate");
             return at;
         }
         float High(int x, int z) => h[x, z];
@@ -31,7 +33,8 @@ public static partial class Generator
 
         var roof = ArgMax((x, z) => SegmentDist(x, z, MithrimA, MithrimB) < 350, High);
         var crest = ArgMax((x, z) => Dist(x, z, MegaDune.x, MegaDune.z) < 250, High);
-        var tor = ArgMax((x, z) => x > 1000 && MathF.Abs(z) < 1100 && Dist(x, z, Selk.Cx, Selk.Cz) > 500, High);
+        var tor = ArgMax((x, z) => x > 1000 && MathF.Abs(z) < 1100
+            && Dist(x, z, Selk.Cx, Selk.Cz) > 500, High);
         var mayda = (MaydaSummit.Cx, MaydaSummit.Cz);
         var deep = ArgMax((x, z) => Dist(x, z, KrakenS.Cx, KrakenS.Cz) < 220, Low);
         var pit = ArgMax((x, z) => Dist(x, z, SotraPit.Cx, SotraPit.Cz) < 40, Low);
@@ -43,24 +46,30 @@ public static partial class Generator
         float mohiniA = Flows[0].AngleDeg * MathF.PI / 180f;
         var mohini = (Flows[0].X + 280 * MathF.Cos(mohiniA), Flows[0].Z + 280 * MathF.Sin(mohiniA));
         float breachA = SelkBreachDeg * MathF.PI / 180f;
-        var breach = (Selk.Cx + Selk.R * 1.05f * MathF.Cos(breachA), Selk.Cz + Selk.R * 1.05f * MathF.Sin(breachA));
+        var breach = (Selk.Cx + Selk.R * 1.05f * MathF.Cos(breachA),
+            Selk.Cz + Selk.R * 1.05f * MathF.Sin(breachA));
         // Menrva: the highest point of its rim, a massif of the inner ring, and the breach
-        var rim = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.92f && d < MenrvaR * 1.08f
+        var rim = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.92f
+            && d < MenrvaR * 1.08f
             && Dist(x, z, 253, 1196) > 150, High);
-        var innerRing = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d && d > MenrvaR * 0.35f && d < MenrvaR * 0.55f, High);
+        var innerRing = ArgMax((x, z) => Dist(x, z, Menrva.x, Menrva.z) is var d
+            && d > MenrvaR * 0.35f && d < MenrvaR * 0.55f, High);
         float mbA = MenrvaBreachDeg * MathF.PI / 180f;
-        var menrvaBreach = (Menrva.x + MenrvaR * MathF.Cos(mbA), Menrva.z + MenrvaR * MathF.Sin(mbA));
+        var menrvaBreach = (Menrva.x + MenrvaR * MathF.Cos(mbA),
+            Menrva.z + MenrvaR * MathF.Sin(mbA));
         var throat = ((StraitA.x + StraitB.x) / 2, (StraitA.z + StraitB.z) / 2);
-        var pass = (MithrimA.x + MithrimPassT * (MithrimB.x - MithrimA.x), MithrimA.z + MithrimPassT * (MithrimB.z - MithrimA.z));
+        var pass = (MithrimA.x + MithrimPassT * (MithrimB.x - MithrimA.x),
+            MithrimA.z + MithrimPassT * (MithrimB.z - MithrimA.z));
         // Points on Mayda in its own frame (u along, v across; 1 on the coast)
         (float x, float z) OnMayda(float u, float v)
         {
             float r = Mayda.RotDeg * MathF.PI / 180f, c = MathF.Cos(r), s = MathF.Sin(r);
-            return (Mayda.Cx + u * Mayda.A * c - v * Mayda.B * s, Mayda.Cz + u * Mayda.A * s + v * Mayda.B * c);
+            return (Mayda.Cx + u * Mayda.A * c - v * Mayda.B * s,
+                Mayda.Cz + u * Mayda.A * s + v * Mayda.B * c);
         }
         var ligeiaDeep = ArgMax((x, z) => Dist(x, z, LigeiaDeepAt.x, LigeiaDeepAt.z) < 200, Low);
-        // A lone butte out on the plain in front of the labyrinth's worn-back eastern escarpment: the point that
-        // stands highest over everything 75 m around it.
+        // A lone butte out on the plain in front of the labyrinth's worn-back eastern escarpment:
+        // the point that stands highest over everything 75 m around it.
         float Lone(int x, int z)
         {
             float ring = float.MinValue;
@@ -85,7 +94,8 @@ public static partial class Generator
             ("MohiniFluctus", "Mohini Fluctus",
                 "Frozen tongues of slush spilling down from Doom Mons", mohini),
             ("SelkMeltLake", "Selk Melt Lake",
-                "A cracked sheet of frozen impact melt on the crater floor", (Selk.Cx - 110, Selk.Cz + 40)),
+                "A cracked sheet of frozen impact melt on the crater floor",
+                (Selk.Cx - 110, Selk.Cz + 40)),
             ("SelkBreach", "Selk Breach",
                 "An easy way into Selk, through a river-cut gap in its rim", breach),
             ("DragonflyField", "Dragonfly Field",
@@ -95,7 +105,8 @@ public static partial class Generator
             ("SoiCrater", "Soi Crater",
                 "A lone small crater out on the Adiri Plains", (Soi.Cx, Soi.Cz)),
             ("WinnipegPits", "Winnipeg Lacus",
-                "Deep methane lakes, each inside a raised rim", (WinnipegPits[0].x, WinnipegPits[0].z)),
+                "Deep methane lakes, each inside a raised rim",
+                (WinnipegPits[0].x, WinnipegPits[0].z)),
             ("KrakenDeep", "Kraken Deep",
                 "The deepest point of Kraken Mare", deep),
             ("ThroatOfKraken", "Throat of Kraken",
@@ -127,7 +138,8 @@ public static partial class Generator
             ("GanesaMacula", "Ganesa Macula",
                 "A round dome with a central pit, amid rugged hills", Ganesa),
             ("MaydaCliffs", "Mayda Cliffs",
-                "Sheer sea cliffs with rock stacks standing offshore", OnMayda(MaydaCliffsU, 0.92f)),
+                "Sheer sea cliffs with rock stacks standing offshore",
+                OnMayda(MaydaCliffsU, 0.92f)),
             ("MaydaRias", "Mayda Rias",
                 "Drowned river valleys cutting into Mayda's coast", OnMayda(0.3f, -0.95f)),
             ("LigeiaDeep", "Ligeia Deep",
@@ -142,9 +154,11 @@ public static partial class Generator
             var p = list[i];
             if (!IsPlayable(mission, p.At.x, p.At.z))
                 throw new InvalidOperationException($"POI {p.Key} is outside the playable area");
-            // The discovery popup shows the description on one line; longer text runs off the screen.
+            // The discovery popup shows the description on one line; longer text runs off the
+            // screen.
             if (p.Desc.Length > 60)
-                throw new InvalidOperationException($"POI {p.Key} description is {p.Desc.Length} characters, keep it to 60");
+                throw new InvalidOperationException(
+                    $"POI {p.Key} description is {p.Desc.Length} characters, keep it to 60");
             foreach (var s in spawns)
                 if (Dist(p.At.x, p.At.z, s.X, s.Z) < PoiRadius * 2.5f)
                     throw new InvalidOperationException($"POI {p.Key} is on top of spawn {s.Key}");
@@ -152,8 +166,10 @@ public static partial class Generator
                 if (Dist(p.At.x, p.At.z, q.X, q.Z) < PoiRadius * 2.5f)
                     throw new InvalidOperationException($"POI {p.Key} overlaps {q.Key}");
             // Unique colour per POI; black means none.
-            if ((i + 1) * 8 > 255) throw new InvalidOperationException("too many POIs for their colours");
-            pois.Add(new Poi(p.Key, p.Name, p.Desc, MathF.Round(p.At.x), MathF.Round(p.At.z), (i + 1) * 8, 200, 255 - (i + 1) * 8));
+            if ((i + 1) * 8 > 255)
+                throw new InvalidOperationException("too many POIs for their colours");
+            pois.Add(new Poi(p.Key, p.Name, p.Desc, MathF.Round(p.At.x), MathF.Round(p.At.z),
+                (i + 1) * 8, 200, 255 - (i + 1) * 8));
         }
         return pois;
     }
@@ -169,7 +185,8 @@ public static partial class Generator
                 foreach (var p in pois)
                     if (Dist(wx, wz, p.X, p.Z) <= radius)
                     {
-                        img[px, row, 0] = p.R / 255f; img[px, row, 1] = p.G / 255f; img[px, row, 2] = p.B / 255f;
+                        img[px, row, 0] = p.R / 255f;
+                        img[px, row, 1] = p.G / 255f; img[px, row, 2] = p.B / 255f;
                     }
             }
         return img;

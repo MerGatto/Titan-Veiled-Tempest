@@ -3,8 +3,9 @@ using Xunit;
 
 namespace TitanVT.Tests.TerrainGen;
 
-/// The generator's noise. Its values decide the whole map: if one of these changes, the terrain changes,
-/// and the shipped GameData must be regenerated (TerrainGen generate) along with updating these values.
+/// The generator's noise. Its values decide the whole map: if one of these changes, the terrain
+/// changes, and the shipped GameData must be regenerated (TerrainGen generate) along with updating
+/// these values.
 public class NoiseTests
 {
     [Fact]

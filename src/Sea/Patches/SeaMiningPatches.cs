@@ -14,7 +14,8 @@ namespace TitanVT.Sea.Patches
     [UsedImplicitly]
     internal static class VoxelTerrain_ApplyVoxelWorldEffects_Patch
     {
-        public static void Postfix(Vector3 worldVoxelPosition) => SeaMining.Changed(worldVoxelPosition);
+        public static void Postfix(Vector3 worldVoxelPosition) =>
+            SeaMining.Changed(worldVoxelPosition);
     }
 
     [HarmonyPatch(typeof(VoxelTerrain), TargetMethodName)]

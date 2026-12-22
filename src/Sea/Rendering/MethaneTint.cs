@@ -5,8 +5,8 @@ using UnityEngine.Rendering;
 
 namespace TitanVT.Sea.Rendering
 {
-    /// Murky red view while the camera is below the methane surface: an unlit, alpha-blended quad just
-    /// beyond the main camera's near plane, thicker the deeper the camera is.
+    /// Murky red view while the camera is below the methane surface: an unlit, alpha-blended quad
+    /// just beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
         const string TintName = TitanWorld.ObjectPrefix + nameof(MethaneTint);
@@ -17,11 +17,13 @@ namespace TitanVT.Sea.Rendering
         MeshRenderer _renderer;
         Material _material;
 
-        /// True when a camera at this point sees the underwater view. Weather effects (storm haze, rain) hide
-        /// exactly then: drawn after the tint, they would otherwise show through it. Not in a room (a seabed
-        /// base), a crew module or the landing capsule: the sea is outside, as for swimming and IsUnderGlobalLiquid.
+        /// True when a camera at this point sees the underwater view. Weather effects (storm haze,
+        /// rain) hide exactly then: drawn after the tint, they would otherwise show through it. Not
+        /// in a room (a seabed base), a crew module or the landing capsule: the sea is outside, as
+        /// for swimming and IsUnderGlobalLiquid.
         public static bool Submerged(Vector3 cameraPosition) =>
-            SeaSurface.Shown && SeaLevel.IsUnder(cameraPosition) && !TitanWorld.IsSheltered(cameraPosition);
+            SeaSurface.Shown && SeaLevel.IsUnder(cameraPosition)
+                && !TitanWorld.IsSheltered(cameraPosition);
 
         public static void Ensure()
         {

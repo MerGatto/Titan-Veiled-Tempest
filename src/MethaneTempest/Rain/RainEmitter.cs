@@ -4,8 +4,8 @@ using UnityEngine;
 namespace TitanVT.MethaneTempest.Rain
 {
     /// <summary>
-    /// One size range of methane rain. Unity samples each drop's width, speed and opacity within its
-    /// range and simulates its motion without a per-particle loop in the mod.
+    /// One size range of methane rain. Unity samples each drop's width, speed and opacity within
+    /// its range and simulates its motion without a per-particle loop in the mod.
     /// </summary>
     internal sealed class RainEmitter
     {
@@ -29,7 +29,8 @@ namespace TitanVT.MethaneTempest.Rain
         internal ParticleSystemRenderer RainRenderer { get; private set; }
         private ParticleSystemRenderer _splashRenderer;
 
-        private RainEmitter(string name, float share, Vector2 speed, Vector2 width, Vector2 opacity, float drift)
+        private RainEmitter(string name, float share, Vector2 speed, Vector2 width,
+            Vector2 opacity, float drift)
         {
             _name = name;
             _share = share;
@@ -37,34 +38,42 @@ namespace TitanVT.MethaneTempest.Rain
             _width = width;
             _opacity = opacity;
             _drift = drift;
-            // Even the slowest drop clears the camera and reaches the ground beneath a standing player.
+            // Even the slowest drop clears the camera and reaches the ground beneath a standing
+            // player.
             _lifetime = (EmitterHeight + 4f) / speed.x;
         }
 
-        internal static RainEmitter[] Create(Transform parent, int layer, Material rainMaterial, Material splashMaterial)
+        internal static RainEmitter[] Create(Transform parent, int layer, Material rainMaterial,
+            Material splashMaterial)
         {
             var emitters = new[]
             {
                 // Spawn share, fall speed (m/s), width (m), opacity, response to the wind.
-                new RainEmitter("Fine",   0.35f, new Vector2(14f, 18f), new Vector2(0.020f, 0.035f), new Vector2(0.42f, 0.65f), 1.18f),
-                new RainEmitter("Normal", 0.50f, new Vector2(18f, 22f), new Vector2(0.035f, 0.055f), new Vector2(0.65f, 0.85f), 1.00f),
-                new RainEmitter("Heavy",  0.15f, new Vector2(22f, 26f), new Vector2(0.055f, 0.080f), new Vector2(0.85f, 0.97f), 0.78f),
+                new RainEmitter("Fine",   0.35f, new Vector2(14f, 18f), new Vector2(0.020f, 0.035f),
+                    new Vector2(0.42f, 0.65f), 1.18f),
+                new RainEmitter("Normal", 0.50f, new Vector2(18f, 22f), new Vector2(0.035f, 0.055f),
+                    new Vector2(0.65f, 0.85f), 1.00f),
+                new RainEmitter("Heavy",  0.15f, new Vector2(22f, 26f), new Vector2(0.055f, 0.080f),
+                    new Vector2(0.85f, 0.97f), 0.78f),
             };
 
-            // Fine drops stay in flight longer. Split the particle budget by occupancy at peak rain.
+            // Fine drops stay in flight longer. Split the particle budget by occupancy at peak
+            // rain.
             float meanLifetime = 0f;
             foreach (var emitter in emitters)
                 meanLifetime += emitter._share * emitter._lifetime;
             foreach (var emitter in emitters)
             {
-                int capacity = Mathf.FloorToInt(MaxDrops * emitter._share * emitter._lifetime / meanLifetime);
+                int capacity = Mathf.FloorToInt(MaxDrops * emitter._share * emitter._lifetime
+                    / meanLifetime);
                 emitter.Build(parent, layer, rainMaterial, splashMaterial, capacity);
             }
             return emitters;
         }
 
         // Separate time scales keep the rain from getting heavier with every gust. Sample once per
-        // frame for the whole storm so all three sizes lean together and the storm fade stays independent.
+        // frame for the whole storm so all three sizes lean together and the storm fade stays
+        // independent.
         internal static float RateAt(float time)
         {
             float density = Mathf.PerlinNoise(time / 15f, 31.7f);
@@ -81,14 +90,16 @@ namespace TitanVT.MethaneTempest.Rain
             return (along + across * veer) * (WindSpeed * strength);
         }
 
-        internal void Update(Vector3 cameraPosition, Vector3 wind, float rate, float brightness, bool visible)
+        internal void Update(Vector3 cameraPosition, Vector3 wind, float rate,
+            float brightness, bool visible)
         {
             // Centre each range upwind according to its own typical flight time.
             wind *= _drift;
             float fallTime = EmitterHeight / ((_speed.x + _speed.y) * 0.5f);
             Rain.transform.position = cameraPosition + Vector3.up * EmitterHeight - wind * fallTime;
 
-            // All three velocity axes must use the same curve mode. Each drop keeps its vertical speed.
+            // All three velocity axes must use the same curve mode. Each drop keeps its vertical
+            // speed.
             var vol = Rain.velocityOverLifetime;
             vol.x = new ParticleSystem.MinMaxCurve(wind.x, wind.x);
             vol.z = new ParticleSystem.MinMaxCurve(wind.z, wind.z);
@@ -96,7 +107,8 @@ namespace TitanVT.MethaneTempest.Rain
             emission.rateOverTime = rate * _share;
 
             // Dim the pale hydrocarbon tint at night, preserving the alpha range on each shader.
-            var faint = new Color(0.95f * brightness, 0.95f * brightness, 0.75f * brightness, _opacity.x);
+            var faint = new Color(0.95f * brightness, 0.95f * brightness,
+                0.75f * brightness, _opacity.x);
             var bright = faint;
             bright.a = _opacity.y;
             var rainMain = Rain.main;
@@ -110,7 +122,8 @@ namespace TitanVT.MethaneTempest.Rain
             _splashRenderer.enabled = visible;
         }
 
-        private void Build(Transform parent, int layer, Material rainMaterial, Material splashMaterial, int capacity)
+        private void Build(Transform parent, int layer, Material rainMaterial,
+            Material splashMaterial, int capacity)
         {
             var rainObject = new GameObject(TitanWorld.ObjectPrefix + "Rain_" + _name);
             rainObject.transform.SetParent(parent, false);
@@ -183,7 +196,8 @@ namespace TitanVT.MethaneTempest.Rain
             Splash = BuildSplash(rainObject.transform, splashMaterial);
             var subEmitters = Rain.subEmitters;
             subEmitters.enabled = true;
-            subEmitters.AddSubEmitter(Splash, ParticleSystemSubEmitterType.Collision, ParticleSystemSubEmitterProperties.InheritNothing);
+            subEmitters.AddSubEmitter(Splash, ParticleSystemSubEmitterType.Collision,
+                ParticleSystemSubEmitterProperties.InheritNothing);
         }
 
         private ParticleSystem BuildSplash(Transform parent, Material material)

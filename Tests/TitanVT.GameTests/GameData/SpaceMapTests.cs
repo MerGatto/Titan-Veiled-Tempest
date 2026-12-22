@@ -12,9 +12,11 @@ namespace TitanVT.GameTests.GameData;
 
 public class SpaceMapTests
 {
-    static readonly XElement Stock = XElement.Load(Path.Combine(Game.Directory, "rocketstation_Data",
+    static readonly XElement Stock = XElement.Load(
+        Path.Combine(Game.Directory, "rocketstation_Data",
         "StreamingAssets", "Data", "rocketlocations.xml"));
-    static readonly XElement Titan = XElement.Load(Repository.GameData("rocketlocations.xml")).Element("SpaceMap");
+    static readonly XElement Titan = XElement.Load(Repository.GameData("rocketlocations.xml"))
+        .Element("SpaceMap");
 
     static SpaceMapData ReadMap(XElement xml)
     {
@@ -31,7 +33,8 @@ public class SpaceMapTests
             Assert.Contains((string)icon.Attribute("Id"), icons);
 
         var registered = Stock.Descendants().Attributes("Id").Select(a => a.Value).ToHashSet();
-        var definitions = Titan.DescendantsAndSelf().Where(e => e.Name != "Connection" && e.Name != "Icon");
+        var definitions = Titan.DescendantsAndSelf()
+            .Where(e => e.Name != "Connection" && e.Name != "Icon");
         foreach (var id in definitions.Attributes("Id"))
             Assert.True(registered.Add(id.Value), $"Duplicate rocket template {id.Value}");
     }
@@ -41,13 +44,15 @@ public class SpaceMapTests
     [Fact]
     public void TitanRoutesAndDepositsMatchTheSaturnSystem()
     {
-        var mimas = ReadMap(Stock.Elements("SpaceMap").Single(m => (string)m.Attribute("Id") == "MimasSpaceMap"));
+        var mimas = ReadMap(Stock.Elements("SpaceMap")
+            .Single(m => (string)m.Attribute("Id") == "MimasSpaceMap"));
         var map = ReadMap(Titan);
         Assert.True(map.IsValid());
         Assert.Equal(mimas.DistanceToOrbit, map.DistanceToOrbit);
         Assert.Equal(mimas.EntryNodeData.Code, map.EntryNodeData.Code);
         Assert.Contains(map.EntryNodeData.AvailableActions, a => a is SurfaceScanData);
-        Assert.Contains(map.EntryNodeData.AvailableActions, a => a is DeployData { DeployType: DeployType.DeliveryPayload });
+        Assert.Contains(map.EntryNodeData.AvailableActions,
+            a => a is DeployData { DeployType: DeployType.DeliveryPayload });
 
         var nodes = mimas.NodeDatas.Concat(map.NodeDatas).ToDictionary(n => n.Id);
         var visited = new HashSet<string>();
@@ -55,7 +60,8 @@ public class SpaceMapTests
         void Visit(SpaceMapNodeData stock, SpaceMapNodeData titan)
         {
             Assert.True(visited.Add(titan.Id), $"Repeated location {titan.Id}");
-            Assert.Equal((stock.MapDisplay.X, stock.MapDisplay.Y), (titan.MapDisplay.X, titan.MapDisplay.Y));
+            Assert.Equal((stock.MapDisplay.X, stock.MapDisplay.Y),
+                (titan.MapDisplay.X, titan.MapDisplay.Y));
             Assert.Equal(stock.Children.Count, titan.Children.Count);
             for (int i = 0; i < stock.Children.Count; i++)
             {
@@ -71,7 +77,8 @@ public class SpaceMapTests
             Assert.Equal(stockSites.Difficulty, titanSites.Difficulty);
             Assert.Equal(stockSites.SiteGenerations.Count, titanSites.SiteGenerations.Count);
             siteCount += titanSites.SiteGenerations.Count;
-            foreach (var (expected, actual) in stockSites.SiteGenerations.Zip(titanSites.SiteGenerations))
+            foreach (var (expected, actual) in stockSites.SiteGenerations.Zip(
+                titanSites.SiteGenerations))
                 Assert.Equivalent(expected.DepositData, actual.DepositData, strict: true);
         }
 

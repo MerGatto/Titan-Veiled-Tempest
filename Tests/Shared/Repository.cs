@@ -20,6 +20,7 @@ internal static class Repository
         const string solution = "TitanVT.slnx";
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, solution))) return dir.FullName;
-        throw new DirectoryNotFoundException($"{solution} not found above {AppContext.BaseDirectory}");
+        throw new DirectoryNotFoundException(
+            $"{solution} not found above {AppContext.BaseDirectory}");
     }
 }

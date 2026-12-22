@@ -26,7 +26,8 @@ namespace TitanVT.Shared
                 var bundle = AssetBundle.LoadFromStream(stream);
                 if (bundle == null) return null;
                 try { return bundle.LoadAsset<Shader>(asset); }
-                finally { bundle.Unload(false); } // Keep the loaded shader after closing the stream.
+                // Keep the loaded shader after closing the stream.
+                finally { bundle.Unload(false); }
             }
         }
     }

@@ -4,11 +4,11 @@ namespace TitanVT.Tools.TerrainGen.Terrain;
 
 /// Reads and writes Stationeers terrain chunks (Terrain{i}.dat).
 ///
-/// Format (from TerrainSystem.VoxelOctree.Serialize in Assembly-CSharp): a 4096 world is an octree of
-/// depth 12, cut at depth 2 into 64 sub-octrees of 1024^3. Only the 16 at y = 0 are written. Each file is
-/// gzip of: int32 sub-tree depth (10), the nodes in pre-order, int32 checksum. A node is a flag byte
-/// (bit0 = leaf, bit1 = modified); a leaf adds density and VoxelNodeType bytes; an inner node is followed
-/// by its 8 children, child index = x | y << 1 | z << 2.
+/// Format (from TerrainSystem.VoxelOctree.Serialize in Assembly-CSharp): a 4096 world is an octree
+/// of depth 12, cut at depth 2 into 64 sub-octrees of 1024^3. Only the 16 at y = 0 are written.
+/// Each file is gzip of: int32 sub-tree depth (10), the nodes in pre-order, int32 checksum. A node
+/// is a flag byte (bit0 = leaf, bit1 = modified); a leaf adds density and VoxelNodeType bytes; an
+/// inner node is followed by its 8 children, child index = x | y << 1 | z << 2.
 ///
 /// File index i = c1 * 8 + c2, with c1 / c2 the child indices at depth 1 / 2.
 public static class Voxel
@@ -21,7 +21,7 @@ public static class Voxel
     public const byte TypeNone = 0, TypeCrust = 1, TypeDirt = 2, TypeMacro = 4;
     public const byte SurfaceType = TypeCrust | TypeMacro; // importer default without a crust map
     public const byte FillType = TypeDirt;                // importer default fill type
-    public const int SurfaceBand = 6;                     // voxels written per column by the importer
+    public const int SurfaceBand = 6;  // voxels written per column by the importer
 
     public static IEnumerable<(int index, int x0, int z0)> Chunks()
     {
@@ -49,7 +49,8 @@ public static class Voxel
         public int ChecksumMismatches;
     }
 
-    /// Returns surface height per column (octree x, z), in world metres; NaN where there is no ground.
+    /// Returns surface height per column (octree x, z), in world metres; NaN where there is no
+    /// ground.
     public static float[,] Decode(string terrainDir, DecodeStats stats)
     {
         var height = new float[WorldSize, WorldSize];
@@ -84,14 +85,16 @@ public static class Voxel
             {
                 int y = topY[x, z];
                 if (y < 0) { height[x, z] = float.NaN; continue; }
-                // Importer: density = clamp(0.5 + (h - (y + 0.5)) * 0.25) for the top voxel, so invert it.
+                // Importer: density = clamp(0.5 + (h - (y + 0.5)) * 0.25) for the top voxel, so
+                // invert it.
                 float v = topD[x, z] / 255f;
                 height[x, z] = v >= 1f ? y + 1f : y + 0.5f + (v - 0.5f) * 4f;
             }
         return height;
     }
 
-    static void ReadNode(byte[] d, ref int pos, int x, int y, int z, int size, int[,] topY, byte[,] topD, DecodeStats s)
+    static void ReadNode(byte[] d, ref int pos, int x, int y, int z, int size, int[,] topY,
+        byte[,] topD, DecodeStats s)
     {
         byte flag = d[pos++];
         if ((flag & 2) == 0) s.Unmodified++;
@@ -110,7 +113,8 @@ public static class Voxel
         s.Inner++;
         int h = size / 2;
         for (int i = 0; i < 8; i++)
-            ReadNode(d, ref pos, x + (i & 1) * h, y + ((i >> 1) & 1) * h, z + ((i >> 2) & 1) * h, h, topY, topD, s);
+            ReadNode(d, ref pos, x + (i & 1) * h, y + ((i >> 1) & 1) * h, z + ((i >> 2) & 1) * h,
+                h, topY, topD, s);
     }
 
     /// Same checksum as VoxelOctree.SerializeNode, recomputed from the serialized node bytes.
@@ -144,17 +148,17 @@ public static class Voxel
 
     // ----------------------------------------------------------------- encode
 
-    /// Writes the 16 chunk files for a surface height field (octree x, z; world metres), reproducing what
-    /// the game's heightmap importer plus fill pass produce, with identical sibling leaves collapsed.
-    /// surfaceType gives the VoxelNodeType of each column's surface band (null = importer default), the
-    /// same thing the importer's crust type map selects.
+    /// Writes the 16 chunk files for a surface height field (octree x, z; world metres),
+    /// reproducing what the game's heightmap importer plus fill pass produce, with identical
+    /// sibling leaves collapsed. surfaceType gives the VoxelNodeType of each column's surface band
+    /// (null = importer default), the same thing the importer's crust type map selects.
     public static void Encode(float[,] height, byte[,] surfaceType, string terrainDir)
     {
         Directory.CreateDirectory(terrainDir);
         foreach (var f in Directory.GetFiles(terrainDir, "Terrain*.dat")) File.Delete(f);
 
-        // Per column: top voxel and lowest band voxel. Pyramids of max(top) and min(bandLow) let whole
-        // nodes be classified as air or solid without visiting their voxels.
+        // Per column: top voxel and lowest band voxel. Pyramids of max(top) and min(bandLow) let
+        // whole nodes be classified as air or solid without visiting their voxels.
         var top = new int[WorldSize * WorldSize];
         var low = new int[WorldSize * WorldSize];
         for (int x = 0; x < WorldSize; x++)
@@ -199,7 +203,9 @@ public static class Voxel
                 {
                     int a = prev[(2 * z) * n + 2 * x], b = prev[(2 * z) * n + 2 * x + 1];
                     int c = prev[(2 * z + 1) * n + 2 * x], d = prev[(2 * z + 1) * n + 2 * x + 1];
-                    next[z * m + x] = max ? Math.Max(Math.Max(a, b), Math.Max(c, d)) : Math.Min(Math.Min(a, b), Math.Min(c, d));
+                    next[z * m + x] = max
+                        ? Math.Max(Math.Max(a, b), Math.Max(c, d))
+                        : Math.Min(Math.Min(a, b), Math.Min(c, d));
                 }
             levels.Add(next);
             n = m;
@@ -219,7 +225,8 @@ public static class Voxel
             _height = height; _surfaceType = surfaceType; _maxTop = maxTop; _minLow = minLow;
         }
 
-        /// Writes the node; returns the leaf value (density << 8 | type) if it ended up a leaf, else -1.
+        /// Writes the node; returns the leaf value (density << 8 | type) if it ended up a leaf,
+        /// else -1.
         public int Write(int x, int y, int z, int size)
         {
             int level = System.Numerics.BitOperations.Log2((uint)size);

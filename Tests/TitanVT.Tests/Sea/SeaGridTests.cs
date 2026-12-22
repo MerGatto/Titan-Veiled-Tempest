@@ -8,7 +8,8 @@ public class SeaGridTests
 {
     /// Writes a sea data file the way Water.Save lays it out, independently of it.
     static MemoryStream File(int size, float originX, float originZ, float cell, float[] levels,
-        IEnumerable<(int index, float[] ground)> blocks = null, string magic = "TVSEA", byte version = 2)
+        IEnumerable<(int index, float[] ground)> blocks = null, string magic = "TVSEA",
+            byte version = 2)
     {
         var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, System.Text.Encoding.ASCII, leaveOpen: true))
@@ -32,8 +33,9 @@ public class SeaGridTests
         return ms;
     }
 
-    /// 3 x 3 vertices, 8 m apart from (100, 200). Cell (0, 0) corners: a = 10, b (x+1) = 12, c (z+1) = 14,
-    /// d (x+1, z+1) = 20, not planar, so the two triangles differ. Ground 4 x 4 columns, cell (0, 0) only.
+    /// 3 x 3 vertices, 8 m apart from (100, 200). Cell (0, 0) corners: a = 10, b (x+1) = 12, c
+    /// (z+1) = 14, d (x+1, z+1) = 20, not planar, so the two triangles differ. Ground 4 x 4
+    /// columns, cell (0, 0) only.
     static SeaGrid Sample(float b = 12, float[] ground = null)
     {
         float[] levels =
@@ -106,7 +108,8 @@ public class SeaGridTests
         var sea = Sample();
         Assert.Equal(float.NegativeInfinity, sea.Ground(110, 202));   // cell (1, 0) has no block
         Assert.Equal(float.NegativeInfinity, sea.Ground(90, 202));    // off the grid
-        Assert.Equal(float.NegativeInfinity, sea.Ground(116, 216));   // the last vertex row has no cells
+        // the last vertex row has no cells
+        Assert.Equal(float.NegativeInfinity, sea.Ground(116, 216));
     }
 
     [Fact]
@@ -179,8 +182,10 @@ public class SeaGridTests
     public void RejectsWhatIsNotASeaFile()
     {
         var levels = new float[9];
-        Assert.Throws<InvalidDataException>(() => SeaGrid.Read(File(3, 0, 0, 8, levels, magic: "TVSEB")));
-        Assert.Throws<InvalidDataException>(() => SeaGrid.Read(File(3, 0, 0, 8, levels, version: 1)));
+        Assert.Throws<InvalidDataException>(
+            () => SeaGrid.Read(File(3, 0, 0, 8, levels, magic: "TVSEB")));
+        Assert.Throws<InvalidDataException>(
+            () => SeaGrid.Read(File(3, 0, 0, 8, levels, version: 1)));
         Assert.Throws<InvalidDataException>(() => SeaGrid.Read(File(1, 0, 0, 8, new float[1])));
         Assert.Throws<InvalidDataException>(() => SeaGrid.Read(File(3, 0, 0, 0, levels)));
         Assert.Throws<InvalidDataException>(() => SeaGrid.Read(File(3, 0, 0, float.NaN, levels)));
@@ -210,7 +215,7 @@ public class SeaGridTests
         float[] dry = Enumerable.Repeat(float.NaN, 9).ToArray();
         dry[8] = 5;                                                     // only vertex (2, 2) is wet
         var corner = SeaGrid.Read(File(3, 0, 0, 8, dry));
-        Assert.True(float.IsNaN(corner.MaxLevelIn(0, 0, 7, 7)));        // cell (0, 0) never touches it
+        Assert.True(float.IsNaN(corner.MaxLevelIn(0, 0, 7, 7)));  // cell (0, 0) never touches it
         Assert.Equal(5f, corner.MaxLevelIn(9, 9, 10, 10));
     }
 }

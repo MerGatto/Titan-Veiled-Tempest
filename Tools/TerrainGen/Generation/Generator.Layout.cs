@@ -4,8 +4,9 @@ namespace TitanVT.Tools.TerrainGen.Generation;
 
 public static partial class Generator
 {
-    // Every landform is a scaled-down stand-in for a real Titan feature of the same name: the map is
-    // 4 km across, the real ones are tens to hundreds of km, so shapes follow the real ones but not sizes.
+    // Every landform is a scaled-down stand-in for a real Titan feature of the same name: the map
+    // is 4 km across, the real ones are tens to hundreds of km, so shapes follow the real ones but
+    // not sizes.
 
     sealed record Blob(float Cx, float Cz, float A, float B, float RotDeg, float Wobble, int Id)
     {
@@ -17,33 +18,42 @@ public static partial class Generator
             float u = (dx * c + dz * s) / A, v = (-dx * s + dz * c) / B;
             float len = MathF.Sqrt(u * u + v * v);
             if (len < 1e-4f) return 0;
-            float boundary = 1 + Wobble * n.Perlin(u / len * 1.7f + Id * 13.1f, v / len * 1.7f - Id * 7.3f);
+            float boundary = 1 + Wobble * n.Perlin(u / len * 1.7f + Id * 13.1f,
+                v / len * 1.7f - Id * 7.3f);
             return len / boundary;
         }
     }
 
     /// Simple impact crater; Ejecta > 0 adds a lobed, rayed ejecta blanket.
-    sealed record Crater(string Key, float Cx, float Cz, float R, float Rim, float Depth, float Peak, float Ejecta = 0);
+    sealed record Crater(string Key, float Cx, float Cz, float R, float Rim, float Depth,
+        float Peak, float Ejecta = 0);
 
-    /// River course. Braids > 0: that many shallow interlacing threads in a broad valley instead of one gorge.
-    /// Liquid: depth of liquid methane running in the bed (0 = dry). A wet channel flows into a sea whose level is
-    /// Sea, or, with Into >= 0, joins the river of channel Into at its last point.
-    sealed record Channel(float Depth, float HalfWidth, (float x, float z)[] Points, int Braids = 0, float Liquid = 0,
+    /// River course. Braids > 0: that many shallow interlacing threads in a broad valley instead of
+    /// one gorge. Liquid: depth of liquid methane running in the bed (0 = dry). A wet channel flows
+    /// into a sea whose level is Sea, or, with Into >= 0, joins the river of channel Into at its
+    /// last point.
+    sealed record Channel(float Depth, float HalfWidth, (float x, float z)[] Points, int Braids = 0,
+        float Liquid = 0,
         int Into = -1, float Sea = 0);
 
     /// One carved course, meandered: what RasterizeChannels stamps and what the rivers follow.
-    sealed record Course(List<(float x, float z)> Pts, float Depth, float HalfWidth, float Wall, float Liquid,
+    sealed record Course(List<(float x, float z)> Pts, float Depth, float HalfWidth,
+        float Wall, float Liquid,
         int Channel = -1, int Into = -1, float Sea = 0);
 
-    /// A river along a course: flat liquid at Level from point Head down to the mouth (the points above stay dry).
+    /// A river along a course: flat liquid at Level from point Head down to the mouth (the points
+    /// above stay dry).
     sealed record River(Course Course, int Head, float Level);
 
-    // Sea levels: each sea sits a few metres over its old floor, so the palaeo-shoreline terraces stay dry above it.
+    // Sea levels: each sea sits a few metres over its old floor, so the palaeo-shoreline terraces
+    // stay dry above it.
     const float KrakenSea = KrakenFloor + 4, LigeiaSea = LigeiaFloor + 5;
 
-    /// Tongue of cryovolcanic slush: starts at (X, Z), runs Length along AngleDeg (0 = east, 90 = north)
-    /// and drapes whatever it runs over, with a steep lobed front and curved pressure ridges.
-    sealed record Flow(float X, float Z, float AngleDeg, float Length, float HalfWidth, float Thickness, int Id);
+    /// Tongue of cryovolcanic slush: starts at (X, Z), runs Length along AngleDeg (0 = east, 90 =
+    /// north) and drapes whatever it runs over, with a steep lobed front and curved pressure
+    /// ridges.
+    sealed record Flow(float X, float Z, float AngleDeg, float Length, float HalfWidth,
+        float Thickness, int Id);
 
     // Kraken Mare: two basins joined by a narrow strait (Seldon Fretum, the "Throat of Kraken"),
     // with Mayda Insula in the northern one and the deepest floor in the southern one.
@@ -51,32 +61,37 @@ public static partial class Generator
     static readonly Blob KrakenS = new(-400, -600, 540, 310, 20, 0.16f, 5);
     static readonly (float x, float z) StraitA = (-860, -250), StraitB = (-590, -470);
     const float StraitHalfWidth = 55;
-    // Mayda Insula, after Cassini's radar view of it: a broad block of dissected upland, long east-west, filling
-    // most of the north basin so that only narrow channels part it from the mainland on the west, north and east,
-    // with the open sea to the south. Summit plateau to the north-west behind sea cliffs, a terraced bench to the
-    // south whose valleys are drowned into inlets. Its outline is a rounded block, not an ellipse (MaydaMetric).
+    // Mayda Insula, after Cassini's radar view of it: a broad block of dissected upland, long
+    // east-west, filling most of the north basin so that only narrow channels part it from the
+    // mainland on the west, north and east, with the open sea to the south. Summit plateau to the
+    // north-west behind sea cliffs, a terraced bench to the south whose valleys are drowned into
+    // inlets. Its outline is a rounded block, not an ellipse (MaydaMetric).
     static readonly Blob Mayda = new(-1095, -155, 300, 195, 10, 0.12f, 6);
     /// Where along Mayda's north coast (u in MaydaUV) the cliffs stand.
     const float MaydaCliffsU = -0.05f;
     static readonly Blob MaydaSummit = new(-1230, -125, 130, 72, 10, 0.3f, 8);
     static readonly (float x, float z) Delta = (-820, 160);
     const float KrakenFloor = 46;
-    // Elivagar delta: a bird's-foot delta grown from the apex west-south-west along the channel between Mayda and
-    // the mainland, which it fills with a low plain cut by distributaries (GrowDelta), as in the radar images.
+    // Elivagar delta: a bird's-foot delta grown from the apex west-south-west along the channel
+    // between Mayda and the mainland, which it fills with a low plain cut by distributaries
+    // (GrowDelta), as in the radar images.
     static readonly float DeltaAxis = MathF.Atan2(-0.3f, -1f);
-    static readonly List<((float x, float z) a, (float x, float z) b, float hw, float t)> DeltaBranches = GrowDelta();
+    static readonly List<((float x, float z) a, (float x, float z) b, float hw,
+        float t)> DeltaBranches = GrowDelta();
 
     // Ligeia Mare, with the "Magic Islands" fizz mounds scattered over the whole of its floor
     static readonly Blob Ligeia = new(1080, 1100, 540, 380, -20, 0.18f, 2);
 
-    /// How a Magic Island was built. Tableland: a mound that set hard, flat-topped with terraced flanks and gas
-    /// pockmarks. VentRing: a mound that collapsed round its vent, a rim round a lagoon breached to the sea.
-    /// Hummocks: a low mound broken into knobs, some just awash.
+    /// How a Magic Island was built. Tableland: a mound that set hard, flat-topped with terraced
+    /// flanks and gas pockmarks. VentRing: a mound that collapsed round its vent, a rim round a
+    /// lagoon breached to the sea. Hummocks: a low mound broken into knobs, some just awash.
     enum IsletKind { Tableland, VentRing, Hummocks }
 
-    /// A Magic Island: centre (U, V) in Ligeia's own frame (1 on its unwarped shore), R its half width in metres
-    /// across, Stretch how much longer it is than wide along RotDeg (0 = east), H its height over the old floor.
-    sealed record Islet(float U, float V, float R, float H, float Stretch, float RotDeg, IsletKind Kind);
+    /// A Magic Island: centre (U, V) in Ligeia's own frame (1 on its unwarped shore), R its half
+    /// width in metres across, Stretch how much longer it is than wide along RotDeg (0 = east), H
+    /// its height over the old floor.
+    sealed record Islet(float U, float V, float R, float H, float Stretch, float RotDeg,
+        IsletKind Kind);
 
     static readonly Islet[] MagicIslets =
     {
@@ -106,10 +121,12 @@ public static partial class Generator
     }
 
     static readonly (float x, float z) MagicIslands = IsletAt(MagicIslets[0]);
-    /// Where the Ligeia methane is filled from, and its deepest floor: west of the islands, open water.
+    /// Where the Ligeia methane is filled from, and its deepest floor: west of the islands, open
+    /// water.
     static readonly (float x, float z) LigeiaDeepAt = (880, 1180);
     const float LigeiaFloor = 64;
-    /// How much deeper Ligeia Deep goes than the rest of the sea bottom (Kraken Deep stays the deepest).
+    /// How much deeper Ligeia Deep goes than the rest of the sea bottom (Kraken Deep stays the
+    /// deepest).
     const float LigeiaTroughDepth = 12;
 
     // Dune sea
@@ -120,20 +137,25 @@ public static partial class Generator
     static readonly (float x, float z) MithrimA = (-1750, 500), MithrimB = (-300, 1600);
     const float MithrimPassT = 0.72f, RoofT = 0.38f;
 
-    // Sotra complex: Doom Mons cone, the Sotra Patera collapse pit on its flank, Erebor Mons beside it
+    // Sotra complex: Doom Mons cone, the Sotra Patera collapse pit on its flank, Erebor Mons beside
+    // it
     static readonly (float x, float z) DoomMons = (560, 420), Erebor = (360, 720);
     const float DoomR = 440, DoomHeight = 180, EreborR = 230, EreborHeight = 80;
     /// Doom Mons' summit caldera: radius and how far its floor lies under the rim.
     const float DoomCalderaR = 70, DoomCalderaDepth = 30;
-    /// Cryolava flow lobes down Doom Mons' flanks: direction (degrees, from east toward north), where they start
-    /// and end (fractions of DoomR), half-width and thickness (m). None on the north-east, where Sotra Patera is.
+    /// Cryolava flow lobes down Doom Mons' flanks: direction (degrees, from east toward north),
+    /// where they start and end (fractions of DoomR), half-width and thickness (m). None on the
+    /// north-east, where Sotra Patera is.
     static readonly (float Deg, float From, float To, float HalfWidth, float Thick)[] DoomLobes =
     {
-        (95, 0.14f, 0.78f, 38, 7), (128, 0.16f, 0.62f, 30, 6), (160, 0.13f, 0.9f, 44, 8), (192, 0.18f, 0.55f, 26, 5),
-        (218, 0.14f, 0.82f, 40, 7), (248, 0.2f, 0.6f, 30, 6), (275, 0.13f, 0.88f, 46, 8), (305, 0.17f, 0.7f, 34, 6),
+        (95, 0.14f, 0.78f, 38, 7), (128, 0.16f, 0.62f, 30, 6), (160, 0.13f, 0.9f, 44, 8),
+            (192, 0.18f, 0.55f, 26, 5),
+        (218, 0.14f, 0.82f, 40, 7), (248, 0.2f, 0.6f, 30, 6), (275, 0.13f, 0.88f, 46, 8),
+            (305, 0.17f, 0.7f, 34, 6),
         (335, 0.15f, 0.58f, 28, 5), (-8, 0.22f, 0.75f, 32, 6),
     };
-    /// Parasitic cones on Doom Mons' flanks: direction (degrees), distance (fraction of DoomR), radius, height.
+    /// Parasitic cones on Doom Mons' flanks: direction (degrees), distance (fraction of DoomR),
+    /// radius, height.
     static readonly (float Deg, float R, float Radius, float Height)[] DoomVents =
     {
         (205, 0.52f, 42, 15), (292, 0.42f, 34, 12), (118, 0.64f, 30, 10),
@@ -157,7 +179,8 @@ public static partial class Generator
         new(-1800, 60, -60, 300, 55, 6, 8),
     };
 
-    // Selk: complex crater with terraced walls, a melt-sheet floor, central peaks and a river breach in the rim
+    // Selk: complex crater with terraced walls, a melt-sheet floor, central peaks and a river
+    // breach in the rim
     static readonly Crater Selk = new("Selk", 1250, -450, 310, 36, 34, 46);
     const float SelkBreachDeg = -100;
     // Ksa: young, on the heights above Ligeia
@@ -182,18 +205,19 @@ public static partial class Generator
         new("", 253, 1196, 55, 6, 12, 0),
     };
 
-    // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each holding a lake, out on
-    // the open plain between Kraken, Menrva and Doom Mons. The largest first: the POI is on it.
+    // Winnipeg Lacus: a field of steep raised-rim pits (explosion craters, not impacts), each
+    // holding a lake, out on the open plain between Kraken, Menrva and Doom Mons. The largest
+    // first: the POI is on it.
     static readonly (float x, float z, float r)[] WinnipegPits =
     {
         (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
         (30, 220, 36), (-290, 220, 34), (-60, 450, 30), (-140, 70, 28),
     };
 
-    // Menrva: the largest crater on Titan, an old multi-ring basin worn down by rain and filled with sediment.
-    // A rim broken into arcs, a low outer ring, a ring of hills inside, and Elivagar Flumina draining out through
-    // a breach in the south-west rim (the real Elivagar runs off Menrva too). Mithrim's mountains back onto its
-    // north-west rim.
+    // Menrva: the largest crater on Titan, an old multi-ring basin worn down by rain and filled
+    // with sediment. A rim broken into arcs, a low outer ring, a ring of hills inside, and Elivagar
+    // Flumina draining out through a breach in the south-west rim (the real Elivagar runs off
+    // Menrva too). Mithrim's mountains back onto its north-west rim.
     static readonly (float x, float z) Menrva = (-180, 1080);
     const float MenrvaR = 400, MenrvaFloor = 78, MenrvaBreachDeg = 235;
 
@@ -204,22 +228,30 @@ public static partial class Generator
     {
         // Vid Flumina: steep gorges from the Mithrim Montes down to the Kraken delta
         // (Like the real Vid Flumina, the lower gorges are drowned: Kraken's methane fills them.)
-        new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f), (-820f, 160f) }, Liquid: 3, Sea: KrakenSea),
-        new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) }, Liquid: 2, Into: 0),
-        new(20, 18, new[] { (-2040f, 700f), (-1700f, 620f), (-1450f, 430f), (-1200f, 300f), (-960f, 260f) }, Liquid: 2, Into: 0),
-        // Elivagar Flumina: a braided river rising just outside Menrva's rim breach, feeding the same delta (dry, like the real one)
-        new(3.5f, 9, new[] { (-467f, 670f), (-520f, 520f), (-650f, 330f), (-760f, 210f), (-820f, 160f) }, 4),
+        new(30, 26, new[] { (-1380f, 1060f), (-1230f, 760f), (-1090f, 470f), (-960f, 260f),
+            (-820f, 160f) }, Liquid: 3, Sea: KrakenSea),
+        new(18, 18, new[] { (-720f, 1240f), (-800f, 980f), (-900f, 700f), (-1090f, 470f) },
+            Liquid: 2, Into: 0),
+        new(20, 18, new[] { (-2040f, 700f), (-1700f, 620f), (-1450f, 430f), (-1200f, 300f),
+            (-960f, 260f) }, Liquid: 2, Into: 0),
+        // Elivagar Flumina: a braided river rising just outside Menrva's rim breach, feeding the
+        // same delta (dry, like the real one)
+        new(3.5f, 9, new[] { (-467f, 670f), (-520f, 520f), (-650f, 330f), (-760f, 210f),
+            (-820f, 160f) }, 4),
         // Down from Xanadu into Ligeia
-        new(12, 18, new[] { (1780f, 560f), (1600f, 690f), (1460f, 800f), (1340f, 900f) }, Liquid: 2, Sea: LigeiaSea),
+        new(12, 18, new[] { (1780f, 560f), (1600f, 690f), (1460f, 800f), (1340f, 900f) }, Liquid: 2,
+            Sea: LigeiaSea),
     };
     static readonly (float x, float z) VidConfluence = (-1090, 470);
 
-    /// Named regions: each the ground of its landform (LandformRegion); plain ground no landform claims goes to the
-    /// nearest of these seeds, distance divided by Scale (so the plains regions have the big scales). Outlands lie
-    /// outside the playable area.
-    sealed record NamedRegion(string Name, string Key, int R, int G, int B, float X, float Z, float Scale);
+    /// Named regions: each the ground of its landform (LandformRegion); plain ground no landform
+    /// claims goes to the nearest of these seeds, distance divided by Scale (so the plains regions
+    /// have the big scales). Outlands lie outside the playable area.
+    sealed record NamedRegion(string Name, string Key, int R, int G, int B, float X,
+        float Z, float Scale);
 
-    /// Names are real Titan features (IAU), placed where the map has something like them, not to scale.
+    /// Names are real Titan features (IAU), placed where the map has something like them, not to
+    /// scale.
     static readonly NamedRegion[] NamedRegions =
     {
         // Each one a landform that fills it.
@@ -268,13 +300,16 @@ public static partial class Generator
         ("CoalIron", 150, 75, 40),
     };
 
-    /// What each deep mining profile yields. Touching patches should not share any of it (iron next to
-    /// iron-copper-silicon next to coal-iron reads as the same ore three times).
+    /// What each deep mining profile yields. Touching patches should not share any of it (iron next
+    /// to iron-copper-silicon next to coal-iron reads as the same ore three times).
     static readonly Dictionary<string, string[]> OreElements = new()
     {
-        ["Iron"] = new[] { "Fe" }, ["Silicon"] = new[] { "Si" }, ["IronCopperSilicon"] = new[] { "Fe", "Cu", "Si" },
-        ["Coal"] = new[] { "C" }, ["Nickel"] = new[] { "Ni" }, ["Lead"] = new[] { "Pb" }, ["Silver"] = new[] { "Ag" },
-        ["Gold"] = new[] { "Au" }, ["Cobalt"] = new[] { "Co" }, ["GoldSilver"] = new[] { "Au", "Ag" },
+        ["Iron"] = new[] { "Fe" }, ["Silicon"] = new[] { "Si" },
+            ["IronCopperSilicon"] = new[] { "Fe", "Cu", "Si" },
+        ["Coal"] = new[] { "C" }, ["Nickel"] = new[] { "Ni" }, ["Lead"] = new[] { "Pb" },
+            ["Silver"] = new[] { "Ag" },
+        ["Gold"] = new[] { "Au" }, ["Cobalt"] = new[] { "Co" },
+            ["GoldSilver"] = new[] { "Au", "Ag" },
         ["SilverLeadNickel"] = new[] { "Ag", "Pb", "Ni" }, ["CoalIron"] = new[] { "C", "Fe" },
     };
 
@@ -283,42 +318,48 @@ public static partial class Generator
         !(DeepMining[a].Id is "Coal" or "CoalIron" && DeepMining[b].Id is "Coal" or "CoalIron")
         && OreElements[DeepMining[a].Id].Intersect(OreElements[DeepMining[b].Id]).Any();
 
-    /// Deep mining is laid out the way the game's own worlds do it (compare the Moon's): a patchwork in which every
-    /// ore turns up in several places, with landforms stamping their own shapes over it. Each named region is cut into
-    /// patches that stay inside it; every patch gets one of the ores that fit its region's ground, never the ore of a
-    /// patch it touches (so each named border is an ore border too), picked so the whole map keeps OreShare.
-    /// Regions in BedOres also keep their bed ore over at least OwnOreShare of their ground.
+    /// Deep mining is laid out the way the game's own worlds do it (compare the Moon's): a
+    /// patchwork in which every ore turns up in several places, with landforms stamping their own
+    /// shapes over it. Each named region is cut into patches that stay inside it; every patch gets
+    /// one of the ores that fit its region's ground, never the ore of a patch it touches (so each
+    /// named border is an ore border too), picked so the whole map keeps OreShare. Regions in
+    /// BedOres also keep their bed ore over at least OwnOreShare of their ground.
     static readonly Dictionary<string, string[]> RegionOres = new()
     {
         // Fold mountains: metal veins
-        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver", "Gold", "SilverLeadNickel", "IronCopperSilicon" },
+        ["MithrimMontes"] = new[] { "Nickel", "Iron", "Silver", "Gold", "SilverLeadNickel",
+            "IronCopperSilicon" },
         // River country: gravels on the banks (the placers in the gorges themselves are OreShapes)
         ["VidFlumina"] = new[] { "Iron", "Silicon", "Silver", "IronCopperSilicon" },
         // Impact basin: metal from the impactor and the deep crust it dug up
         ["MenrvaCrater"] = new[] { "Cobalt", "IronCopperSilicon", "Nickel", "Iron", "Silicon" },
-        // Cryovolcanic dome and the volcano (most of Sotra Patera is the Doom Mons corner): sulphides, flow nickel,
-        // evaporite pans
+        // Cryovolcanic dome and the volcano (most of Sotra Patera is the Doom Mons corner):
+        // sulphides, flow nickel, evaporite pans
         ["GanesaMacula"] = new[] { "Cobalt", "Lead", "Nickel" },
         ["SotraPatera"] = new[] { "Cobalt", "Nickel", "Lead", "Iron" },
-        // Seas: organics settled out and pressed into coal, mixed with the iron dust the rivers and meteors
-        // brought in (pure coal only in the deeps, see OreShapes); evaporites along the shores.
+        // Seas: organics settled out and pressed into coal, mixed with the iron dust the rivers and
+        // meteors brought in (pure coal only in the deeps, see OreShapes); evaporites along the
+        // shores.
         ["LigeiaBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
         ["KrakenBasin"] = new[] { "CoalIron", "Lead", "Silicon" },
         // Old battered crust
-        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver", "Lead", "Nickel", "Cobalt" },
+        ["XanaduHighlands"] = new[] { "IronCopperSilicon", "Gold", "Iron", "Silver", "Lead",
+            "Nickel", "Cobalt" },
         // Impact melt and the vein metals of the uplifted floor
         ["SelkCrater"] = new[] { "Iron", "IronCopperSilicon", "SilverLeadNickel", "Gold", "Lead" },
         // Plains: silicate sediment over the bedrock's metal
         ["AdiriPlains"] = new[] { "Silicon", "Iron", "IronCopperSilicon", "Nickel", "Cobalt" },
         // Karst: vein minerals left behind as the plateau dissolved
         ["SikunLabyrinthus"] = new[] { "SilverLeadNickel", "Gold", "Lead", "Silicon", "Iron" },
-        // Dunes: Titan's sand is grains of frozen hydrocarbons over an iron-stained floor, with heavy grains
-        // (gold, silver) left behind where the wind winnows the interdunes
-        ["BeletDuneSea"] = new[] { "CoalIron", "Silicon", "Iron", "GoldSilver", "Nickel", "Lead", "Silver" },
+        // Dunes: Titan's sand is grains of frozen hydrocarbons over an iron-stained floor, with
+        // heavy grains (gold, silver) left behind where the wind winnows the interdunes
+        ["BeletDuneSea"] = new[] { "CoalIron", "Silicon", "Iron", "GoldSilver", "Nickel",
+            "Lead", "Silver" },
     };
 
-    /// Share of the playable area each deep mining profile gets, in percent (balanced against Europa's: surface
-    /// coal is already plentiful, 4x Europa, so pure deep coal is only the seas' deeps).
+    /// Share of the playable area each deep mining profile gets, in percent (balanced against
+    /// Europa's: surface coal is already plentiful, 4x Europa, so pure deep coal is only the seas'
+    /// deeps).
     static readonly Dictionary<string, float> OreShare = new()
     {
         ["Iron"] = 15.0f, ["Silicon"] = 10.3f, ["IronCopperSilicon"] = 8.6f, ["Coal"] = 1.7f,
@@ -326,8 +367,8 @@ public static partial class Generator
         ["Cobalt"] = 8.4f, ["GoldSilver"] = 7.5f, ["SilverLeadNickel"] = 4.0f, ["CoalIron"] = 6.4f,
     };
 
-    /// The About tip promises coal and iron together on the sea beds and the dune fields: these regions always
-    /// have that much of it.
+    /// The About tip promises coal and iron together on the sea beds and the dune fields: these
+    /// regions always have that much of it.
     static readonly Dictionary<string, string> BedOres = new()
     {
         ["KrakenBasin"] = "CoalIron", ["LigeiaBasin"] = "CoalIron", ["BeletDuneSea"] = "CoalIron",
@@ -345,21 +386,27 @@ public static partial class Generator
     /// Bits of a patch smaller than this (region-map pixels) go to the patch round them.
     const int MinPatchPiece = 120;
 
-    /// Landmarks where three patches meet, cut out of the landmark's own region: ore by bearing (0 = east, 90 = north).
-    sealed record OreCorner(string Poi, string Region, float Radius, (float Deg, string Ore)[] Patches);
+    /// Landmarks where three patches meet, cut out of the landmark's own region: ore by bearing (0
+    /// = east, 90 = north).
+    sealed record OreCorner(string Poi, string Region, float Radius,
+        (float Deg, string Ore)[] Patches);
 
     static readonly OreCorner[] OreCorners =
     {
-        // Doom Mons: sulphides on the north and north-east flank round the Sotra pit (the widest sector, so most of
-        // the volcano is volcanic ore), nickel down the Mohini flows, evaporite pans toward Huygens
-        new("DoomMons", "SotraPatera", 260, new[] { (50f, "Cobalt"), (-95f, "Nickel"), (205f, "Lead") }),
-        // Roof of Titan: silver along the northern crest, gold in the western fold belt, nickel down toward Vid
-        // (whose gorges carry the gold and silver placers)
-        new("RoofOfTitan", "MithrimMontes", 280, new[] { (90f, "Silver"), (200f, "Gold"), (-40f, "Nickel") }),
+        // Doom Mons: sulphides on the north and north-east flank round the Sotra pit (the widest
+        // sector, so most of the volcano is volcanic ore), nickel down the Mohini flows, evaporite
+        // pans toward Huygens
+        new("DoomMons", "SotraPatera", 260,
+            new[] { (50f, "Cobalt"), (-95f, "Nickel"), (205f, "Lead") }),
+        // Roof of Titan: silver along the northern crest, gold in the western fold belt, nickel
+        // down toward Vid (whose gorges carry the gold and silver placers)
+        new("RoofOfTitan", "MithrimMontes", 280,
+            new[] { (90f, "Silver"), (200f, "Gold"), (-40f, "Nickel") }),
     };
 
-    /// A landform's own deposit, drawn over the patches: a disc of radius R, or with Line a strip R wide each side.
-    /// It stays inside the named region most of it lies in. (The unnamed craters get none: lone dots read as noise.)
+    /// A landform's own deposit, drawn over the patches: a disc of radius R, or with Line a strip R
+    /// wide each side. It stays inside the named region most of it lies in. (The unnamed craters
+    /// get none: lone dots read as noise.)
     sealed record OreShape(string Ore, float X, float Z, float R, (float x, float z)[] Line = null);
 
     static readonly OreShape[] OreShapes = BuildOreShapes();
@@ -368,13 +415,15 @@ public static partial class Generator
     {
         var list = new List<OreShape>
         {
-            // Placers along the river courses (the Vid's upper gorge would bury the Roof of Titan corner)
+            // Placers along the river courses (the Vid's upper gorge would bury the Roof of Titan
+            // corner)
             new("GoldSilver", 0, 0, 55, Channels[0].Points[1..]),
             new("GoldSilver", 0, 0, 50, Channels[1].Points),
             new("GoldSilver", 0, 0, 50, Channels[2].Points),
             new("Gold", 0, 0, 85, Channels[3].Points),
             new("Silver", 0, 0, 60, Channels[4].Points),
-            // Impact melt on the floor of Selk, meteoritic metal in Soi, a rich pocket under young Ksa
+            // Impact melt on the floor of Selk, meteoritic metal in Soi, a rich pocket under young
+            // Ksa
             new("Nickel", Selk.Cx, Selk.Cz, Selk.R * 0.8f),
             new("Nickel", Soi.Cx, Soi.Cz, Soi.R * 1.4f),
             new("GoldSilver", Ksa.Cx, Ksa.Cz, Ksa.R * 1.35f),
@@ -384,7 +433,8 @@ public static partial class Generator
             // The seas' deeps: the thickest organic sediment, pure coal
             new("Coal", KrakenS.Cx, KrakenS.Cz, 230),
             new("Coal", LigeiaDeepAt.x, LigeiaDeepAt.z, 170),
-            // Evaporite crusts round the mounds the nitrogen fizzed up (the islets' field, not the whole sea)
+            // Evaporite crusts round the mounds the nitrogen fizzed up (the islets' field, not the
+            // whole sea)
             new("Lead", MagicIslands.x, MagicIslands.z, 230),
         };
         list.AddRange(WinnipegPits.Select(p => new OreShape("Silver", p.x, p.z, p.r * 1.5f)));

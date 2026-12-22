@@ -4,9 +4,9 @@ using UnityEngine;
 namespace TitanVT.MethaneTempest.Rain
 {
     /// <summary>
-    /// On the main camera: copies its depth texture into Target during its image effects, the one point
-    /// where the deferred camera's _CameraDepthTexture is certain to be bound (the storm haze reads it there).
-    /// RainEffect enables it only while the overlay camera draws the rain.
+    /// On the main camera: copies its depth texture into Target during its image effects, the one
+    /// point where the deferred camera's _CameraDepthTexture is certain to be bound (the storm haze
+    /// reads it there). RainEffect enables it only while the overlay camera draws the rain.
     /// </summary>
     public class RainDepthGrab : MonoBehaviour
     {
@@ -19,7 +19,8 @@ namespace TitanVT.MethaneTempest.Rain
             Texture depth = Shader.GetGlobalTexture(RainEffect.CameraDepthTextureId);
             if (depth != null)
             {
-                if (Target == null || Target.width != source.width || Target.height != source.height)
+                if (Target == null || Target.width != source.width
+                    || Target.height != source.height)
                     CreateTarget(source.width, source.height);
                 Graphics.Blit(depth, Target);
                 LastCopyFrame = Time.frameCount;
@@ -27,7 +28,8 @@ namespace TitanVT.MethaneTempest.Rain
             else if (!_reportedMissing)
             {
                 _reportedMissing = true;
-                ModLog.Warning("RainEffect: the main camera has no depth texture, rain is not depth-tested.");
+                ModLog.Warning(
+                    "RainEffect: the main camera has no depth texture, rain is not depth-tested.");
             }
             Graphics.Blit(source, destination);
         }

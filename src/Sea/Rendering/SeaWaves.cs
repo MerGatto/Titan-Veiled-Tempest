@@ -18,7 +18,8 @@ namespace TitanVT.Sea.Rendering
         const float TurnFade = 1.5f;
 
         // The UVs rotate so the ripple texture's preferred axis always points downwind.
-        public static readonly Vector2 WindUv = new Vector2(Mathf.Cos(RippleTextures.Prevailing), Mathf.Sin(RippleTextures.Prevailing));
+        public static readonly Vector2 WindUv = new Vector2(Mathf.Cos(RippleTextures.Prevailing),
+            Mathf.Sin(RippleTextures.Prevailing));
         Vector2 _downwind = WindUv;
         bool _started;
         public bool StormDriven { get; private set; }
@@ -51,7 +52,9 @@ namespace TitanVT.Sea.Rendering
         public Vector3[] Flat;
         int ShoreStart => CoarseCount + Width * Width;
         public int FirstAnimated => Active ? CoarseCount : ShoreStart;
-        public int VertexCount => _shoreCount > 0 ? ShoreStart + _shoreCount : Active ? ShoreStart : CoarseCount;
+        public int VertexCount => _shoreCount > 0
+            ? ShoreStart + _shoreCount
+            : Active ? ShoreStart : CoarseCount;
         public ArraySegment<int> Triangles => new ArraySegment<int>(_top, 0, _indexCount);
         public ArraySegment<int> Underside => new ArraySegment<int>(_under, 0, _indexCount);
         public int CoarseCount => _near.Length;
@@ -73,7 +76,8 @@ namespace TitanVT.Sea.Rendering
             _near = new int[vertices.Length];
             _grid = new Vector2Int[vertices.Length];
             for (int i = 0; i < vertices.Length; i++)
-                _grid[i] = new Vector2Int(Mathf.RoundToInt(vertices[i].x / cell), Mathf.RoundToInt(vertices[i].z / cell));
+                _grid[i] = new Vector2Int(Mathf.RoundToInt(vertices[i].x / cell),
+                    Mathf.RoundToInt(vertices[i].z / cell));
             Flat = new Vector3[vertices.Length + Width * Width];
             _normal = new Vector3[Flat.Length];
             vertices.CopyTo(Flat, 0);
@@ -108,7 +112,8 @@ namespace TitanVT.Sea.Rendering
 
             var tiles = new HashSet<Vector2Int>();
             foreach (var p in shore.Keys)
-                tiles.Add(new Vector2Int(Mathf.FloorToInt(p.x / _cell), Mathf.FloorToInt(p.y / _cell)));
+                tiles.Add(new Vector2Int(Mathf.FloorToInt(p.x / _cell),
+                    Mathf.FloorToInt(p.y / _cell)));
             ReserveShore(tiles.Count);
 
             // Share the waterline vertices with the unchanged parts of each tile.
@@ -149,12 +154,14 @@ namespace TitanVT.Sea.Rendering
                     Add(Point(a, normal), Point(b, normal), Point(c, normal));
             }
             foreach (var tile in tiles)
-                for (int i = FirstTriangle(tile.x, tile.y); i < _original.Length && _grid[_original[i]] == tile; i += 3)
+                for (int i = FirstTriangle(tile.x, tile.y); i < _original.Length
+                    && _grid[_original[i]] == tile; i += 3)
                 {
                     _replaced.Add(i);
                     Write(i, 0, 0, 0);
                     Vector3 a = Flat[_original[i]];
-                    Vector3 du = (Flat[_original[i + 1]] - a) / Steps, dv = (Flat[_original[i + 2]] - a) / Steps;
+                    Vector3 du = (Flat[_original[i + 1]] - a) / Steps,
+                        dv = (Flat[_original[i + 2]] - a) / Steps;
                     Vector3 normal = Vector3.Cross(du, dv).normalized;
                     for (int u = 0; u < Steps; u++)
                         for (int v = 0; v < Steps - u; v++)
@@ -187,7 +194,8 @@ namespace TitanVT.Sea.Rendering
             Array.Resize(ref _angles, vertices - CoarseCount);
             Array.Resize(ref _fade, vertices - CoarseCount);
             Array.Resize(ref _heights, vertices - CoarseCount);
-            Array.Resize(ref _top, _original.Length + 6 * (Width * Width + capacity * Steps * Steps));
+            Array.Resize(ref _top, _original.Length
+                + 6 * (Width * Width + capacity * Steps * Steps));
             Array.Resize(ref _under, _top.Length);
         }
 
@@ -359,7 +367,8 @@ namespace TitanVT.Sea.Rendering
                     {
                         float s = (float)u / Steps, t = (float)v / Steps;
                         Flat[i] = Flat[a] + (Flat[b] - Flat[a]) * s + (Flat[c] - Flat[a]) * t;
-                        _normal[i] = _normal[a] + (_normal[b] - _normal[a]) * s + (_normal[c] - _normal[a]) * t;
+                        _normal[i] = _normal[a] + (_normal[b] - _normal[a]) * s
+                            + (_normal[c] - _normal[a]) * t;
                         _angles[i - CoarseCount] = default;
                     }
                     if (u + v < Steps) Add(i, i + du, i + dv);
@@ -411,7 +420,8 @@ namespace TitanVT.Sea.Rendering
                 }
                 StormDriven = storm;
                 _downwind = target;
-                UvTurn = (RippleTextures.Prevailing - Mathf.Atan2(target.y, target.x)) * Mathf.Rad2Deg;
+                UvTurn = (RippleTextures.Prevailing - Mathf.Atan2(target.y, target.x))
+                    * Mathf.Rad2Deg;
                 Array.Clear(_angles, 0, _angles.Length);
             }
             else Shown = Mathf.Min(1, Shown + dt / TurnFade);
@@ -472,7 +482,8 @@ namespace TitanVT.Sea.Rendering
                     if (w.x == 0 && w.y == 0)
                     {
                         float a = ax * p.x + az * p.z, b = bx * p.x + bz * p.z;
-                        _angles[j] = w = new Vector4(Mathf.Sin(a), Mathf.Cos(a), Mathf.Sin(b), Mathf.Cos(b));
+                        _angles[j] = w = new Vector4(Mathf.Sin(a), Mathf.Cos(a),
+                            Mathf.Sin(b), Mathf.Cos(b));
                     }
                     float sa = WaveA.w * fade, sb = WaveB.w * fade;
                     h = sa * (w.x * cosA - w.y * sinA) + sb * (w.z * cosB - w.w * sinB);
@@ -485,7 +496,8 @@ namespace TitanVT.Sea.Rendering
                 if (i >= ShoreStart)
                 {
                     // Keep the splash sampler on the same 1 m grid, even beyond the old shore.
-                    int x = (int)p.x - (_centreX - Radius) * Steps, z = (int)p.z - (_centreZ - Radius) * Steps;
+                    int x = (int)p.x - (_centreX - Radius) * Steps,
+                        z = (int)p.z - (_centreZ - Radius) * Steps;
                     if ((uint)x < Width && (uint)z < Width) _heights[x + z * Width] = h;
                 }
                 positions[i] = bent[i];
@@ -506,7 +518,8 @@ namespace TitanVT.Sea.Rendering
             // Keep the triangle under a swimmer's eyes at simulation level so the
             // waterline matches the underwater tint. Its longest side is sqrt(2) m.
             if (distance < 2.5f)
-                fade *= Mathf.SmoothStep(0, 1, Mathf.Max(distance - 1.5f, Mathf.Abs(y) - MaxHeight));
+                fade *= Mathf.SmoothStep(0, 1,
+                    Mathf.Max(distance - 1.5f, Mathf.Abs(y) - MaxHeight));
             return fade;
         }
 

@@ -7,9 +7,9 @@ using Xunit;
 
 namespace TitanVT.Tests.GameData;
 
-/// The world as shipped in GameData: terrain chunks, sea data and the start locations, checked against each
-/// other. These catch a regenerated terrain without a matching sea file (or the other way round), a corrupt
-/// chunk, or a spawn that ended up under the liquid.
+/// The world as shipped in GameData: terrain chunks, sea data and the start locations, checked
+/// against each other. These catch a regenerated terrain without a matching sea file (or the other
+/// way round), a corrupt chunk, or a spawn that ended up under the liquid.
 public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
 {
     public sealed class World
@@ -30,17 +30,20 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
         /// Ground (m) at world (x, z), bilinear between the columns.
         public float GroundAt(float x, float z)
         {
-            float u = Math.Clamp(x + TestData.Half, 0, TestData.N - 1.001f), v = Math.Clamp(z + TestData.Half, 0, TestData.N - 1.001f);
+            float u = Math.Clamp(x + TestData.Half, 0, TestData.N - 1.001f),
+                v = Math.Clamp(z + TestData.Half, 0, TestData.N - 1.001f);
             int i = (int)u, j = (int)v;
             float t = u - i, s = v - j;
-            return (Height[i, j] * (1 - t) + Height[i + 1, j] * t) * (1 - s) + (Height[i, j + 1] * (1 - t) + Height[i + 1, j + 1] * t) * s;
+            return (Height[i, j] * (1 - t) + Height[i + 1, j] * t) * (1 - s)
+                + (Height[i, j + 1] * (1 - t) + Height[i + 1, j + 1] * t) * s;
         }
 
         public IEnumerable<(string id, float x, float z)> StartLocations() =>
             Xml.Descendants("StartLocation").Select(s =>
             {
                 var p = s.Element("Position");
-                return ((string)s.Attribute("Id"), (float)p.Attribute("x"), (float)p.Attribute("y"));
+                return ((string)s.Attribute("Id"), (float)p.Attribute("x"),
+                    (float)p.Attribute("y"));
             });
     }
 
@@ -51,7 +54,8 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
     public void TerrainChunksAreAllThereAndIntact()
     {
         foreach (var (index, _, _) in Voxel.Chunks())
-            Assert.True(File.Exists(Repository.World("Terrain", $"Terrain{index}.dat")), $"Terrain{index}.dat missing");
+            Assert.True(File.Exists(Repository.World("Terrain", $"Terrain{index}.dat")),
+                $"Terrain{index}.dat missing");
         Assert.Equal(0, _w.Stats.ChecksumMismatches);
 
         float min = float.MaxValue, max = float.MinValue;
@@ -61,8 +65,9 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
             min = MathF.Min(min, h);
             max = MathF.Max(max, h);
         }
-        // The game never generates ore in the vein clusters at y 0-31 (their key is taken by clusters under the
-        // world, see Generator.WorldLift): all ground stands a whole cluster above that layer.
+        // The game never generates ore in the vein clusters at y 0-31 (their key is taken by
+        // clusters under the world, see Generator.WorldLift): all ground stands a whole cluster
+        // above that layer.
         Assert.True(min >= 40, $"lowest ground {min} m: no ore under 32 m");
         Assert.True(max < Voxel.ChunkSize, $"highest ground {max} m");
     }
@@ -89,7 +94,8 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
         Assert.True(sea.GroundBlocks > 0);
     }
 
-    /// The sea file stores the ground under the liquid; it must be the ground of the shipped terrain.
+    /// The sea file stores the ground under the liquid; it must be the ground of the shipped
+    /// terrain.
     [Fact]
     public void SeaGroundMatchesTheTerrain()
     {
@@ -103,33 +109,43 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
                 if (!sea.HasGround(cz * (sea.Size - 1) + cx)) continue;
                 for (int k = 0; k < sea.Columns * sea.Columns; k++)
                 {
-                    // The 2 m column's samples: whole metres x0 .. x0 + 2, z0 .. z0 + 2 (clamped to the map).
-                    int x0 = cx * (int)sea.Cell + k % sea.Columns * 2, z0 = cz * (int)sea.Cell + k / sea.Columns * 2;
+                    // The 2 m column's samples: whole metres x0 .. x0 + 2, z0 .. z0 + 2 (clamped to
+                    // the map).
+                    int x0 = cx * (int)sea.Cell + k % sea.Columns * 2,
+                        z0 = cz * (int)sea.Cell + k / sea.Columns * 2;
                     float min = float.MaxValue;
                     for (int dz = 0; dz <= 2; dz++)
                         for (int dx = 0; dx <= 2; dx++)
-                            min = MathF.Min(min, _w.Height[Math.Min(x0 + dx, TestData.N - 1), Math.Min(z0 + dz, TestData.N - 1)]);
+                            min = MathF.Min(min, _w.Height[Math.Min(x0 + dx, TestData.N - 1),
+                                Math.Min(z0 + dz, TestData.N - 1)]);
                     float stored = sea.Ground(x0 + 1 - TestData.Half, z0 + 1 - TestData.Half);
                     float err = MathF.Abs(stored - min);
-                    if (err > worst) { worst = err; where = $"column at ({x0 - TestData.Half}, {z0 - TestData.Half}): sea file {stored} m, terrain {min} m"; }
+                    if (err > worst)
+                    {
+                        worst = err;
+                        where = $"column at ({x0 - TestData.Half}, {z0 - TestData.Half}): " +
+                            $"sea file {stored} m, terrain {min} m";
+                    }
                     columns++;
                 }
             }
         Assert.True(columns > 0);
         // Centimetres in the file, and the chunks store heights to 4 m / 255.
-        Assert.True(worst < 0.05f, $"sea data does not match the terrain (regenerate both): worst {where}");
+        Assert.True(worst < 0.05f,
+            $"sea data does not match the terrain (regenerate both): worst {where}");
     }
 
     [Fact]
     public void LiquidSitsOverItsGround()
     {
-        // Where the mod says there is liquid, the terrain is under it (allowing for the column minimum the sea
-        // file keeps, which can be lower than the ground at the exact point).
+        // Where the mod says there is liquid, the terrain is under it (allowing for the column
+        // minimum the sea file keeps, which can be lower than the ground at the exact point).
         var rng = new Random(5);
         int wet = 0;
         for (int n = 0; n < 300_000; n++)
         {
-            float x = -2040 + (float)rng.NextDouble() * 4080, z = -2040 + (float)rng.NextDouble() * 4080;
+            float x = -2040 + (float)rng.NextDouble() * 4080,
+                z = -2040 + (float)rng.NextDouble() * 4080;
             float level = _w.Sea.WetAt(x, z);
             if (float.IsNaN(level)) continue;
             wet++;
@@ -150,16 +166,20 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
             for (float dx = -12; dx <= 12; dx += 3)
                 for (float dz = -12; dz <= 12; dz += 3)
                 {
-                    float level = _w.Sea.WetAt(x + dx, z + dz), ground = _w.GroundAt(x + dx, z + dz);
+                    float level = _w.Sea.WetAt(x + dx, z + dz),
+                        ground = _w.GroundAt(x + dx, z + dz);
                     Assert.True(float.IsNaN(level) || level <= ground,
-                        $"{id}: liquid at {level:F1} m over ground {ground:F1} m at ({x + dx}, {z + dz})");
+                        $"{id}: liquid at {level:F1} m over ground {ground:F1} m " +
+                        $"at ({x + dx}, {z + dz})");
                 }
 
             // Region maps are north-up: top row is +z.
             int px = (int)((x + TestData.Half) / TestData.N * mission.Width);
             int py = (int)((1 - (z + TestData.Half) / TestData.N) * mission.Height);
-            var rgb = (Byte(mission[px, py, 0]), Byte(mission[px, py, 1]), Byte(mission[px, py, 2]));
-            Assert.True(rgb == (0, 255, 0), $"{id} at ({x}, {z}) is not in the valid play area (mission map {rgb})");
+            var rgb = (Byte(mission[px, py, 0]), Byte(mission[px, py, 1]),
+                Byte(mission[px, py, 2]));
+            Assert.True(rgb == (0, 255, 0),
+                $"{id} at ({x}, {z}) is not in the valid play area (mission map {rgb})");
         }
     }
 

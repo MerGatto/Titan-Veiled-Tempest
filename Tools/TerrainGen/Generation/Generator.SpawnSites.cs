@@ -4,29 +4,41 @@ namespace TitanVT.Tools.TerrainGen.Generation;
 
 public static partial class Generator
 {
-    sealed record Spawn(string Key, string Name, string Description, float X, float Z, float Roughness, float Height);
+    sealed record Spawn(string Key, string Name, string Description, float X, float Z,
+        float Roughness, float Height);
 
-    /// Start locations sit in dramatic places; each gets a small levelled pad so a base can go down.
-    /// Low = search the lowest ground within 150 m (a canyon floor) instead of using the point as given.
-    sealed record SpawnSite(string Key, string Name, string Description, float X, float Z, float Pad, bool Low = false);
+    /// Start locations sit in dramatic places; each gets a small levelled pad so a base can go
+    /// down. Low = search the lowest ground within 150 m (a canyon floor) instead of using the
+    /// point as given.
+    sealed record SpawnSite(string Key, string Name, string Description, float X, float Z,
+        float Pad, bool Low = false);
 
     static readonly SpawnSite[] SpawnSites =
     {
         new("MaydaInsula", "Mayda Insula",
-            "A rugged upland bench on Mayda Insula, with Kraken Mare on every side and the Elivagar delta across the water.",
+            "A rugged upland bench on Mayda Insula, with Kraken Mare on every side " +
+            "and the Elivagar delta across the water.",
             -975, -75, 32),
         new("LigeiaShore", "Ligeia Shore",
-            "A terrace on the north shore of Ligeia Mare, the Magic Islands offshore and Ksa Crater on the heights behind.", 1300, 1400, 36),
+            "A terrace on the north shore of Ligeia Mare, the Magic Islands offshore " +
+            "and Ksa Crater on the heights behind.",
+            1300, 1400, 36),
         new("WinnipegPits", "Winnipeg Pits",
-            "An open plain among the deep methane pits of Winnipeg Lacus, below the broken south rim of Menrva.", -160, 525, 32),
+            "An open plain among the deep methane pits of Winnipeg Lacus, " +
+            "below the broken south rim of Menrva.",
+            -160, 525, 32),
         new("SelkCrater", "Selk Crater",
-            "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.", 1360, -470, 40),
+            "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.",
+            1360, -470, 40),
         new("DragonflyFields", "Dragonfly Fields",
-            "Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, within reach of Selk and Soi craters.",
+            "Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, " +
+            "within reach of Selk and Soi craters.",
             880, -1170, 40),
-        // West flank of Doom Mons, past the end of its short 192-degree lobe and between the long 160 and 218 lobes.
+        // West flank of Doom Mons, past the end of its short 192-degree lobe and between the long
+        // 160 and 218 lobes.
         new("DoomFlank", "Doom Mons Flank",
-            "A bench on the west flank of Doom Mons between frozen slush flows, the summit caldera above and the Winnipeg pits below.",
+            "A bench on the west flank of Doom Mons between frozen slush flows, " +
+            "the summit caldera above and the Winnipeg pits below.",
             275, 395, 36),
     };
 
@@ -51,10 +63,11 @@ public static partial class Generator
         return list;
     }
 
-    /// Levels a disc to the median height of its centre. The flat core reaches 0.6 of the radius (at least 24 m);
-    /// past it the ground is cut or filled to at most PadBankSlope, so the bank runs out into the hillside wherever
-    /// it meets it. On a flank that makes a bench cut into the slope with a talus bank below, not a disc standing
-    /// on walls: a fixed-width blend left Doom Mons Flank's pad on 18 m walls at 60 degrees.
+    /// Levels a disc to the median height of its centre. The flat core reaches 0.6 of the radius
+    /// (at least 24 m); past it the ground is cut or filled to at most PadBankSlope, so the bank
+    /// runs out into the hillside wherever it meets it. On a flank that makes a bench cut into the
+    /// slope with a talus bank below, not a disc standing on walls: a fixed-width blend left Doom
+    /// Mons Flank's pad on 18 m walls at 60 degrees.
     static void Pad(float[,] h, float wx, float wz, float radius)
     {
         int cx = (int)wx + Half, cz = (int)wz + Half, r = (int)radius;
@@ -72,11 +85,13 @@ public static partial class Generator
                 float d = MathF.Sqrt(dx * dx + dz * dz);
                 if (d > reach) continue;
                 int x = cx + dx, z = cz + dz;
-                // The bank steepens over its first 8 m, so the pad's edge is a rounded lip rather than a crease.
+                // The bank steepens over its first 8 m, so the pad's edge is a rounded lip rather
+                // than a crease.
                 float e = MathF.Max(0, d - flat), rise = bank * (e < 8 ? e * e / 16 : e - 4);
                 float v = Math.Clamp(h[x, z], target - rise, target + rise);
                 if (d > reach - 2 && MathF.Abs(v - h[x, z]) > 0.01f)
-                    throw new InvalidOperationException($"spawn pad bank at ({wx},{wz}) does not meet the ground within {reach} m");
+                    throw new InvalidOperationException(
+                        $"spawn pad bank at ({wx},{wz}) does not meet the ground within {reach} m");
                 h[x, z] = v;
             }
     }
@@ -89,10 +104,14 @@ public static partial class Generator
         var list = new List<Spawn>();
         foreach (var s in sites)
         {
-            if (!IsPlayable(mission, s.X, s.Z)) throw new InvalidOperationException($"spawn {s.Key} is outside the playable area");
+            if (!IsPlayable(mission, s.X, s.Z))
+                throw new InvalidOperationException($"spawn {s.Key} is outside the playable area");
             float rough = Roughness(h, s.X, s.Z);
-            if (rough > 1.5f) throw new InvalidOperationException($"spawn {s.Key} is not flat enough ({rough:F1} m)");
-            list.Add(new Spawn(s.Key, s.Name, s.Description, MathF.Round(s.X), MathF.Round(s.Z), rough, h[(int)s.X + Half, (int)s.Z + Half]));
+            if (rough > 1.5f)
+                throw new InvalidOperationException(
+                    $"spawn {s.Key} is not flat enough ({rough:F1} m)");
+            list.Add(new Spawn(s.Key, s.Name, s.Description, MathF.Round(s.X), MathF.Round(s.Z),
+                rough, h[(int)s.X + Half, (int)s.Z + Half]));
         }
         return list;
     }

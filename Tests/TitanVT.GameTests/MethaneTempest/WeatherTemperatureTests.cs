@@ -11,18 +11,20 @@ using Xunit;
 
 namespace TitanVT.GameTests.MethaneTempest;
 
-/// Every weather event in weather.xml against the game's phase curves. The planet's air is the world's
-/// temperature curve (TitanVT.xml, over the sun's angle) plus the running event's offset, read and applied by
-/// the game's own GlobalTemperatureFloatOffset. No event may freeze the methane or liquefy the nitrogen; dry
-/// events must keep the air above where methane condenses (a dust storm at -60 K once did all three), and the
-/// methane tempest must actually reach it, or it never rains.
+/// Every weather event in weather.xml against the game's phase curves. The planet's air is the
+/// world's temperature curve (TitanVT.xml, over the sun's angle) plus the running event's offset,
+/// read and applied by the game's own GlobalTemperatureFloatOffset. No event may freeze the methane
+/// or liquefy the nitrogen; dry events must keep the air above where methane condenses (a dust
+/// storm at -60 K once did all three), and the methane tempest must actually reach it, or it never
+/// rains.
 public class WeatherTemperatureTests
 {
-    /// The planet's pressure is ~147.8 kPa at night; a little higher raises every phase point a little, so it
-    /// is the stricter one to test the dry events with.
+    /// The planet's pressure is ~147.8 kPa at night; a little higher raises every phase point a
+    /// little, so it is the stricter one to test the dry events with.
     static readonly PressurekPa Surface = new(150);
 
-    static double Evaporates(Chemistry.GasType gas) => MoleHelper.EvaporationTemperature(gas, Surface).ToDouble();
+    static double Evaporates(Chemistry.GasType gas) =>
+        MoleHelper.EvaporationTemperature(gas, Surface).ToDouble();
 
     static readonly XDocument Weather = XDocument.Load(Repository.GameData("weather.xml"));
     static readonly XDocument World = XDocument.Load(Repository.WorldXml);
@@ -33,9 +35,12 @@ public class WeatherTemperatureTests
     /// The event's TemperatureOffset as the game reads it (XmlSerializer on the game's own type).
     static GlobalTemperatureFloatOffset Offset(string id)
     {
-        var element = Weather.Descendants("WeatherEvent").Single(e => (string)e.Attribute("Id") == id).Element("TemperatureOffset");
-        Assert.True(element != null, $"{id} has no TemperatureOffset (a TemperatureOffsetCurve is not checked here)");
-        var serializer = new XmlSerializer(typeof(GlobalTemperatureFloatOffset), new XmlRootAttribute("TemperatureOffset"));
+        var element = Weather.Descendants("WeatherEvent")
+            .Single(e => (string)e.Attribute("Id") == id).Element("TemperatureOffset");
+        Assert.True(element != null,
+            $"{id} has no TemperatureOffset (a TemperatureOffsetCurve is not checked here)");
+        var serializer = new XmlSerializer(typeof(GlobalTemperatureFloatOffset),
+            new XmlRootAttribute("TemperatureOffset"));
         using var reader = element.CreateReader();
         return (GlobalTemperatureFloatOffset)serializer.Deserialize(reader);
     }
@@ -43,7 +48,8 @@ public class WeatherTemperatureTests
     /// The air over a full day, sun angle 0 (noon) to 180 degrees, with the event running.
     static IEnumerable<(float angle, double kelvin)> Day(string id)
     {
-        var curve = new Curve(World.Descendants("GlobalAtmosphere").Elements("Temperature").Single());
+        var curve = new Curve(World.Descendants("GlobalAtmosphere")
+            .Elements("Temperature").Single());
         var offset = Offset(id);
         for (float angle = 0; angle <= 180; angle += 0.5f)
             yield return (angle, curve.Evaluate(angle) + offset.GetOffset(angle));
@@ -64,8 +70,11 @@ public class WeatherTemperatureTests
         double methaneFreezes = Chemistry.TRIPLE_POINT_TEMPERATURE_METHANE_K.ToDouble();
         double nitrogenCondenses = Evaporates(Chemistry.GasType.Nitrogen);
         var (angle, coldest) = Day(id).MinBy(p => p.kelvin);
-        Assert.True(coldest > methaneFreezes + 2, $"{id}: {coldest:F1} K at sun angle {angle}, methane freezes at {methaneFreezes:F1} K");
-        Assert.True(coldest > nitrogenCondenses + 2, $"{id}: {coldest:F1} K at sun angle {angle}, nitrogen condenses at {nitrogenCondenses:F1} K");
+        Assert.True(coldest > methaneFreezes + 2,
+            $"{id}: {coldest:F1} K at sun angle {angle}, methane freezes at {methaneFreezes:F1} K");
+        Assert.True(coldest > nitrogenCondenses + 2,
+            $"{id}: {coldest:F1} K at sun angle {angle}, " +
+            $"nitrogen condenses at {nitrogenCondenses:F1} K");
     }
 
     [Theory]
@@ -75,17 +84,20 @@ public class WeatherTemperatureTests
         if (id == WeatherConstants.TitanMethaneTempestId) return;   // the one that is meant to
         double condenses = Evaporates(Chemistry.GasType.Methane);
         var (angle, coldest) = Day(id).MinBy(p => p.kelvin);
-        Assert.True(coldest > condenses + 1, $"{id}: {coldest:F1} K at sun angle {angle}, methane condenses at {condenses:F1} K");
+        Assert.True(coldest > condenses + 1,
+            $"{id}: {coldest:F1} K at sun angle {angle}, methane condenses at {condenses:F1} K");
     }
 
-    /// The world's coldest air (night, TitanVT.xml) stays above where the planet's methane condenses, so it
-    /// rains only when the storm cools the planet (VolatilesBoost).
+    /// The world's coldest air (night, TitanVT.xml) stays above where the planet's methane
+    /// condenses, so it rains only when the storm cools the planet (VolatilesBoost).
     [Fact]
     public void NightAirIsAboveTheCondensationPoint()
     {
-        double night = World.Descendants("GlobalAtmosphere").Elements("Temperature").Elements("Key").Min(k => (double)k.Attribute("Value"));
+        double night = World.Descendants("GlobalAtmosphere").Elements("Temperature").Elements("Key")
+            .Min(k => (double)k.Attribute("Value"));
         double condensation = Evaporates(Chemistry.GasType.Methane);
-        Assert.True(night > condensation + 2, $"night air {night} K, methane condenses at {condensation:F1} K");
+        Assert.True(night > condensation + 2,
+            $"night air {night} K, methane condenses at {condensation:F1} K");
     }
 
     [Fact]
@@ -93,42 +105,50 @@ public class WeatherTemperatureTests
     {
         double condenses = Evaporates(Chemistry.GasType.Methane);
         double coldest = Day(WeatherConstants.TitanMethaneTempestId).Min(p => p.kelvin);
-        Assert.True(coldest < condenses, $"the tempest only cools the air to {coldest:F1} K; methane condenses at {condenses:F1} K");
+        Assert.True(coldest < condenses, $"the tempest only cools the air to {coldest:F1} K; " +
+            $"methane condenses at {condenses:F1} K");
     }
 
-    /// The sea's pressure stays above the planet's air all day, whatever the weather: the air's gas (the
-    /// world's GlobalAtmosphere, a cell's worth, which the game keeps fixed) at its warmest, with no event
-    /// (offset 0) or any of them.
+    /// The sea's pressure stays above the planet's air all day, whatever the weather: the air's gas
+    /// (the world's GlobalAtmosphere, a cell's worth, which the game keeps fixed) at its warmest,
+    /// with no event (offset 0) or any of them.
     [Fact]
     public void SeaPressureIsAboveTheWarmestAir()
     {
-        double moles = World.Descendants("GlobalAtmosphere").Elements("Gas").Elements("Gas").Sum(g => (double)g.Attribute("Quantity"));
-        var curve = new Curve(World.Descendants("GlobalAtmosphere").Elements("Temperature").Single());
+        double moles = World.Descendants("GlobalAtmosphere").Elements("Gas").Elements("Gas")
+            .Sum(g => (double)g.Attribute("Quantity"));
+        var curve = new Curve(World.Descendants("GlobalAtmosphere")
+            .Elements("Temperature").Single());
         double warmest = Events().Select(e => Day((string)e[0]).Max(p => p.kelvin))
             .Append(Enumerable.Range(0, 361).Max(i => (double)curve.Evaluate(i * 0.5f))).Max();
-        double air = IdealGas.Pressure(new MoleQuantity(moles), new TemperatureKelvin(warmest), Chemistry.GridVolume).ToDouble();
+        double air = IdealGas.Pressure(new MoleQuantity(moles), new TemperatureKelvin(warmest),
+            Chemistry.GridVolume).ToDouble();
         Assert.True(SeaAtmosphere.PressureKPa > air + 3,
-            $"the air reaches {air:F1} kPa at {warmest:F1} K; the sea is at {SeaAtmosphere.PressureKPa} kPa");
+            $"the air reaches {air:F1} kPa at {warmest:F1} K; " +
+            $"the sea is at {SeaAtmosphere.PressureKPa} kPa");
     }
 
-    /// The curve model below against what the world's comments and weather.xml assume (142 K at noon,
-    /// 127 K from 150 degrees on), so a curve it cannot follow shows up here first.
+    /// The curve model below against what the world's comments and weather.xml assume (142 K at
+    /// noon, 127 K from 150 degrees on), so a curve it cannot follow shows up here first.
     [Fact]
     public void CurveModelMatchesTheWorldsKeys()
     {
-        var curve = new Curve(World.Descendants("GlobalAtmosphere").Elements("Temperature").Single());
+        var curve = new Curve(World.Descendants("GlobalAtmosphere")
+            .Elements("Temperature").Single());
         Assert.Equal(142, curve.Evaluate(0), 3);
         Assert.Equal(127, curve.Evaluate(150), 3);
         Assert.Equal(127, curve.Evaluate(180), 3);
-        for (float a = 0; a < 150; a += 1) Assert.True(curve.Evaluate(a + 1) <= curve.Evaluate(a) + 1e-6, $"not falling at {a}");
+        for (float a = 0; a < 150; a += 1)
+            Assert.True(curve.Evaluate(a + 1) <= curve.Evaluate(a) + 1e-6, $"not falling at {a}");
     }
 
-    /// Unity's AnimationCurve (native, so not callable here) for the keys AnimCurveKey writes: cubic Bezier
-    /// segments, each tangent handle reaching a weight's share of the segment (1/3 when that side is not
-    /// weighted), clamped outside the keys.
+    /// Unity's AnimationCurve (native, so not callable here) for the keys AnimCurveKey writes:
+    /// cubic Bezier segments, each tangent handle reaching a weight's share of the segment (1/3
+    /// when that side is not weighted), clamped outside the keys.
     sealed class Curve
     {
-        readonly List<(double time, double value, double inTangent, double outTangent, double inWeight, double outWeight)> _keys;
+        readonly List<(double time, double value, double inTangent, double outTangent,
+            double inWeight, double outWeight)> _keys;
 
         public Curve(XElement temperature)
         {
