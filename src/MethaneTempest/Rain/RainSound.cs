@@ -170,14 +170,14 @@ namespace TitanVT.MethaneTempest.Rain
                 if (clipsData == null)
                 {
                     _maxCount[shell] = 0;
-                    Debug.LogWarning($"[TitanVT] RainSound: sound '{ShellSoundNames[shell]}' not found.");
+                    ModLog.Warning($"RainSound: sound '{ShellSoundNames[shell]}' not found.");
                     continue;
                 }
                 if (clipsData.IsLooping)
                 {
                     // We re-trigger emitters on a cooldown; a looping clip would never end and would pile up.
                     _maxCount[shell] = 0;
-                    Debug.LogWarning($"[TitanVT] RainSound: sound '{ShellSoundNames[shell]}' is looping, skipped.");
+                    ModLog.Warning($"RainSound: sound '{ShellSoundNames[shell]}' is looping, skipped.");
                     continue;
                 }
                 found++;
@@ -194,14 +194,14 @@ namespace TitanVT.MethaneTempest.Rain
                     : clipLength > 0f ? clipLength * 0.9f
                     : DefaultCoolDown;
 
-                Debug.Log($"[TitanVT] RainSound: {ShellSoundNames[shell]} clips={clipsData.Clips?.Count ?? 0} " +
+                ModLog.Info($"RainSound: {ShellSoundNames[shell]} clips={clipsData.Clips?.Count ?? 0} " +
                           $"length={clipLength:0.0}s maxCount={_maxCount[shell]} coolDown={_coolDown[shell]:0.0}s " +
                           $"(shellData={(shellData != null ? "game" : "default")})");
             }
 
             _available = found > 0;
             if (!_available)
-                Debug.LogError("[TitanVT] RainSound: no RainShell sounds found, rain audio disabled.");
+                ModLog.Error("RainSound: no RainShell sounds found, rain audio disabled.");
         }
     }
 }

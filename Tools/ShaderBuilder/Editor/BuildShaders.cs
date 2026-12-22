@@ -1,4 +1,5 @@
 using System.IO;
+using TitanVT.Shared;
 using UnityEditor;
 
 namespace TitanVT.Tools.ShaderBuilder.Editor
@@ -10,8 +11,8 @@ namespace TitanVT.Tools.ShaderBuilder.Editor
             Directory.CreateDirectory("Bundles");
             var bundle = new AssetBundleBuild
             {
-                assetBundleName = "shaders.bundle",
-                assetNames = new[] { "Assets/SeaRefraction.shader", "Assets/Rain.shader" }
+                assetBundleName = ShaderAssets.BundleName,
+                assetNames = new[] { ShaderAssets.SeaRefraction, ShaderAssets.Rain }
             };
             var result = BuildPipeline.BuildAssetBundles("Bundles", new[] { bundle },
                 BuildAssetBundleOptions.StrictMode | BuildAssetBundleOptions.ChunkBasedCompression |

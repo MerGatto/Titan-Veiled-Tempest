@@ -1,3 +1,4 @@
+using TitanVT.Shared;
 using UnityEngine;
 
 namespace TitanVT.Sea.Rendering
@@ -12,8 +13,8 @@ namespace TitanVT.Sea.Rendering
         static Texture2D _broad, _fine, _albedo;
         static float[] _broadHeights;
 
-        public static Texture2D Broad => _broad ? _broad : (_broad = Normals("TitanVT_RippleBroad", 1234, 24, 3, 14, out _broadHeights));
-        public static Texture2D Fine => _fine ? _fine : (_fine = Normals("TitanVT_RippleFine", 987, 24, 5, 20, out _));
+        public static Texture2D Broad => _broad ? _broad : (_broad = Normals(TitanWorld.ObjectPrefix + "RippleBroad", 1234, 24, 3, 14, out _broadHeights));
+        public static Texture2D Fine => _fine ? _fine : (_fine = Normals(TitanWorld.ObjectPrefix + "RippleFine", 987, 24, 5, 20, out _));
 
         public static Texture2D Albedo
         {
@@ -31,7 +32,7 @@ namespace TitanVT.Sea.Rendering
                     byte b = (byte)(255 * (0.86f + 0.14f * (h[i] - min) / (max - min)));
                     pixels[i] = new Color32(b, b, b, 255);
                 }
-                _albedo = Create("TitanVT_RippleAlbedo", false);
+                _albedo = Create(TitanWorld.ObjectPrefix + "RippleAlbedo", false);
                 _albedo.SetPixels32(pixels);
                 _albedo.Apply(true, true);
                 return _albedo;

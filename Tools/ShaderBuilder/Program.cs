@@ -1,11 +1,12 @@
 using System.Diagnostics;
+using TitanVT.Shared;
 
 namespace TitanVT.Tools.ShaderBuilder;
 
 internal static class Program
 {
     const string UnityVersion = "2022.3.7f1";
-    const string BundleName = "shaders.bundle";
+    const string SharedDirectory = "../../src/Shared";
 
     static int Main(string[] args)
     {
@@ -29,7 +30,7 @@ internal static class Program
         PrepareProject(project);
 
         var log = Path.Combine(project, "Build.log");
-        Console.WriteLine($"Building {BundleName} with {unity}");
+        Console.WriteLine($"Building {ShaderAssets.BundleName} with {unity}");
         using var editor = Process.Start(new ProcessStartInfo(unity)
         {
             UseShellExecute = false,
@@ -45,28 +46,33 @@ internal static class Program
             return editor.ExitCode;
         }
 
-        var output = Path.GetFullPath(Path.Combine("../../src/Shared", BundleName));
-        File.Copy(Path.Combine(project, "Bundles", BundleName), output, true);
+        var output = Path.GetFullPath(Path.Combine(SharedDirectory, ShaderAssets.BundleName));
+        File.Copy(Path.Combine(project, "Bundles", ShaderAssets.BundleName), output, true);
         Console.WriteLine($"Built {output}");
         return 0;
     }
 
     static void PrepareProject(string project)
     {
-        var assets = Path.Combine(project, "Assets");
-        Directory.CreateDirectory(Path.Combine(assets, "Editor"));
+        var editor = Path.Combine(project, "Assets", "Editor");
+        Directory.CreateDirectory(editor);
         Directory.CreateDirectory(Path.Combine(project, "Packages"));
         Directory.CreateDirectory(Path.Combine(project, "ProjectSettings"));
         // Without the version file Unity replaces the manifest with the full default project template.
         File.WriteAllText(Path.Combine(project, "ProjectSettings", "ProjectVersion.txt"), $"m_EditorVersion: {UnityVersion}\n");
         File.WriteAllText(Path.Combine(project, "Packages", "manifest.json"),
                           """{"dependencies":{"com.unity.modules.assetbundle":"1.0.0"}}""");
-        foreach (var source in new[] { "../../src/Sea/Rendering/SeaRefraction.shader", "../../src/MethaneTempest/Rain/Rain.shader" })
+        CopyShader("../../src/Sea/Rendering", ShaderAssets.SeaRefraction);
+        CopyShader("../../src/MethaneTempest/Rain", ShaderAssets.Rain);
+        File.Copy(Path.Combine(SharedDirectory, "ShaderAssets.cs"), Path.Combine(editor, "ShaderAssets.cs"), true);
+        File.Copy("Editor/BuildShaders.cs", Path.Combine(editor, "BuildShaders.cs"), true);
+
+        void CopyShader(string sourceDirectory, string asset)
         {
-            var destination = Path.Combine(assets, Path.GetFileName(source));
+            var source = Path.Combine(sourceDirectory, Path.GetFileName(asset));
+            var destination = Path.Combine(project, asset);
             File.Copy(source, destination, true);
             File.Copy(source + ".meta", destination + ".meta", true);
         }
-        File.Copy("Editor/BuildShaders.cs", Path.Combine(assets, "Editor", "BuildShaders.cs"), true);
     }
 }

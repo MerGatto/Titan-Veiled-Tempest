@@ -1,3 +1,4 @@
+using TitanVT.Sea.Simulation;
 using TitanVT.Tools.TerrainGen.Imaging;
 using TitanVT.Tools.TerrainGen.Terrain;
 using static TitanVT.Tools.TerrainGen.Terrain.Noise;
@@ -221,7 +222,7 @@ public static partial class Generator
         Png.Write(Path.Combine(textures, "titan_deep_mining_regions.png"), deep);
         Png.Write(Path.Combine(preview, "deep_mining.png"), DeepMiningPreview(height, deep, ores, named, mission, pois, spawns));
 
-        Water.Save(Lift(water), shipped, Path.Combine(staging, "titan_methane_sea.bin"));
+        Water.Save(Lift(water), shipped, Path.Combine(staging, SeaFileFormat.FileName));
         Water.Exposed(height, water, Log);
 
         Log("surface deposits");

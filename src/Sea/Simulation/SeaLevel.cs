@@ -15,7 +15,7 @@ namespace TitanVT.Sea.Simulation
     public static class SeaLevel
     {
         /// The sea data file, looked up like the game's own GameData paths (mods folder, enabled mods).
-        const string WorldDirectory = "GameData/Worlds/" + TitanWorld.Id, FileName = "titan_methane_sea.bin";
+        const string WorldDirectory = "GameData/Worlds/" + TitanWorld.Id;
         static WorldSetting _world;   // the world the data was loaded for
         static SeaGrid _sea;
         internal static SeaGrid GridData => _sea;
@@ -46,23 +46,25 @@ namespace TitanVT.Sea.Simulation
             Version++;
             if (world == null || WorldManager.CurrentWorldId != TitanWorld.Id) return;
 
-            if (!StreamingAssetLoader.GetExistingDirectory(WorldDirectory, out var dir) || !File.Exists(Path.Combine(dir, FileName)))
+            var path = StreamingAssetLoader.GetExistingDirectory(WorldDirectory, out var dir)
+                ? Path.Combine(dir, SeaFileFormat.FileName)
+                : null;
+            if (!File.Exists(path))
             {
-                Debug.LogWarning($"[TitanVT] no sea data ({WorldDirectory}/{FileName}), Titan has no methane seas");
+                ModLog.Warning($"no sea data ({WorldDirectory}/{SeaFileFormat.FileName}), Titan has no methane seas");
                 return;
             }
-            var path = Path.Combine(dir, FileName);
             try
             {
                 var sea = SeaGrid.Read(File.OpenRead(path));
                 _sea = sea;
                 _world = world;
                 Version++;
-                Debug.Log($"[TitanVT] sea data: {sea.Size}x{sea.Size} vertices, {sea.Cell} m apart, from {path}");
+                ModLog.Info($"sea data: {sea.Size}x{sea.Size} vertices, {sea.Cell} m apart, from {path}");
             }
             catch (Exception e)
             {
-                Debug.LogError($"[TitanVT] could not read sea data {path}: {e.Message}");
+                ModLog.Error($"could not read sea data {path}: {e.Message}");
             }
         }
 

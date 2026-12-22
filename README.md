@@ -46,13 +46,13 @@ From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Encela
 Older Titan saves that still use the Mimas rocket map no longer migrate charted locations or mining sites automatically.
 
 ## Project layout
-Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) is the BepInEx entry point. It applies the Harmony patches and connects the rain effects to the sea surface.
+Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) defines the plugin ID, name and version. Its BepInEx entry point applies the Harmony patches and connects the rain effects to the sea surface.
 
 | Area | Where to start |
 | --- | --- |
 | [Sea](src/Sea/) | [Simulation](src/Sea/Simulation/) handles sea levels, flooding, shelter and atmosphere. [Rendering](src/Sea/Rendering/) draws the waves and underwater tint. [Patches](src/Sea/Patches/) connects them to the game. |
 | [Methane Tempest](src/MethaneTempest/) | [WeatherConstants.cs](src/MethaneTempest/WeatherConstants.cs) defines event IDs and timing. [Patches](src/MethaneTempest/Patches/) controls storms and pressure. [Rain](src/MethaneTempest/Rain/) contains particles, sound and the shader. |
-| [Shared code](src/Shared/) | World identity, shelter checks, the shader bundle and the [surface interface](src/Shared/IRainSurface.cs) that rain uses for splashes and underwater audio. |
+| [Shared code](src/Shared/) | [World identifiers](src/Shared/TitanWorld.Ids.cs), shelter checks, logging, [shader asset paths](src/Shared/ShaderAssets.cs) and the [surface interface](src/Shared/IRainSurface.cs) that rain uses for splashes and underwater audio. |
 | [Tests](Tests/) | [TitanVT.Tests](Tests/TitanVT.Tests/) runs without Stationeers. [TitanVT.GameTests](Tests/TitanVT.GameTests/) checks against the installed game. Both group tests by feature and use [Shared](Tests/Shared/) for repository paths. |
 | [Terrain generator](Tools/TerrainGen/) | [Program.cs](Tools/TerrainGen/Program.cs) handles commands. [Generation](Tools/TerrainGen/Generation/) splits the world generator by task. [Terrain](Tools/TerrainGen/Terrain/) handles noise, water and voxel chunks. [Imaging](Tools/TerrainGen/Imaging/) handles textures and PNG files. |
 | [Shader builder](Tools/ShaderBuilder/) | The command-line tool stages the two feature shaders and runs the [Unity editor script](Tools/ShaderBuilder/Editor/BuildShaders.cs). |

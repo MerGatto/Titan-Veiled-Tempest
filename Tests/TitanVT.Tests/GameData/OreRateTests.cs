@@ -41,7 +41,7 @@ public class OreRateTests
     static Dictionary<string, double> ModRates(string id)
     {
         var mineables = XDocument.Load(Repository.GameData("mineables.xml"));
-        var world = XDocument.Load(Repository.GameData("Worlds", "TitanVT", "TitanVT.xml"));
+        var world = XDocument.Load(Repository.WorldXml);
         var veins = mineables.Root!.Elements("OreVein")
             .ToDictionary(v => (string)v.Attribute("Id")!, v => ((string)v.Attribute("Type")!, (int)v.Attribute("Weight")!));
         foreach (var kv in VanillaVeins) veins.TryAdd(kv.Key, kv.Value);

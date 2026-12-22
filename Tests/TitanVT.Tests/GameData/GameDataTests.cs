@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using TitanVT.Shared;
 using TitanVT.Tests.Shared;
 using TitanVT.Tools.TerrainGen.Imaging;
 using Xunit;
@@ -11,7 +12,7 @@ public class GameDataTests
 {
     static XDocument Load(params string[] parts) => XDocument.Load(Repository.GameData(parts));
 
-    static XDocument WorldXml => Load("Worlds", "TitanVT", "TitanVT.xml");
+    static XDocument WorldXml => XDocument.Load(Repository.WorldXml);
 
     public static IEnumerable<object[]> XmlFiles() =>
         Directory.GetFiles(Repository.GameData(), "*.xml", SearchOption.AllDirectories)
@@ -33,7 +34,7 @@ public class GameDataTests
         var used = new[] { WorldXml, Load("startconditions.xml") }
             .SelectMany(d => d.Descendants().Attributes("Key"))
             .Select(a => a.Value)
-            .Where(k => k.Contains("TitanVT"))
+            .Where(k => k.Contains(TitanWorld.Id))
             .Distinct()
             .ToList();
         Assert.NotEmpty(used);
@@ -111,7 +112,7 @@ public class GameDataTests
     public void WorldStartConditionsAreDefined()
     {
         var defined = Load("startconditions.xml").Descendants("StartCondition").Select(s => (string)s.Attribute("Id")).ToHashSet();
-        var own = WorldXml.Descendants("StartCondition").Select(s => (string)s.Attribute("Id")).Where(id => id.StartsWith("TitanVT")).ToList();
+        var own = WorldXml.Descendants("StartCondition").Select(s => (string)s.Attribute("Id")).Where(id => id.StartsWith(TitanWorld.Id)).ToList();
         Assert.NotEmpty(own);
         Assert.Empty(own.Where(id => !defined.Contains(id)));
     }

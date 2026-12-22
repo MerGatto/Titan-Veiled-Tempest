@@ -7,10 +7,8 @@ using UnityEngine;
 
 namespace TitanVT.Shared
 {
-    public static class TitanWorld
+    public static partial class TitanWorld
     {
-        public const string Id = "TitanVT";
-
         /// Both rain and underwater tint stop at a sealed room. Crew modules and the landing
         /// capsule carry their own atmosphere, so they have no room at the camera's cell.
         public static bool IsSheltered(Vector3 cameraPosition)

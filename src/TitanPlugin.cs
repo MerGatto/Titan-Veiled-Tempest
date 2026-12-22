@@ -4,20 +4,23 @@ using BepInEx;
 using HarmonyLib;
 using TitanVT.MethaneTempest.Rain;
 using TitanVT.Sea.Rendering;
-using UnityEngine;
+using TitanVT.Shared;
 
 namespace TitanVT
 {
-    [BepInPlugin("648f5c3d-8e5e-4563-b5ed-d38b24528485", "Titan: Veiled Tempest", "1.0.0")]
+    [BepInPlugin(PluginId, PluginName, PluginVersion)]
     internal sealed class TitanPlugin : BaseUnityPlugin
     {
+        internal const string PluginId = "648f5c3d-8e5e-4563-b5ed-d38b24528485";
+        internal const string PluginName = "Titan: Veiled Tempest";
+        internal const string PluginVersion = "1.0.0";
+
         void Awake()
         {
-            Harmony harmony = new Harmony("648f5c3d-8e5e-4563-b5ed-d38b24528485");
-            PatchEach(harmony);
+            PatchEach(new Harmony(PluginId));
 
             RainEffect.Create(new SeaRainSurface());
-            Debug.Log("TitanVeiledTempest Loaded!");
+            ModLog.Info(PluginName + " loaded!");
         }
 
         /// Applies the patch classes one by one: Harmony's PatchAll stops at the first class that fails (a game
@@ -39,11 +42,11 @@ namespace TitanVT
                 catch (Exception e)
                 {
                     failed++;
-                    Debug.LogError($"[TitanVT] patch {type.Name} failed, its feature is off: {e}");
+                    ModLog.Error($"patch {type.Name} failed, its feature is off: {e}");
                 }
             }
             if (failed > 0)
-                Debug.LogError($"[TitanVT] {failed} patch(es) failed to apply; see the errors above");
+                ModLog.Error($"{failed} patch(es) failed to apply; see the errors above");
         }
     }
 }

@@ -1,3 +1,4 @@
+using TitanVT.Shared;
 using UnityEngine;
 
 namespace TitanVT.MethaneTempest.Rain
@@ -26,7 +27,7 @@ namespace TitanVT.MethaneTempest.Rain
             else if (!_reportedMissing)
             {
                 _reportedMissing = true;
-                Debug.LogWarning("[TitanVT] RainEffect: the main camera has no depth texture, rain is not depth-tested.");
+                ModLog.Warning("RainEffect: the main camera has no depth texture, rain is not depth-tested.");
             }
             Graphics.Blit(source, destination);
         }
@@ -36,7 +37,7 @@ namespace TitanVT.MethaneTempest.Rain
             ReleaseTarget();
             Target = new RenderTexture(width, height, 0, RenderTextureFormat.RFloat)
             {
-                name = "TitanVT_RainDepth",
+                name = TitanWorld.ObjectPrefix + "RainDepth",
                 filterMode = FilterMode.Point,
                 useMipMap = false,
             };

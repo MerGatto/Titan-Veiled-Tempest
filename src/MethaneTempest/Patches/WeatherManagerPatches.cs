@@ -115,9 +115,11 @@ namespace TitanVT.MethaneTempest.Patches
         }
     }
 
-    [HarmonyPatch(typeof(WeatherManager), "HasWorldStartCooldownPastInDays")]
+    [HarmonyPatch(typeof(WeatherManager), TargetMethodName)]
     public static class WeatherManager_HasWorldStartCooldownPastInDays_Patch
     {
+        private const string TargetMethodName = "HasWorldStartCooldownPastInDays";
+
         public static bool Prefix(ref bool __result)
         {
             if (WorldManager.CurrentWorldId == TitanWorld.Id)
@@ -137,7 +139,7 @@ namespace TitanVT.MethaneTempest.Patches
         {
             if (WorldManager.CurrentWorldId == TitanWorld.Id && WorldManager.DaysPast < WeatherConstants.RainOnlyDays)
             {
-                Debug.Log($"Forcing Storm to TitanMethaneTempest in first {WeatherConstants.RainOnlyDays} days");
+                ModLog.Info($"Forcing Storm to {WeatherConstants.TitanMethaneTempestId} in first {WeatherConstants.RainOnlyDays} days");
                 __result = DataCollection.Get<WeatherEvent>(Animator.StringToHash(WeatherConstants.TitanMethaneTempestId));
             }
         }

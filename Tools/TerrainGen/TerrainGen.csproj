@@ -10,4 +10,8 @@
     <Optimize>true</Optimize>
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Sea\Simulation\SeaFileFormat.cs" Link="Terrain\SeaFileFormat.cs" />
+    <Compile Include="..\..\src\Shared\TitanWorld.Ids.cs" Link="Generation\TitanWorld.Ids.cs" />
+  </ItemGroup>
 </Project>

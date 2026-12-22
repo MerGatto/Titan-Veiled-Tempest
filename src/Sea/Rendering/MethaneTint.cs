@@ -9,6 +9,7 @@ namespace TitanVT.Sea.Rendering
     /// beyond the main camera's near plane, thicker the deeper the camera is.
     public class MethaneTint : MonoBehaviour
     {
+        const string TintName = TitanWorld.ObjectPrefix + nameof(MethaneTint);
         internal static readonly Color Murk = new Color(0.2f, 0.1f, 0.05f, 1f);
         const float SurfaceAlpha = 0.6f, DeepAlpha = 0.88f, DeepAt = 12f;
 
@@ -26,7 +27,7 @@ namespace TitanVT.Sea.Rendering
         {
             if (_instance != null) return;
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "TitanVT_MethaneTint";
+            go.name = TintName;
             Object.DestroyImmediate(go.GetComponent<Collider>());
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<MethaneTint>();
@@ -40,13 +41,13 @@ namespace TitanVT.Sea.Rendering
             if (shader == null) shader = Shader.Find("UI/Default");
             if (shader == null)
             {
-                Debug.LogWarning("[TitanVT] no unlit transparent shader found, no underwater tint");
+                ModLog.Warning("no unlit transparent shader found, no underwater tint");
                 enabled = false;
                 _renderer.enabled = false;
                 return;
             }
-            Debug.Log("[TitanVT] underwater tint uses " + shader.name);
-            _material = new Material(shader) { name = "TitanVT_MethaneTint", renderQueue = 4000 };
+            ModLog.Info("underwater tint uses " + shader.name);
+            _material = new Material(shader) { name = TintName, renderQueue = 4000 };
             _renderer.sharedMaterial = _material;
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;

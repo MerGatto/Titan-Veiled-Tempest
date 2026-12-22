@@ -1,3 +1,4 @@
+using TitanVT.Shared;
 using UnityEngine;
 
 namespace TitanVT.MethaneTempest.Rain
@@ -111,7 +112,7 @@ namespace TitanVT.MethaneTempest.Rain
 
         private void Build(Transform parent, int layer, Material rainMaterial, Material splashMaterial, int capacity)
         {
-            var rainObject = new GameObject("TitanVT_Rain_" + _name);
+            var rainObject = new GameObject(TitanWorld.ObjectPrefix + "Rain_" + _name);
             rainObject.transform.SetParent(parent, false);
             if (layer >= 0)
                 rainObject.layer = layer;
@@ -187,7 +188,7 @@ namespace TitanVT.MethaneTempest.Rain
 
         private ParticleSystem BuildSplash(Transform parent, Material material)
         {
-            var splashObject = new GameObject("TitanVT_RainSplash");
+            var splashObject = new GameObject(TitanWorld.ObjectPrefix + "RainSplash");
             splashObject.transform.SetParent(parent, false);
             splashObject.layer = parent.gameObject.layer;
             var splash = splashObject.AddComponent<ParticleSystem>();

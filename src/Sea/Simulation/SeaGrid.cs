@@ -9,8 +9,8 @@ namespace TitanVT.Sea.Simulation
     /// Only plain System calls (no Math.Clamp and such): the game runs this on Unity's Mono.
     public sealed class SeaGrid
     {
-        public const string Magic = "TVSEA";
-        public const int FormatVersion = 2;
+        public const string Magic = SeaFileFormat.Magic;
+        public const int FormatVersion = SeaFileFormat.Version;
 
         /// Vertices per side, x and z of vertex (0, 0), and the vertex spacing (m).
         public readonly int Size;

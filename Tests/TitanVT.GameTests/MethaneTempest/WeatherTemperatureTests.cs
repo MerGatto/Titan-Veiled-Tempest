@@ -25,7 +25,7 @@ public class WeatherTemperatureTests
     static double Evaporates(Chemistry.GasType gas) => MoleHelper.EvaporationTemperature(gas, Surface).ToDouble();
 
     static readonly XDocument Weather = XDocument.Load(Repository.GameData("weather.xml"));
-    static readonly XDocument World = XDocument.Load(Repository.GameData("Worlds", "TitanVT", "TitanVT.xml"));
+    static readonly XDocument World = XDocument.Load(Repository.WorldXml);
 
     public static IEnumerable<object[]> Events() =>
         Weather.Descendants("WeatherEvent").Select(e => new object[] { (string)e.Attribute("Id") });

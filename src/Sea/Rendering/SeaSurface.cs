@@ -19,7 +19,8 @@ namespace TitanVT.Sea.Rendering
         // Near-black with a faint wine cast: a nod to the game's red liquid methane, dark enough that the sea
         // reads as dark glass, mostly reflection, rather than an opaque red or brown surface.
         static readonly Color Methane = new Color(0.04f, 0.02f, 0.024f, 1f);
-        const string UndersideName = "TitanVT_MethaneUnderside";
+        const string SurfaceName = TitanWorld.ObjectPrefix + "Methane";
+        const string UndersideName = SurfaceName + "Underside";
         /// Keep the surface itself thin. The refraction pass obscures the seabed with distance
         /// through the liquid, using the same tint as the submerged view.
         const float TopAlpha = 0.22f, UnderAlpha = 0.3f;
@@ -85,7 +86,7 @@ namespace TitanVT.Sea.Rendering
             if (GameManager.IsBatchMode || !SeaLevel.Active) return;
             if (_instance == null)
             {
-                var go = new GameObject("TitanVT_MethaneSea", typeof(MeshFilter), typeof(MeshRenderer));
+                var go = new GameObject(SurfaceName + "Sea", typeof(MeshFilter), typeof(MeshRenderer));
                 DontDestroyOnLoad(go);
                 _instance = go.AddComponent<SeaSurface>();
             }
@@ -98,12 +99,12 @@ namespace TitanVT.Sea.Rendering
             _filter = GetComponent<MeshFilter>();
             _renderer = GetComponent<MeshRenderer>();
             Setup(_renderer, material, receiveShadows: true);
-            if (material != null && material.HasProperty("_SrcBlend"))
+            if (material != null && material.HasProperty(ModShaders.SourceBlend))
             {
                 var top = new MaterialPropertyBlock();
                 var colour = Methane;
                 colour.a = TopAlpha;
-                top.SetColor("_Color", colour);
+                top.SetColor(SeaShaderIds.Color, colour);
                 _renderer.SetPropertyBlock(top);
                 _refraction = CreateRefraction();
             }
@@ -116,9 +117,9 @@ namespace TitanVT.Sea.Rendering
 
             var depthShader = Shader.Find("Custom/SceneDepth");
             if (depthShader != null && depthShader.isSupported)
-                _stormDepth = new Material(depthShader) { name = "TitanVT_StormDepth" };
+                _stormDepth = new Material(depthShader) { name = TitanWorld.ObjectPrefix + "StormDepth" };
             else
-                Debug.LogWarning("[TitanVT] no storm depth shader, storm haze can extend below the sea");
+                ModLog.Warning("no storm depth shader, storm haze can extend below the sea");
         }
 
         void OnDestroy()
@@ -142,49 +143,45 @@ namespace TitanVT.Sea.Rendering
             if (shader == null) shader = Shader.Find("Unlit/Color");
             if (shader == null)
             {
-                Debug.LogWarning("[TitanVT] no shader found for the methane surface, the sea is invisible");
+                ModLog.Warning("no shader found for the methane surface, the sea is invisible");
                 return null;
             }
-            var material = new Material(shader) { name = "TitanVT_Methane" };
+            var material = new Material(shader) { name = SurfaceName };
             material.color = Methane;
-            if (material.HasProperty("_SrcBlend"))
+            if (material.HasProperty(ModShaders.SourceBlend))
             {
-                material.SetFloat("_Mode", 3f);
-                material.SetOverrideTag("RenderType", "Transparent");
                 // Weight the surface highlights by opacity too. Standard's premultiplied
                 // mode alone leaves them at full strength, clipping the sun glint to white.
                 // Keep the destination factor so the refracted seabed stays just as visible.
-                material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                material.SetInt("_ZWrite", 0);
+                ModShaders.SetTransparentBlend(material, mode: 3f);
                 material.DisableKeyword("_ALPHATEST_ON");
-                material.DisableKeyword("_ALPHABLEND_ON");
+                material.DisableKeyword(ModShaders.AlphaBlendKeyword);
                 material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
                 material.renderQueue = (int)RenderQueue.Transparent;
                 var c = Methane;
                 c.a = UnderAlpha;
                 material.color = c;
             }
-            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", CalmGloss);
-            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
-            if (material.HasProperty("_BumpMap"))
+            if (material.HasProperty(SeaShaderIds.Glossiness)) material.SetFloat(SeaShaderIds.Glossiness, CalmGloss);
+            if (material.HasProperty(SeaShaderIds.Metallic)) material.SetFloat(SeaShaderIds.Metallic, 0f);
+            if (material.HasProperty(SeaShaderIds.BumpMap))
             {
                 // Mesh UVs are world metres; the tiling turns them into ripple tiles.
-                material.SetTexture("_MainTex", RippleTextures.Albedo);
-                material.SetTextureScale("_MainTex", Vector2.one / BroadTile);
-                material.SetTexture("_BumpMap", RippleTextures.Broad);
-                material.SetFloat("_BumpScale", CalmBroadBump);
+                material.SetTexture(SeaShaderIds.MainTex, RippleTextures.Albedo);
+                material.SetTextureScale(SeaShaderIds.MainTex, Vector2.one / BroadTile);
+                material.SetTexture(SeaShaderIds.BumpMap, RippleTextures.Broad);
+                material.SetFloat(SeaShaderIds.BumpScale, CalmBroadBump);
                 material.EnableKeyword("_NORMALMAP");
-                if (material.HasProperty("_DetailNormalMap"))
+                if (material.HasProperty(SeaShaderIds.DetailNormalMap))
                 {
-                    material.SetTexture("_DetailNormalMap", RippleTextures.Fine);
-                    material.SetTextureScale("_DetailAlbedoMap", Vector2.one / FineTile);
-                    material.SetFloat("_DetailNormalMapScale", CalmFineBump);
-                    material.SetFloat("_UVSec", 0f);
+                    material.SetTexture(SeaShaderIds.DetailNormalMap, RippleTextures.Fine);
+                    material.SetTextureScale(SeaShaderIds.DetailAlbedoMap, Vector2.one / FineTile);
+                    material.SetFloat(SeaShaderIds.DetailNormalMapScale, CalmFineBump);
+                    material.SetFloat(SeaShaderIds.UVSec, 0f);
                     material.EnableKeyword("_DETAIL_MULX2");
                 }
             }
-            Debug.Log("[TitanVT] methane surface uses " + shader.name);
+            ModLog.Info("methane surface uses " + shader.name);
             return material;
         }
 
@@ -192,23 +189,23 @@ namespace TitanVT.Sea.Rendering
         {
             try
             {
-                var shader = ModShaders.Load("Assets/SeaRefraction.shader");
+                var shader = ModShaders.Load(ShaderAssets.SeaRefraction);
                 if (shader == null || !shader.isSupported)
                 {
-                    Debug.LogWarning("[TitanVT] sea refraction shader unavailable, using the clear surface");
+                    ModLog.Warning("sea refraction shader unavailable, using the clear surface");
                     return null;
                 }
-                var pass = new Material(shader) { name = "TitanVT_SeaRefraction" };
-                pass.SetColor("_Murk", MethaneTint.Murk);
-                pass.SetTexture("_Broad", RippleTextures.Broad);
-                pass.SetTextureScale("_Broad", Vector2.one / BroadTile);
-                pass.SetTexture("_Fine", RippleTextures.Fine);
-                pass.SetTextureScale("_Fine", Vector2.one / FineTile);
+                var pass = new Material(shader) { name = TitanWorld.ObjectPrefix + "SeaRefraction" };
+                pass.SetColor(SeaShaderIds.Murk, MethaneTint.Murk);
+                pass.SetTexture(SeaShaderIds.Broad, RippleTextures.Broad);
+                pass.SetTextureScale(SeaShaderIds.Broad, Vector2.one / BroadTile);
+                pass.SetTexture(SeaShaderIds.Fine, RippleTextures.Fine);
+                pass.SetTextureScale(SeaShaderIds.Fine, Vector2.one / FineTile);
                 return pass;
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[TitanVT] could not load sea refraction, using the clear surface: {e.Message}");
+                ModLog.Warning($"could not load sea refraction, using the clear surface: {e.Message}");
                 return null;
             }
         }
@@ -249,7 +246,7 @@ namespace TitanVT.Sea.Rendering
             Graphics.RenderMesh(draw, _filter.sharedMesh, 0, _renderer.localToWorldMatrix);
             if (!_reportedRefraction)
             {
-                Debug.Log($"[TitanVT] submitted sea refraction and methane tint to {camera.name} " +
+                ModLog.Info($"submitted sea refraction and methane tint to {camera.name} " +
                           $"({camera.actualRenderingPath}, {camera.pixelWidth}x{camera.pixelHeight})");
                 _reportedRefraction = true;
             }
@@ -295,7 +292,7 @@ namespace TitanVT.Sea.Rendering
             {
                 _sunBlocked = !_sunBlocked;
                 _sunDisagreedFor = 0f;
-                Debug.Log("[TitanVT] sea sun glint " + (_sunBlocked ? "hidden: terrain blocks the sun" : "shown"));
+                ModLog.Info("sea sun glint " + (_sunBlocked ? "hidden: terrain blocks the sun" : "shown"));
             }
             // Every check, not only on a change: the game sets the sun's mask anew when a world loads.
             int mask = _sunBlocked ? sun.cullingMask & ~bit : sun.cullingMask | bit;
@@ -312,14 +309,14 @@ namespace TitanVT.Sea.Rendering
             _underFilter.gameObject.layer = _seaLayer;
             if (_seaLayer == 0)
             {
-                Debug.Log($"[TitanVT] no '{SeaLayerName}' layer, the sea's sun glint shows even behind hills");
+                ModLog.Info($"no '{SeaLayerName}' layer, the sea's sun glint shows even behind hills");
                 return true;
             }
             // The game's code never uses the layer; should a prefab sit on it, it loses the sun with the glint.
             int others = 0;
             foreach (var renderer in FindObjectsOfType<Renderer>())
                 if (renderer.gameObject.layer == _seaLayer && renderer != _renderer && renderer != _underRenderer) others++;
-            Debug.Log($"[TitanVT] sea on layer {_seaLayer} ('{SeaLayerName}'), {others} other renderers there; camera renders " +
+            ModLog.Info($"sea on layer {_seaLayer} ('{SeaLayerName}'), {others} other renderers there; camera renders " +
                       $"{camera.actualRenderingPath}, mask 0x{camera.cullingMask:X8}, sun mask 0x{OrbitalSimulation.WorldSun?.cullingMask ?? 0:X8}");
             return true;
         }
@@ -373,24 +370,24 @@ namespace TitanVT.Sea.Rendering
 
         void ApplyRipples()
         {
-            if (!_material.HasProperty("_BumpMap")) return;
+            if (!_material.HasProperty(SeaShaderIds.BumpMap)) return;
 
             Vector2 broadOffset = _waves.TextureOffset(BroadTile);
             Vector2 fineOffset = _waves.TextureOffset(FineTile);
-            _material.SetTextureOffset("_MainTex", broadOffset);
-            _material.SetTextureOffset("_DetailAlbedoMap", fineOffset);
+            _material.SetTextureOffset(SeaShaderIds.MainTex, broadOffset);
+            _material.SetTextureOffset(SeaShaderIds.DetailAlbedoMap, fineOffset);
             float broad = _waves.Shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
             float fine = _waves.Shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
-            _material.SetFloat("_BumpScale", broad);
-            _material.SetFloat("_DetailNormalMapScale", fine);
-            _material.SetFloat("_Glossiness", Mathf.Lerp(CalmGloss, WindyGloss, _wind));
+            _material.SetFloat(SeaShaderIds.BumpScale, broad);
+            _material.SetFloat(SeaShaderIds.DetailNormalMapScale, fine);
+            _material.SetFloat(SeaShaderIds.Glossiness, Mathf.Lerp(CalmGloss, WindyGloss, _wind));
             if (_refraction != null)
             {
                 Vector2 swell = _waves.TextureOffset(SwellTile);
-                _refraction.SetVector("_SwellUV", new Vector4(1f / SwellTile, 1f / SwellTile, swell.x, swell.y));
-                _refraction.SetTextureOffset("_Broad", broadOffset);
-                _refraction.SetTextureOffset("_Fine", fineOffset);
-                _refraction.SetVector("_Strength", new Vector4(broad, fine, 0, 0));
+                _refraction.SetVector(SeaShaderIds.SwellUV, new Vector4(1f / SwellTile, 1f / SwellTile, swell.x, swell.y));
+                _refraction.SetTextureOffset(SeaShaderIds.Broad, broadOffset);
+                _refraction.SetTextureOffset(SeaShaderIds.Fine, fineOffset);
+                _refraction.SetVector(SeaShaderIds.Strength, new Vector4(broad, fine, 0, 0));
             }
         }
 
@@ -421,8 +418,8 @@ namespace TitanVT.Sea.Rendering
             ApplyRipples();
             if (_refraction != null)
             {
-                _refraction.SetVector("_WaveA", _waves.WaveA);
-                _refraction.SetVector("_WaveB", _waves.WaveB);
+                _refraction.SetVector(SeaShaderIds.WaveA, _waves.WaveA);
+                _refraction.SetVector(SeaShaderIds.WaveB, _waves.WaveB);
             }
 
             // Separate streams so a moving camera can bend the distant sea without redoing
@@ -457,11 +454,11 @@ namespace TitanVT.Sea.Rendering
             var curve = new Curvature
             {
                 Origin = TerrainCurvature.Curve(Vector3.zero, eye),
-                Start = Shader.GetGlobalFloat("_GlobalSphereStart"),
-                Amount = Shader.GetGlobalFloat("_GlobalSphereAmount"),
-                FoldStart = Shader.GetGlobalFloat("_GlobalSphereFoldStart"),
-                Fold = Shader.GetGlobalFloat("_GlobalSphereFold"),
-                Lift = Shader.GetGlobalFloat("_GlobalSphereLift"),
+                Start = Shader.GetGlobalFloat(SeaShaderIds.GlobalSphereStart),
+                Amount = Shader.GetGlobalFloat(SeaShaderIds.GlobalSphereAmount),
+                FoldStart = Shader.GetGlobalFloat(SeaShaderIds.GlobalSphereFoldStart),
+                Fold = Shader.GetGlobalFloat(SeaShaderIds.GlobalSphereFold),
+                Lift = Shader.GetGlobalFloat(SeaShaderIds.GlobalSphereLift),
             };
             curve.Apply(flat, bent, count, eye);
 
@@ -621,7 +618,7 @@ namespace TitanVT.Sea.Rendering
                 }
             if (triangles.Count == 0)
             {
-                Debug.Log("[TitanVT] sea data has no wet vertices, nothing to draw");
+                ModLog.Info("sea data has no wet vertices, nothing to draw");
                 return null;
             }
 
@@ -641,12 +638,12 @@ namespace TitanVT.Sea.Rendering
                 triangles[t] = remap[v];
             }
 
-            var mesh = new Mesh { name = "TitanVT_Methane", indexFormat = IndexFormat.UInt32 };
+            var mesh = new Mesh { name = SurfaceName, indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(usedVertices);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            Debug.Log($"[TitanVT] methane surface: {triangles.Count / 3} triangles");
+            ModLog.Info($"methane surface: {triangles.Count / 3} triangles");
             return mesh;
         }
     }

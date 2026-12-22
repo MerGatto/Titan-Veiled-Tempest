@@ -25,11 +25,12 @@ namespace TitanVT.MethaneTempest.Rain
 
         private static readonly int MethaneTempestHash = Animator.StringToHash(WeatherConstants.TitanMethaneTempestId);
 
+        private const string StandardParticleShader = "Particles/Standard Unlit";
         private static readonly string[] ShaderCandidates =
         {
             "Legacy Shaders/Particles/Alpha Blended",
             "Mobile/Particles/Alpha Blended",
-            "Particles/Standard Unlit",
+            StandardParticleShader,
         };
 
         private IRainSurface _surface;
@@ -46,6 +47,7 @@ namespace TitanVT.MethaneTempest.Rain
         // walls in front of them (e.g. rain falling above a tunnel's ceiling). The main camera's depth is
         // copied each frame and the drop shader's soft-particle test fades out drops behind it.
         internal static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
+        private static readonly int UseSceneDepthId = Shader.PropertyToID("_UseSceneDepth");
         private const float DepthFadeSharpness = 10f;   // 1/m: a drop 10 cm behind the ground is gone
         private Material _rainMaterial;
         private Material _splashMaterial;
@@ -61,7 +63,7 @@ namespace TitanVT.MethaneTempest.Rain
 
         public static void Create(IRainSurface surface = null)
         {
-            var rainObject = new GameObject("TitanVT_RainEffect");
+            var rainObject = new GameObject(TitanWorld.ObjectPrefix + nameof(RainEffect));
             DontDestroyOnLoad(rainObject);
             rainObject.AddComponent<RainEffect>()._surface = surface;
             rainObject.AddComponent<RainSound>().Surface = surface;
@@ -142,7 +144,7 @@ namespace TitanVT.MethaneTempest.Rain
                     emitter.Rain.gameObject.layer = dropLayer;
                     emitter.Splash.gameObject.layer = dropLayer;
                 }
-                Debug.Log($"[TitanVT] RainEffect: {(visible ? "outdoors, overlay camera" : "sheltered, main camera")} draws the rain (layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
+                ModLog.Info($"RainEffect: {(visible ? "outdoors, overlay camera" : "sheltered, main camera")} draws the rain (layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
             }
 
             if (_overlayCamera == null || _overlayCamera.transform.parent != main.transform)
@@ -171,7 +173,7 @@ namespace TitanVT.MethaneTempest.Rain
         private Camera CreateOverlayCamera(Camera main)
         {
             // Child of the main camera so it moves in the same frame without any lag.
-            var cameraObject = new GameObject("TitanVT_RainCamera");
+            var cameraObject = new GameObject(TitanWorld.ObjectPrefix + "RainCamera");
             cameraObject.transform.SetParent(main.transform, false);
             var overlay = cameraObject.AddComponent<Camera>();
             overlay.clearFlags = CameraClearFlags.Depth; // keep the finished frame, draw drops on top
@@ -224,12 +226,12 @@ namespace TitanVT.MethaneTempest.Rain
                 if (_depthBindCamera != null && _depthBindCommands != null)
                     _depthBindCamera.RemoveCommandBuffer(DepthBindEvent, _depthBindCommands);
                 _depthBindCommands?.Release();
-                _depthBindCommands = new UnityEngine.Rendering.CommandBuffer { name = "TitanVT rain depth bind" };
+                _depthBindCommands = new UnityEngine.Rendering.CommandBuffer { name = TitanWorld.Id + " rain depth bind" };
                 _depthBindCommands.SetGlobalTexture(CameraDepthTextureId, depth);
                 _overlayCamera.AddCommandBuffer(DepthBindEvent, _depthBindCommands);
                 _depthBindCamera = _overlayCamera;
                 _depthBindTarget = depth;
-                Debug.Log("[TitanVT] RainEffect: depth-testing the overlay rain against the main camera's depth.");
+                ModLog.Info("RainEffect: depth-testing the overlay rain against the main camera's depth.");
             }
 
             // Copied this frame or the last (this runs before the frame is rendered).
@@ -257,8 +259,8 @@ namespace TitanVT.MethaneTempest.Rain
             {
                 if (material == null)
                     continue;
-                if (material.HasProperty("_UseSceneDepth"))
-                    material.SetFloat("_UseSceneDepth", on ? 1f : 0f);
+                if (material.HasProperty(UseSceneDepthId))
+                    material.SetFloat(UseSceneDepthId, on ? 1f : 0f);
                 else
                 {
                     // Legacy particle shaders use SOFTPARTICLES_ON, Particles/Standard Unlit uses _FADING_ON.
@@ -304,7 +306,7 @@ namespace TitanVT.MethaneTempest.Rain
                 if ((main.cullingMask & (1 << layer)) == 0)
                     skipped.Add($"{layer}:{LayerMask.LayerToName(layer)}");
             }
-            Debug.Log($"[TitanVT] RainEffect: main camera skips layers [{string.Join(", ", skipped)}].");
+            ModLog.Info($"RainEffect: main camera skips layers [{string.Join(", ", skipped)}].");
 
             return LayerMask.NameToLayer(BorrowedLayerName);
         }
@@ -524,17 +526,17 @@ namespace TitanVT.MethaneTempest.Rain
             Shader splashShader = FindShader();
             if (splashShader == null)
             {
-                Debug.LogError("[TitanVT] RainEffect: no usable particle shader found, rain particles disabled.");
+                ModLog.Error("RainEffect: no usable particle shader found, rain particles disabled.");
                 return false;
             }
             Shader dropShader = LoadDropShader(splashShader);
-            Debug.Log($"[TitanVT] RainEffect: using '{dropShader.name}' for drops and '{splashShader.name}' for splashes.");
+            ModLog.Info($"RainEffect: using '{dropShader.name}' for drops and '{splashShader.name}' for splashes.");
 
             _rainLayer = FindRainLayer(camera);
             if (_rainLayer < 0)
-                Debug.LogWarning("[TitanVT] RainEffect: no usable layer, drawing rain with the main camera (storm haze will cover it).");
+                ModLog.Warning("RainEffect: no usable layer, drawing rain with the main camera (storm haze will cover it).");
             else
-                Debug.Log($"[TitanVT] RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
+                ModLog.Info($"RainEffect: drawing rain on layer {_rainLayer} ('{LayerMask.LayerToName(_rainLayer)}') with an overlay camera.");
 
             _rainMaterial = CreateMaterial(dropShader, CreateStreakTexture());
             _splashMaterial = CreateMaterial(splashShader, CreateSplashTexture());
@@ -546,14 +548,14 @@ namespace TitanVT.MethaneTempest.Rain
         {
             try
             {
-                Shader shader = ModShaders.Load("Assets/Rain.shader");
+                Shader shader = ModShaders.Load(ShaderAssets.Rain);
                 if (shader != null && shader.isSupported)
                     return shader;
-                Debug.LogWarning("[TitanVT] Rain shader unavailable, distance fading disabled.");
+                ModLog.Warning("Rain shader unavailable, distance fading disabled.");
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[TitanVT] Rain shader could not load, distance fading disabled: {e.Message}");
+                ModLog.Warning($"Rain shader could not load, distance fading disabled: {e.Message}");
             }
             return fallback;
         }
@@ -572,15 +574,11 @@ namespace TitanVT.MethaneTempest.Rain
         private static Material CreateMaterial(Shader shader, Texture2D texture)
         {
             var material = new Material(shader) { mainTexture = texture };
-            if (shader.name == "Particles/Standard Unlit")
+            if (shader.name == StandardParticleShader)
             {
                 // Configure the standard particle shader for alpha-blended ("Fade") rendering.
-                material.SetFloat("_Mode", 2f);
-                material.SetOverrideTag("RenderType", "Transparent");
-                material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                material.SetInt("_ZWrite", 0);
-                material.EnableKeyword("_ALPHABLEND_ON");
+                ModShaders.SetTransparentBlend(material, mode: 2f);
+                material.EnableKeyword(ModShaders.AlphaBlendKeyword);
                 material.SetVector("_SoftParticleFadeParams", new Vector4(0f, DepthFadeSharpness, 0f, 0f));
             }
             // Both the bundled and legacy shaders use _InvFade * distance in front of the scene.

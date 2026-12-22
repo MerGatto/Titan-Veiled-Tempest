@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
 using Assets.Scripts.GridSystem;
+using TitanVT.Shared;
 using UnityEngine;
 
 namespace TitanVT.Sea.Simulation
@@ -80,7 +81,7 @@ namespace TitanVT.Sea.Simulation
             // Publish only once everything is filled in: Enabled turns true here.
             _readOnly = readOnly;
             _worldMix = worldMix;
-            Debug.Log($"[TitanVT] sea atmosphere: {SeaTemperature} K, N2 at {PressureKPa} kPa");
+            ModLog.Info($"sea atmosphere: {SeaTemperature} K, N2 at {PressureKPa} kPa");
         }
 
         /// One 2 m cell's worth of sea: `fill` of the cell is liquid as the atmosphere will count it

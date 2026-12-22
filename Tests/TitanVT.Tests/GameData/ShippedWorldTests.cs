@@ -21,10 +21,10 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
 
         public World()
         {
-            TestData.RequireLfs(Repository.GameData("Worlds", "TitanVT", "Terrain", "Terrain0.dat"));
-            Height = Voxel.Decode(Repository.GameData("Worlds", "TitanVT", "Terrain"), Stats);
-            Sea = TestData.ReadSea(Repository.GameData("Worlds", "TitanVT", "titan_methane_sea.bin"));
-            Xml = XDocument.Load(Repository.GameData("Worlds", "TitanVT", "TitanVT.xml"));
+            TestData.RequireLfs(Repository.World("Terrain", "Terrain0.dat"));
+            Height = Voxel.Decode(Repository.World("Terrain"), Stats);
+            Sea = TestData.ReadSea(Repository.World(SeaFileFormat.FileName));
+            Xml = XDocument.Load(Repository.WorldXml);
         }
 
         /// Ground (m) at world (x, z), bilinear between the columns.
@@ -51,7 +51,7 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
     public void TerrainChunksAreAllThereAndIntact()
     {
         foreach (var (index, _, _) in Voxel.Chunks())
-            Assert.True(File.Exists(Repository.GameData("Worlds", "TitanVT", "Terrain", $"Terrain{index}.dat")), $"Terrain{index}.dat missing");
+            Assert.True(File.Exists(Repository.World("Terrain", $"Terrain{index}.dat")), $"Terrain{index}.dat missing");
         Assert.Equal(0, _w.Stats.ChecksumMismatches);
 
         float min = float.MaxValue, max = float.MinValue;
@@ -141,7 +141,7 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
     [Fact]
     public void StartLocationsAreOnDryGroundInsideThePlayArea()
     {
-        var mission = Png.Read(Repository.GameData("Worlds", "TitanVT", "Textures", "4KMissionArea.png"));
+        var mission = Png.Read(Repository.World("Textures", "4KMissionArea.png"));
         var starts = _w.StartLocations().ToList();
         Assert.NotEmpty(starts);
         foreach (var (id, x, z) in starts)

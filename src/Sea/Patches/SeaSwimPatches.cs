@@ -11,6 +11,7 @@ using Assets.Scripts.Objects.Items;
 using HarmonyLib;
 using JetBrains.Annotations;
 using TitanVT.Sea.Simulation;
+using TitanVT.Shared;
 using UnityEngine;
 
 namespace TitanVT.Sea.Patches
@@ -48,7 +49,7 @@ namespace TitanVT.Sea.Patches
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[TitanVT] swim assist: no {field} on MovementController ({e.Message})");
+                ModLog.Warning($"swim assist: no {field} on MovementController ({e.Message})");
                 return null;
             }
         }
@@ -130,7 +131,7 @@ namespace TitanVT.Sea.Patches
                     done = true;
                 }
             }
-            if (!done) Debug.LogWarning("[TitanVT] wading: suit speed not found in MovementController.MovementHandler, no underwater slowdown");
+            if (!done) ModLog.Warning("wading: suit speed not found in MovementController.MovementHandler, no underwater slowdown");
         }
 
         static CodeInstruction LoadFrom(CodeInstruction store) =>

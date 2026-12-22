@@ -20,8 +20,8 @@ public class SeaFloodTests
         var file = new MemoryStream();
         using (var w = new BinaryWriter(file, System.Text.Encoding.ASCII, leaveOpen: true))
         {
-            w.Write("TVSEA"u8);
-            w.Write((byte)2);
+            w.Write(System.Text.Encoding.ASCII.GetBytes(SeaFileFormat.Magic));
+            w.Write(SeaFileFormat.Version);
             w.Write(2);
             w.Write(-8f);
             w.Write(0f);
@@ -47,7 +47,7 @@ public class SeaFloodTests
     [Fact]
     public void LigeiaChannelCrossesTheBuriedMeshAndReachesDryLand()
     {
-        var sea = SeaGrid.Read(File.OpenRead(Repository.GameData("Worlds", "TitanVT", "titan_methane_sea.bin")));
+        var sea = SeaGrid.Read(File.OpenRead(Repository.World(SeaFileFormat.FileName)));
         // Along z = 1400 in Terrain45, the last open voxel just below Ligeia is x = 1147.
         // Leave the last metre intact, then mine it from the landward side.
         var inlet = new Vector3Int(1147, 98, 1400);

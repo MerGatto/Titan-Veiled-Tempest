@@ -8,6 +8,7 @@
     <RunWorkingDirectory>$(MSBuildProjectDirectory)</RunWorkingDirectory>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\Shared\ShaderAssets.cs" Link="ShaderAssets.cs" />
     <!-- Unity compiles this script inside the temporary editor project. -->
     <Compile Remove="Editor\BuildShaders.cs" />
     <None Include="Editor\BuildShaders.cs" />

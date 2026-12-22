@@ -125,11 +125,11 @@ namespace TitanVT.MethaneTempest.Patches
             double clouds = 0.0;
             for (int i = 1; i < reservoirs.Length; i++)
                 clouds += TotalVolatiles(reservoirs[i]);
-            string line = $"[TitanVT] Rain: T={temp:F1} K, condenses below {condenseBelow:F1} K, P={pressure.ToDouble():F1} kPa, " +
+            string line = $"Rain: T={temp:F1} K, condenses below {condenseBelow:F1} K, P={pressure.ToDouble():F1} kPa, " +
                       $"Volatiles gas={global.Get(Chemistry.GasType.Methane).ToDouble() * perCell:F1}, " +
                       $"liquid={global.Get(Chemistry.GasType.LiquidMethane).ToDouble() * perCell:F1}, " +
                       $"clouds/caps={clouds * perCell:F1}, rained out={_rainedOutSinceLog * perCell:F1} mol per cell, latent={PlanetaryAtmosphereSimulation.LatentOffset.ToDouble():F2} K";
-            Debug.Log(line);
+            ModLog.Info(line);
             _rainedOutSinceLog = 0.0;
         }
 

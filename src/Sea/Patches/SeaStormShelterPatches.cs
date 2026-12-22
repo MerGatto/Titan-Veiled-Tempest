@@ -5,7 +5,7 @@ using JetBrains.Annotations;
 using Objects;
 using Objects.Electrical;
 using TitanVT.Sea.Simulation;
-using UnityEngine;
+using TitanVT.Shared;
 
 namespace TitanVT.Sea.Patches
 {
@@ -81,7 +81,7 @@ namespace TitanVT.Sea.Patches
             var setter = AccessTools.PropertySetter(typeof(RadiatorRotatable), property);
             if (setter != null)
                 return AccessTools.MethodDelegate<Action<RadiatorRotatable, float>>(setter);
-            Debug.LogWarning($"[TitanVT] submerged radiators: no setter for RadiatorRotatable.{property}");
+            ModLog.Warning($"submerged radiators: no setter for RadiatorRotatable.{property}");
             return null;
         }
 

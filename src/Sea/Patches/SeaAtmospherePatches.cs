@@ -56,10 +56,12 @@ namespace TitanVT.Sea.Patches
 
     /// A local atmosphere under the sea drifts back to sea, not to the planet's air, and takes nothing from or
     /// gives nothing to the planet's budget: the sea refills whatever is pumped out.
-    [HarmonyPatch(typeof(Atmosphere), "LerpToGlobalAtmosphere")]
+    [HarmonyPatch(typeof(Atmosphere), TargetMethodName)]
     [UsedImplicitly]
     public static class Atmosphere_LerpToGlobalAtmosphere_Patch
     {
+        private const string TargetMethodName = "LerpToGlobalAtmosphere";
+
         public static bool Prefix(Atmosphere __instance)
         {
             if (!SeaAtmosphere.TryGetWorldMix(__instance.WorldGrid, __instance.Volume, out var target)) return true;
@@ -98,10 +100,12 @@ namespace TitanVT.Sea.Patches
     /// Air cells over and beside the sea took the same planet air from it, ~150 mol per tick per sea neighbour.
     /// What the mix gives back to such a neighbour goes to GiveToGlobal, which does nothing while the game keeps
     /// the planet's budget fixed (PlanetaryAtmosphereSimulation.IsGlobalInteraction is false): no patch needed there.
-    [HarmonyPatch(typeof(Atmosphere), "TakeAtmospherePortion")]
+    [HarmonyPatch(typeof(Atmosphere), TargetMethodName)]
     [UsedImplicitly]
     public static class Atmosphere_TakeAtmospherePortion_Patch
     {
+        private const string TargetMethodName = "TakeAtmospherePortion";
+
         /// The mix's pooled gas volume and gas, private in the game (checked by the game tests).
         internal const string MixVolumeField = "_totalMixInWorldVolume", MixGasField = "_totalMixInWorldGasMix";
 

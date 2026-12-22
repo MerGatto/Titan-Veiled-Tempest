@@ -1,3 +1,6 @@
+using System.Text;
+using TitanVT.Sea.Simulation;
+
 namespace TitanVT.Tools.TerrainGen.Terrain;
 
 /// Liquid methane: one height field over the whole map, 512 x 512 vertices 8 m apart (fine enough for rivers), read by the mod's
@@ -211,8 +214,8 @@ public static class Water
     public static void Save(float[,] level, float[,] h, string path)
     {
         using var w = new BinaryWriter(File.Create(path));
-        w.Write("TVSEA"u8);
-        w.Write((byte)2);
+        w.Write(Encoding.ASCII.GetBytes(SeaFileFormat.Magic));
+        w.Write(SeaFileFormat.Version);
         w.Write(Grid);
         w.Write((float)-Half);
         w.Write((float)-Half);

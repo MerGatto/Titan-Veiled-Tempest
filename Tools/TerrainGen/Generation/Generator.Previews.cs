@@ -1,4 +1,5 @@
 using System.Text;
+using TitanVT.Shared;
 using TitanVT.Tools.TerrainGen.Imaging;
 using TitanVT.Tools.TerrainGen.Terrain;
 using static TitanVT.Tools.TerrainGen.Terrain.Noise;
@@ -392,37 +393,47 @@ public static partial class Generator
 
     static string Snippets(List<Poi> pois, List<Spawn> spawns)
     {
+        static string SpawnId(Spawn s) => TitanWorld.Id + "Spawn" + s.Key;
+        static string RegionId(NamedRegion r) => TitanWorld.Id + "NamedRegion" + r.Key;
+        static string PoiId(Poi p) => TitanWorld.Id + "Poi" + p.Key;
+        static string PoiRegionId(Poi p) => TitanWorld.Id + "PoiRegion" + p.Key;
+
         var sb = new StringBuilder();
         sb.AppendLine("<!-- start locations -->");
         foreach (var s in spawns)
         {
             sb.AppendLine($"<!-- roughness {s.Roughness:F1} m, ground {s.Height:F0} m -->");
-            sb.AppendLine($"<StartLocation Id=\"TitanVTSpawn{s.Key}\">");
-            sb.AppendLine($"  <Name Key=\"TitanVTSpawn{s.Key}Name\"/>");
-            sb.AppendLine($"  <Description Key=\"TitanVTSpawn{s.Key}Description\"/>");
+            sb.AppendLine($"<StartLocation Id=\"{SpawnId(s)}\">");
+            sb.AppendLine($"  <Name Key=\"{SpawnId(s)}Name\"/>");
+            sb.AppendLine($"  <Description Key=\"{SpawnId(s)}Description\"/>");
             sb.AppendLine($"  <Position x=\"{s.X}\" y=\"{s.Z}\"/>");
             sb.AppendLine("</StartLocation>");
         }
         sb.AppendLine("<!-- named regions -->");
         foreach (var r in NamedRegions.Concat(Outlands))
-            sb.AppendLine($"<Region Id=\"TitanVTNamedRegion{r.Key}\" R=\"{r.R}\" G=\"{r.G}\" B=\"{r.B}\"><Name Key=\"TitanVTNamedRegion{r.Key}Name\"/></Region>");
+            sb.AppendLine($"<Region Id=\"{RegionId(r)}\" R=\"{r.R}\" G=\"{r.G}\" B=\"{r.B}\"><Name Key=\"{RegionId(r)}Name\"/></Region>");
         sb.AppendLine("<!-- poi regions -->");
         foreach (var p in pois)
-            sb.AppendLine($"<Region Id=\"TitanVTPoiRegion{p.Key}\" R=\"{p.R}\" G=\"{p.G}\" B=\"{p.B}\"/>");
+            sb.AppendLine($"<Region Id=\"{PoiRegionId(p)}\" R=\"{p.R}\" G=\"{p.G}\" B=\"{p.B}\"/>");
         foreach (var p in pois)
         {
             sb.AppendLine($"<!-- {p.Name}: teleport {p.X} {p.Z} -->");
-            sb.AppendLine($"<PointOfInterest Id=\"TitanVTPoi{p.Key}\">");
-            sb.AppendLine($"  <Region Id=\"TitanVTPoiRegion{p.Key}\"/>");
-            sb.AppendLine($"  <Name Key=\"TitanVTPoi{p.Key}Name\"/>");
-            sb.AppendLine($"  <Description Key=\"TitanVTPoi{p.Key}Description\"/>");
+            sb.AppendLine($"<PointOfInterest Id=\"{PoiId(p)}\">");
+            sb.AppendLine($"  <Region Id=\"{PoiRegionId(p)}\"/>");
+            sb.AppendLine($"  <Name Key=\"{PoiId(p)}Name\"/>");
+            sb.AppendLine($"  <Description Key=\"{PoiId(p)}Description\"/>");
             sb.AppendLine("</PointOfInterest>");
         }
         sb.AppendLine("<!-- language -->");
         void Rec(string k, string v) => sb.AppendLine($"<Record><Key>{k}</Key><Value>{v}</Value></Record>");
-        foreach (var s in spawns) { Rec($"TitanVTSpawn{s.Key}Name", s.Name); Rec($"TitanVTSpawn{s.Key}Description", s.Description); }
-        foreach (var r in NamedRegions.Concat(Outlands)) Rec($"TitanVTNamedRegion{r.Key}Name", r.Name);
-        foreach (var p in pois) { Rec($"TitanVTPoi{p.Key}Name", p.Name); Rec($"TitanVTPoi{p.Key}Description", p.Description); }
+        void Describe(string id, string name, string description)
+        {
+            Rec(id + "Name", name);
+            Rec(id + "Description", description);
+        }
+        foreach (var s in spawns) Describe(SpawnId(s), s.Name, s.Description);
+        foreach (var r in NamedRegions.Concat(Outlands)) Rec(RegionId(r) + "Name", r.Name);
+        foreach (var p in pois) Describe(PoiId(p), p.Name, p.Description);
         return sb.ToString();
     }
 
@@ -432,7 +443,7 @@ public static partial class Generator
     static string Teleports(List<Poi> pois, List<Spawn> spawns, List<(string Name, float X, float Z)> regions)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("# TitanVT teleports");
+        sb.AppendLine($"# {TitanWorld.Id} teleports");
         sb.AppendLine();
         sb.AppendLine("Paste into the game console. Spawn and POI numbers match `overview.png`, region numbers `named_regions.png`.");
         void Section(string title, IEnumerable<(string label, string name, float x, float z)> rows)

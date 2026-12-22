@@ -17,10 +17,12 @@ namespace TitanVT.Sea.Patches
         public static void Postfix(Vector3 worldVoxelPosition) => SeaMining.Changed(worldVoxelPosition);
     }
 
-    [HarmonyPatch(typeof(VoxelTerrain), "Update")]
+    [HarmonyPatch(typeof(VoxelTerrain), TargetMethodName)]
     [UsedImplicitly]
     internal static class VoxelTerrain_Update_Patch
     {
+        private const string TargetMethodName = "Update";
+
         public static void Postfix() => SeaMining.Update();
     }
 
@@ -32,10 +34,12 @@ namespace TitanVT.Sea.Patches
     }
 
     // Called after placement, build-state changes and removal, including frame and wall checks.
-    [HarmonyPatch(typeof(Structure), "WorldChangeChecks")]
+    [HarmonyPatch(typeof(Structure), TargetMethodName)]
     [UsedImplicitly]
     internal static class Structure_WorldChangeChecks_Patch
     {
+        private const string TargetMethodName = "WorldChangeChecks";
+
         public static void Postfix() => SeaMining.StructureChanged();
     }
 
