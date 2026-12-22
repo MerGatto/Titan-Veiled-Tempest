@@ -134,6 +134,34 @@ public class GameDataTests
     Assert.Empty(own.Where(id => !defined.Contains(id)));
   }
 
+  /// The round robin start sends players to every start of the world, and only to those: the game
+  /// looks each one up without a null check.
+  [Fact]
+  public void RoundRobinCoversEveryStart()
+  {
+    static List<string> Ids(IEnumerable<XElement> starts) =>
+      starts.Select(s => (string)s.Attribute("Id")).Order().ToList();
+    var world = WorldXml.Descendants("World").Single();
+    Assert.Equal(Ids(world.Elements("StartLocation")),
+      Ids(world.Elements("RandomStartLocation").Single().Elements("StartLocation")));
+  }
+
+  /// The Community starts bring what Default and Brutal do, but to every new player, so nobody
+  /// is without supplies at a start of their own.
+  [Theory]
+  [InlineData("Default")]
+  [InlineData("Brutal")]
+  public void CommunityStartsSupplyEveryPlayer(string start)
+  {
+    List<string> Spawns(string id) => Load("startconditions.xml").Descendants("StartCondition")
+      .Single(s => (string)s.Attribute("Id") == TitanWorld.Id + id).Elements("Spawn")
+      .Select(s => $"{s.Attribute("Id").Value} {s.Attribute("Event").Value}").ToList();
+    Assert.Equal(Spawns(start).Select(s => s.Replace("NewWorld", "NewPlayer")),
+      Spawns(start + "Community"));
+    Assert.Contains(WorldXml.Descendants("StartCondition"),
+      s => (string)s.Attribute("Id") == TitanWorld.Id + start + "Community");
+  }
+
   [Fact]
   public void TitanIsHomeOnTheRocketMap()
   {

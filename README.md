@@ -35,7 +35,7 @@ Titan has its own terrain, modelled on features of the real moon:
 - **Doom Mons** - a cryovolcano with a summit caldera and frozen flows down its flanks, and beside it **Sotra Patera**, the deepest pit on Titan.
 - **Selk** and **Ksa Craters**, the rugged **Xanadu Highlands** and the **Sikun Labyrinthus**, a plateau dissolved into a maze of canyons.
 
-There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank), plus new named regions, points of interest and deep mining regions.
+There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank), a Round Robin start that sends each player to a different one, plus new named regions, points of interest and deep mining regions.
 
 ## Rocket map
 From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Enceladus** and **Mimas** to Phoebe and Fornjot. Look for water in the polar plumes of Enceladus and cobalt in the debris from Herschel crater on Mimas.
