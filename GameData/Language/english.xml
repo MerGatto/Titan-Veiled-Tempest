@@ -28,6 +28,14 @@
             <Key>BrutalStartConditionTitanVT</Key>
             <Value>Brutal (Titan)</Value>
         </Record>
+        <Record>
+            <Key>DefaultCommunityStartConditionTitanVT</Key>
+            <Value>Standard Community (Titan)</Value>
+        </Record>
+        <Record>
+            <Key>BrutalCommunityStartConditionTitanVT</Key>
+            <Value>Brutal Community (Titan)</Value>
+        </Record>
       <Record>
         <Key>TitanVTWorldObjectiveVacuumRoomInfo</Key>
         <Value>A sealed room is full of Titan air: cold nitrogen laced with methane. Vent it all out with a {THING:StructureActiveVent} before you add oxygen</Value>

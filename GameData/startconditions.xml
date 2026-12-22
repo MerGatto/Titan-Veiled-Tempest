@@ -25,6 +25,32 @@
     <Spawn Id="DefaultRespawnPlayer" Event="RespawnPlayerKit"/>
   </StartCondition>
 
+  <!-- Community: as above, but the supplies come with every new player instead of once per world. -->
+  <StartCondition Id="TitanVTDefaultCommunity">
+    <Name Key="DefaultCommunityStartConditionTitanVT"/>
+    <Description Key="DefaultCommunityStartConditionDescription"/>
+    <PreviewButton Path="Interface/button_starting_standard.png" Format="RGB24"/>
+
+    <Spawn Id="LanderCapsuleSmall" Event="NewPlayer" />
+    <Spawn Id="LanderCapsuleSmallRespawn" Event="RespawnPlayer" />
+    <Spawn Id="TitanVTLander" Event="NewPlayer" />
+    <Spawn Id="DefaultNewPlayer" Event="NewPlayerKit" />
+    <Spawn Id="DefaultRespawnPlayer" Event="RespawnPlayerKit" />
+  </StartCondition>
+
+  <StartCondition Id="TitanVTBrutalCommunity" IsBrutal="true">
+    <Name Key="BrutalCommunityStartConditionTitanVT"/>
+    <Description Key="BrutalCommunityStartConditionDescription"/>
+    <PreviewButton Path="Interface/button_starting_brutal.png" Format="RGB24"/>
+
+    <Spawn Id="LanderCapsuleSmall" Event="NewPlayer" />
+    <Spawn Id="LanderCapsuleSmallRespawn" Event="RespawnPlayer" />
+    <Spawn Id="BrutalCrateTitanVT" Event="NewPlayer" />
+    <Spawn Id="OxygenTankInsulated" Event="NewPlayer"/>
+    <Spawn Id="DefaultNewPlayer" Event="NewPlayerKit"/>
+    <Spawn Id="DefaultRespawnPlayer" Event="RespawnPlayerKit"/>
+  </StartCondition>
+
   <Spawn Id="TitanVTLander">
     <DynamicThing Id="LanderMkII" ExpandInStartScreen="true">
       <SpawnPosition Rule="None"/>

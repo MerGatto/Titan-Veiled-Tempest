@@ -12,6 +12,8 @@
 
       <StartCondition Id="TitanVTDefault" IsDefault="true" />
       <StartCondition Id="TitanVTBrutal" />
+      <StartCondition Id="TitanVTDefaultCommunity" />
+      <StartCondition Id="TitanVTBrutalCommunity" />
 
       <!-- Helper hints (F2): the Titan sets are in GameData/WorldObjectives.xml. -->
       <WorldObjective Id="ManufacturingBasicsTitanVT" />
@@ -100,6 +102,20 @@
         <Description Key="TitanVTSpawnDoomFlankDescription"/>
         <Position x="275" y="395"/>
       </StartLocation>
+
+      <!-- One start per player in turn, at the starts above. The Community start conditions give each
+           player their own supplies there. -->
+      <RandomStartLocation Id="TitanVTSpawnRoundRobin">
+        <Name Key="SpawnRoundRobin"/>
+        <Description Key="SpawnRoundRobinDescription"/>
+        <SpawnRadius Value="6"/>
+        <StartLocation Id="TitanVTSpawnMaydaInsula"/>
+        <StartLocation Id="TitanVTSpawnLigeiaShore"/>
+        <StartLocation Id="TitanVTSpawnWinnipegPits"/>
+        <StartLocation Id="TitanVTSpawnSelkCrater"/>
+        <StartLocation Id="TitanVTSpawnDragonflyFields"/>
+        <StartLocation Id="TitanVTSpawnDoomFlank"/>
+      </RandomStartLocation>
 
       <RegionSet Id="TitanVTPlayableBounds">
         <Texture Path="GameData/Worlds/TitanVT/Textures/4KMissionArea.png" Format="RGB24" LoadType="OnRequest"/>
