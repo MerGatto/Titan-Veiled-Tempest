@@ -53,11 +53,15 @@ public static partial class Generator
     return img;
   }
 
+  /// Tint of the dry sea beds on the vanilla overview: evaporite, paler than any region.
+  static readonly float[] DryBed = { 1f, 0.98f, 0.88f };
+
   /// Minimap tinted by named region; liquid methane in solid blue (darker = deeper) with a white
   /// shoreline; POIs yellow and numbered, spawns red as S1.., with a legend naming each on the
-  /// right.
+  /// right. Dry is the map of the vanilla version, which has no liquid: the bare sea beds are pale
+  /// ground inside the old shoreline.
   static Image Overview(float[,] h, float[,] water, Image named, List<Poi> pois,
-    List<Spawn> spawns)
+    List<Spawn> spawns, bool dry = false)
   {
     var mini = Minimap(h);
     var img = new Image(512, 512, 3);
@@ -79,6 +83,12 @@ public static partial class Generator
             (x, y + 1), (x, y - 1) })
             if (nx >= 0 && ny >= 0 && nx < 512 && ny < 512 && depth[nx, ny] <= 0)
               shore = true;
+          if (dry)
+          {
+            for (int c = 0; c < 3; c++)
+              img[x, y, c] = mini[x, y, c] * DryBed[c] * (shore ? 0.45f : 1);
+            continue;
+          }
           float t = Math.Clamp(d / 20f, 0, 1);
           float[] col = shore
             ? new[] { 0.92f, 0.97f, 1f }
@@ -164,8 +174,10 @@ public static partial class Generator
     foreach (var r in NamedRegions) Swatch(r, r.Name);
     Swatch(Outlands[0], "OUTLANDS (GREYS)");
     ly += 12;
-    PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), "BLUE: LIQUID METHANE", 2,
-      (0.4f, 0.65f, 1f));
+    var (legend, legendCol) = dry
+      ? ("PALE: DRY SEA AND RIVER BEDS", (DryBed[0], DryBed[1], DryBed[2]))
+      : ("BLUE: LIQUID METHANE", (0.4f, 0.65f, 1f));
+    PixelFont.Draw(outImg, lx0, Math.Max(ly, mapPx - 30), legend, 2, legendCol);
     return outImg;
   }
 
