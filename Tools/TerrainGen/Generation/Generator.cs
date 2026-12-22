@@ -324,6 +324,8 @@ public static partial class Generator
       ColormapCrop(colormap, MegaDune.x, MegaDune.z, 400));
     Png.Write(Path.Combine(preview, "overview.png"),
       Overview(height, water, named, pois, spawns));
+    Png.Write(Path.Combine(preview, "overview_vanilla.png"),
+      Overview(height, water, named, pois, spawns, dry: true));
     Png.Write(Path.Combine(preview, "named_regions.png"),
       NamedRegionPreview(height, water, named, spawns));
     // Shaded relief of each quadrant at 2 m per pixel, for checking landforms up close.
