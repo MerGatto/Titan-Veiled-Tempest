@@ -209,13 +209,13 @@ public static partial class Generator
   // open plain between Kraken, Menrva and Doom Mons. The largest first: the POI is on it. All but
   // the three smallest hold a lake. The rims between neighbours are too thin to hide a step
   // between two levels in the sea's 8 m grid, so all lakes share one level (WinnipegSea) and all
-  // pits are cut from one height (WinnipegDatum), putting each lake floor under it and every rim
-  // above it. The level lies under the plain around the pits, so a tunnel dug out of a lake does
-  // not come out on lower ground, where the endless lake would pour out of it. WinnipegDeep: how
-  // much deeper than their width alone suggests the lakes' pits are cut, to reach down to that
-  // level. The dry ones are not: their floors stay above it, so no lake can pour into them
-  // either.
-  const float WinnipegDatum = 102, WinnipegSea = 84, WinnipegDeep = 12;
+  // pits are cut from one height (WinnipegDatum). The level lies under the plain around the pits,
+  // so a tunnel dug out of a lake does not come out on lower ground, where the endless lake would
+  // pour out of it. The lakes' pits are cut far below it. The dry ones are shallow: their floors
+  // stay above it, so no lake can pour into them either.
+  const float WinnipegDatum = 102, WinnipegSea = 84;
+  static float WinnipegDepth(float r, bool lake) => lake ? 18 + 0.48f * r : 0.32f * r;
+
   static readonly (float x, float z, float r, bool lake)[] WinnipegPits =
   {
     (-120, 280, 85, true), (-245, 360, 50, true), (-10, 375, 46, true), (-160, 150, 42, true),
