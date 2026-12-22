@@ -33,7 +33,7 @@ public static partial class Generator
       "The cracked melt sheet on the floor of Selk Crater, walled in by its terraced rim.",
       1360, -470, 40),
     new("DragonflyFields", "Dragonfly Fields",
-      "Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, " +
+      "Sandy interdunes at the edge of the Belet Dune Sea, chosen as Dragonfly's landing site, " +
       "within reach of Selk and Soi craters.",
       880, -1170, 40),
     // West flank of Doom Mons, past the end of its short 192-degree lobe and between the long

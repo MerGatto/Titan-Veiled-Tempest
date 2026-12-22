@@ -82,7 +82,7 @@
       </Record>
       <Record>
         <Key>TitanVTSpawnDragonflyFieldsDescription</Key>
-        <Value>Sandy interdunes at the edge of the Belet Dune Sea where Dragonfly set down, within reach of Selk and Soi craters.</Value>
+        <Value>Sandy interdunes at the edge of the Belet Dune Sea, chosen as Dragonfly's landing site, within reach of Selk and Soi craters.</Value>
       </Record>
       <Record>
         <Key>TitanVTSpawnDoomFlankName</Key>
@@ -210,7 +210,7 @@
       </Record>
       <Record>
         <Key>TitanVTPoiDragonflyFieldDescription</Key>
-        <Value>Wide, flat interdunes where Dragonfly set down</Value>
+        <Value>Wide, flat interdunes chosen as Dragonfly's landing site</Value>
       </Record>
       <Record>
         <Key>TitanVTPoiKsaCraterName</Key>
