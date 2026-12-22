@@ -131,11 +131,13 @@ public static partial class Generator
     });
 
     Log("rivers");
-    var rivers = GradeBeds(raw, courses);
+    var rivers = GradeBeds(noise, raw, courses);
+
+    var wear = WornWalls(noise, courses);
+    var talus = Talus(noise, wear);
 
     // Nothing steeper than 55 degrees: cliff tops are cut back to talus slopes (floors are
     // never raised). Sotra Patera may stand at 62, so its funnel does not eat into Doom Mons.
-    float tan55 = MathF.Tan(55 * MathF.PI / 180f);
     var sotra = new float[N, N];
     Parallel.For(0, N, x =>
     {
@@ -144,53 +146,55 @@ public static partial class Generator
           Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz));
     });
     Log("slope limit");
-    LimitSlope(raw, tan55, Slopes(sotra, MathF.Tan(62 * MathF.PI / 180f)));
+    LimitSlope(raw, talus, Slopes(sotra, MathF.Tan(62 * MathF.PI / 180f)));
     // The limit leaves steep walls as smooth planes: cut rock into them, then limit again,
-    // letting the faces stand steeper (Vid gorges and Menrva's walls 70 degrees, Sotra Patera
-    // and Doom's caldera 75) so their beds keep risers.
+    // letting the faces stand steeper (70 degrees, Sotra Patera and Doom's caldera 75) so their
+    // beds keep risers.
     Log("rock faces");
-    var vid = new float[N, N];
-    foreach (var c in courses.Where(c => c.Channel is >= 0 and <= 2))
-      Stamp(vid, c.Pts, 1, 130, 0.6f);
-    // Menrva's inner walls, the Sikun valleys and the Winnipeg pits take the same faces.
+    // Menrva's inner walls, the Sikun valleys and the Winnipeg pits.
+    var beds = new float[N, N];
     Parallel.For(0, N, x =>
     {
       for (int z = 0; z < N; z++)
       {
         float r = Dist(x - Half, z - Half, Menrva.x, Menrva.z) / MenrvaR;
-        vid[x, z] = MathF.Max(vid[x, z],
-          Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r));
-        vid[x, z] = MathF.Max(vid[x, z],
+        beds[x, z] = Smoothstep(0.62f, 0.72f, r) * Smoothstep(1.25f, 1.12f, r);
+        beds[x, z] = MathF.Max(beds[x, z],
           Smoothstep(0.05f, 0.3f, SikunMaskAt(noise, x - Half, z - Half)));
         foreach (var p in WinnipegPits)
-          vid[x, z] = MathF.Max(vid[x, z],
+          beds[x, z] = MathF.Max(beds[x, z],
             Smoothstep(1.4f, 1.2f, Dist(x - Half, z - Half, p.x, p.z) / p.r));
+        beds[x, z] *= 1 - wear[x, z];
       }
     });
-    var vidFaces = RockFaces(noise, raw, vid, 4.5f, 2f);
+    var bedFaces = RockFaces(noise, raw, beds, 4.5f, 2f);
     var pits = new float[N, N];
     Parallel.For(0, N, x =>
     {
       for (int z = 0; z < N; z++)
-        pits[x, z] = MathF.Max(Smoothstep(SotraPit.A * 2.4f, SotraPit.A * 1.9f,
-          Dist(x - Half, z - Half, SotraPit.Cx, SotraPit.Cz)),
+        // Sotra's own walls only: wider, it cut squiggles into the slope down to Ligeia.
+        pits[x, z] = MathF.Max(
+          Smoothstep(1.75f, 1.5f, SotraPit.Metric(noise, x - Half, z - Half)),
           Smoothstep(DoomCalderaR * 1.6f, DoomCalderaR * 1.3f,
             Dist(x - Half, z - Half, DoomMons.x, DoomMons.z)));
     });
     var pitFaces = RockFaces(noise, raw, pits, 7f, 3f);
-    var limits = Slopes(vidFaces, MathF.Tan(70 * MathF.PI / 180f));
+    var wornFaces = GulliedFaces(noise, raw, wear);
+    var limits = Slopes(bedFaces, MathF.Tan(70 * MathF.PI / 180f));
+    var wornLimits = Slopes(wornFaces, MathF.Tan(70 * MathF.PI / 180f));
     var pitLimits = Slopes(pitFaces, MathF.Tan(75 * MathF.PI / 180f));
     Parallel.For(0, N, x =>
     {
       for (int z = 0; z < N; z++)
-        limits[x, z] = MathF.Max(MathF.Max(limits[x, z], pitLimits[x, z]),
+        limits[x, z] = MathF.Max(
+          MathF.Max(MathF.Max(limits[x, z], wornLimits[x, z]), pitLimits[x, z]),
           Lerp(0, MathF.Tan(62 * MathF.PI / 180f), sotra[x, z]));
     });
-    LimitSlope(raw, tan55, limits);
+    LimitSlope(raw, talus, limits);
 
     Log("spawn pads");
     var sites = ResolveSpawnSites(raw);
-    foreach (var s in sites) Pad(raw, s.X, s.Z, s.Pad);
+    foreach (var s in sites) Pad(noise, raw, s.X, s.Z, s.Pad);
 
     // The game's importer blurs with radius 1; do the same so the result matches an in-game
     // import.
@@ -293,6 +297,8 @@ public static partial class Generator
     foreach (var s in sites)
       Png.Write(Path.Combine(preview, $"relief_spawn_{s.Key}.png"),
         Relief(height, s.X, s.Z, 260, 780));
+    Png.Write(Path.Combine(preview, "relief_selk.png"),
+      Relief(height, Selk.Cx, Selk.Cz, 400, 1200));
     Png.Write(Path.Combine(preview, "relief_menrva.png"),
       Relief(height, Menrva.x, Menrva.z, 1100, 1100));
     Png.Write(Path.Combine(preview, "relief_sotra_patera.png"),
@@ -335,6 +341,36 @@ public static partial class Generator
     File.WriteAllText(Path.Combine(preview, "teleports.md"),
       Teleports(pois, spawns, RegionCentres(height, water, named)));
     Log("generated into " + staging);
+  }
+
+  /// Where walls are weathered (Talus, GulliedFaces), 0..1: the river gorges, the Magic Islands and
+  /// the impact craters with Selk's breach.
+  static float[,] WornWalls(Noise n, List<Course> courses)
+  {
+    var wear = new float[N, N];
+    foreach (var c in courses.Where(c => c.Liquid > 0)) Stamp(wear, c.Pts, 1, 130, 0.6f);
+    float ba = SelkBreachDeg * MathF.PI / 180f, ca = MathF.Cos(ba), sa = MathF.Sin(ba);
+    var from = (Selk.Cx + 0.6f * Selk.R * ca, Selk.Cz + 0.6f * Selk.R * sa);
+    var to = (Selk.Cx + 1.8f * Selk.R * ca, Selk.Cz + 1.8f * Selk.R * sa);
+    var craters = SmallCraters.Append(Ksa).Append(Soi).ToArray();
+    Parallel.For(0, N, x =>
+    {
+      for (int z = 0; z < N; z++)
+      {
+        float wx = x - Half, wz = z - Half, w = wear[x, z];
+        foreach (var c in craters)
+          w = MathF.Max(w, Smoothstep(1.5f, 1.25f, Dist(wx, wz, c.Cx, c.Cz) / c.R));
+        float d = Dist(wx, wz, Selk.Cx, Selk.Cz) / Selk.R;
+        if (d < 2.2f)
+          w = MathF.Max(w, MathF.Max(Smoothstep(0.5f, 0.6f, d) * Smoothstep(1.3f, 1.15f, d),
+            Smoothstep(130, 100, SegmentDist(wx, wz, from, to))));
+        if (Dist(wx, wz, Ligeia.Cx, Ligeia.Cz) < Ligeia.A * 1.2f)
+          for (int i = 0; i < MagicIslets.Length; i++)
+            w = MathF.Max(w, Smoothstep(0.3f, 1.5f, MagicIslet(n, MagicIslets[i], i, wx, wz)));
+        wear[x, z] = w;
+      }
+    });
+    return wear;
   }
 
   static void Log(string s) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {s}");
