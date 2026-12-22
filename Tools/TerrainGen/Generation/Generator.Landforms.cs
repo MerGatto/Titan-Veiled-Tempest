@@ -371,7 +371,7 @@ public static partial class Generator
     float r = r0 * (1 + 0.07f * n.Perlin(ux * 1.7f + cx, uz * 1.7f + cz))
       + 5 * n.Fbm(wx / 17f + 13, wz / 17f - 6, 3);
     float dr = d / r;
-    float rim = 0.2f * r0, depth = 0.32f * r0 + deep;
+    float rim = 0.133f * r0, depth = 0.32f * r0 + deep;
     // Where the ground falls away below the pit's own level, a rampart holds the pit up to that
     // level, so the wall never dips below the floor and the pit can hold a lake (Winnipeg
     // Lacus).
