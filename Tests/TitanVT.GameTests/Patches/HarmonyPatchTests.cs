@@ -154,6 +154,7 @@ public class HarmonyPatchTests
             break;
           case "__state":
           case "__originalMethod":
+          case "__exception":
           case "__args":
           case "__runOriginal":
             break;
