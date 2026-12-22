@@ -100,13 +100,19 @@ public static partial class Generator
         float slope = bank * (1 - slack);
         float rise = slope * (e < 8 ? e * e / 16 : e - 4);
         float v = Math.Clamp(h[x, z], target - rise, target + rise);
-        // Rough only where the bank was cut or filled, and none on the pad itself.
+        float cut = MathF.Abs(v - h[x, z]);
+        // The pad itself: shallow swells and dips of a few tens of centimetres, so it reads as
+        // ground, not as a floor, and still takes a base.
+        v += (0.7f * n.Fbm(px / 14f + 27, pz / 14f - 45, 2)
+          + 0.3f * n.Fbm(px / 5f - 9, pz / 5f + 31, 2))
+          * Smoothstep(8f, 0f, e);
+        // Properly rough only where the bank was cut or filled.
         float ux = dx / MathF.Max(d, 1), uz = dz / MathF.Max(d, 1);
         float gully = Smoothstep(0.05f, 0.5f,
           n.Perlin(ux * 6 + 9 + d / 60f, uz * 6 - 4) + 0.4f * n.Perlin(px / 9f, pz / 9f + 7));
         float rough = 2.2f * n.Fbm(px / 13f + 3, pz / 13f - 8, 3)
           + 1.2f * (n.Ridged(px / 9f - 5, pz / 9f + 6, 2) - 0.4f) - 2.4f * gully;
-        v += rough * Smoothstep(2f, 12f, e) * Smoothstep(0f, 3f, MathF.Abs(v - h[x, z]));
+        v += rough * Smoothstep(2f, 12f, e) * Smoothstep(0f, 3f, cut);
         if (d > reach - 2 && MathF.Abs(v - h[x, z]) > 0.01f)
           throw new InvalidOperationException(
             $"spawn pad bank at ({wx},{wz}) does not meet the ground within {reach} m");
