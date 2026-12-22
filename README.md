@@ -46,7 +46,7 @@ From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Encela
 Older Titan saves that still use the Mimas rocket map no longer migrate charted locations or mining sites automatically.
 
 ## Project layout
-Open [`TitanVT.sln`](TitanVT.sln) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) is the BepInEx entry point. It applies the Harmony patches and connects the rain effects to the sea surface.
+Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) is the BepInEx entry point. It applies the Harmony patches and connects the rain effects to the sea surface.
 
 | Area | Where to start |
 | --- | --- |
@@ -66,13 +66,13 @@ Use the .NET 10 SDK for development. The plugin targets .NET Framework 4.8 for t
 Build everything without changing your installed mod and run both test suites from the repository root.
 
 ```powershell
-dotnet build TitanVT.sln -p:DeployMod=false
-dotnet test TitanVT.sln --no-build
+dotnet build TitanVT.slnx -p:DeployMod=false
+dotnet test TitanVT.slnx --no-build
 ```
 
 To build only the plugin, use `dotnet build src/TitanVeiledTempest.csproj -p:DeployMod=false`. The DLL is written to `src/bin/Debug/net48/` by default.
 
-**Deployment** replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder. Close the game and run `dotnet build TitanVT.sln` to deploy. The default VS Code **Build & deploy mod** task also rebuilds the shaders and regenerates terrain before deployment.
+**Deployment** replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder. Close the game and run `dotnet build TitanVT.slnx` to deploy. The default VS Code **Build & deploy mod** task also rebuilds the shaders and regenerates terrain before deployment.
 
 ### Rebuilding the sea and rain shaders
 The mod embeds [`src/Shared/shaders.bundle`](src/Shared/shaders.bundle). After editing either shader, use the VS Code **Build shaders** task or run

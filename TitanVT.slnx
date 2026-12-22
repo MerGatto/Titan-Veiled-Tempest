@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/Build/">
+    <File Path="build/DeployMod.targets" />
+    <File Path="build/Stationeers.props" />
+    <File Path="TitanVeiledTempest.VS.props" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <File Path="Tests/Directory.Build.props" />
+    <Project Path="Tests/TitanVT.GameTests/TitanVT.GameTests.csproj" />
+    <Project Path="Tests/TitanVT.Tests/TitanVT.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/ShaderBuilder/ShaderBuilder.csproj" />
+    <Project Path="Tools/TerrainGen/TerrainGen.csproj" />
+  </Folder>
+  <Project Path="src/TitanVeiledTempest.csproj" />
+</Solution>
