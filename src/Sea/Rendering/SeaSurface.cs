@@ -1,5 +1,6 @@
 using Assets.Scripts;
 using Assets.Scripts.GridSystem;
+using BepInEx.Configuration;
 using TerrainSystem;
 using TitanVT.Sea.Simulation;
 using TitanVT.Shared;
@@ -62,6 +63,11 @@ namespace TitanVT.Sea.Rendering
     int _seaLayer = -1;
     const string SeaLayerName = "Water";
 
+    /// Feature flag for the two scrolling ripple normal maps, the sea's first moving effect.
+    /// Without them only the rolling waves and the offshore swell move, and the seabed is
+    /// blurred and tinted but no longer distorted. Read every frame.
+    static ConfigEntry<bool> _ripples;
+
     static SeaSurface _instance;
     MeshFilter _filter, _underFilter;
     MeshRenderer _renderer, _underRenderer;
@@ -84,6 +90,11 @@ namespace TitanVT.Sea.Rendering
 
     internal static float WaveOffset(Vector3 p) => _instance != null && _instance._waves != null
       ? _instance._waves.Offset(p) : 0f;
+
+    public static void BindConfig(ConfigFile config) =>
+      _ripples = config.Bind("Sea", "RippleNormalMaps", false,
+        "Draw the older fine ripples (two scrolling normal maps) on the methane sea, on top "
+        + "of the rolling waves and the offshore swell.");
 
     /// Creates the surface and the underwater tint once there is a sea to draw (not on a
     /// dedicated server).
@@ -414,8 +425,9 @@ namespace TitanVT.Sea.Rendering
       Vector2 fineOffset = _waves.TextureOffset(FineTile);
       _material.SetTextureOffset(SeaShaderIds.MainTex, broadOffset);
       _material.SetTextureOffset(SeaShaderIds.DetailAlbedoMap, fineOffset);
-      float broad = _waves.Shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
-      float fine = _waves.Shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
+      float shown = _ripples != null && _ripples.Value ? _waves.Shown : 0f;
+      float broad = shown * Mathf.Lerp(CalmBroadBump, WindyBroadBump, _wind);
+      float fine = shown * Mathf.Lerp(CalmFineBump, WindyFineBump, _wind);
       _material.SetFloat(SeaShaderIds.BumpScale, broad);
       _material.SetFloat(SeaShaderIds.DetailNormalMapScale, fine);
       _material.SetFloat(SeaShaderIds.Glossiness, Mathf.Lerp(CalmGloss, WindyGloss, _wind));
