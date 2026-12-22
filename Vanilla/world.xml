@@ -8,4 +8,86 @@
   <WeatherEvent Id="TitanVTVMethaneTempest" />
   <WeatherEvent Id="TitanVTVMethaneTempest" />
   <WeatherEvent Id="TitanVTVDustStorm" />
+
+  <!-- The planets behind the world selection. The main mod draws Titan and Saturn with a shader that
+       only its plugin can load, so this rebuilds that view (OrbitPreview.shader) with the game's own
+       planets: a large Titan (Venus is the nearest look), Saturn at the top right with its rings
+       tilted the same way, and the sun behind the camera to the upper left. -->
+  <PreviewScene fov="60">
+    <SkyBoxMaterial>SceneSkyMars</SkyBoxMaterial>
+    <SunPrefab>SpaceSun (UnityEngine.Light)</SunPrefab>
+    <LensFlare>true</LensFlare>
+    <LensFlareIntensity>0</LensFlareIntensity>
+    <CameraPosition>
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </CameraPosition>
+    <CameraRotation>
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </CameraRotation>
+    <SunRotation>
+      <x>25.6</x>
+      <y>55.2</y>
+      <z>0</z>
+    </SunRotation>
+    <Prefabs>
+      <Prefab>
+        <Name>UIVenus</Name>
+        <Position>
+          <x>43.1</x>
+          <y>-38.3</y>
+          <z>375</z>
+        </Position>
+        <Rotation>
+          <x>288.032</x>
+          <y>263.853</y>
+          <z>90</z>
+        </Rotation>
+        <Scale>
+          <x>550</x>
+          <y>550</y>
+          <z>550</z>
+        </Scale>
+      </Prefab>
+      <Prefab>
+        <Name>UISaturnTiny</Name>
+        <Position>
+          <x>156</x>
+          <y>292</y>
+          <z>800</z>
+        </Position>
+        <Rotation>
+          <x>43.4</x>
+          <y>156.4</y>
+          <z>0</z>
+        </Rotation>
+        <Scale>
+          <x>76</x>
+          <y>76</y>
+          <z>76</z>
+        </Scale>
+      </Prefab>
+      <Prefab>
+        <Name>AmbientSpaceLight</Name>
+        <Position>
+          <x>187.077</x>
+          <y>526.162</y>
+          <z>139.092</z>
+        </Position>
+        <Rotation>
+          <x>356.694</x>
+          <y>288.441</y>
+          <z>110.125</z>
+        </Rotation>
+        <Scale>
+          <x>97.047</x>
+          <y>97.047</y>
+          <z>97.047</z>
+        </Scale>
+      </Prefab>
+    </Prefabs>
+  </PreviewScene>
 </World>
