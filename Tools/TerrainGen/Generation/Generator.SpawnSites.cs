@@ -1,4 +1,6 @@
 using TitanVT.Tools.TerrainGen.Imaging;
+using TitanVT.Tools.TerrainGen.Terrain;
+using static TitanVT.Tools.TerrainGen.Terrain.Noise;
 
 namespace TitanVT.Tools.TerrainGen.Generation;
 
@@ -67,8 +69,10 @@ public static partial class Generator
   /// (at least 24 m); past it the ground is cut or filled to at most PadBankSlope, so the bank
   /// runs out into the hillside wherever it meets it. On a flank that makes a bench cut into the
   /// slope with a talus bank below, not a disc standing on walls: a fixed-width blend left Doom
-  /// Mons Flank's pad on 18 m walls at 60 degrees.
-  static void Pad(float[,] h, float wx, float wz, float radius)
+  /// Mons Flank's pad on 18 m walls at 60 degrees. The pad's outline bulges out unevenly past the
+  /// core, and the banks are cut like natural ground: slacker and steeper stretches, gullied and
+  /// rough.
+  static void Pad(Noise n, float[,] h, float wx, float wz, float radius)
   {
     int cx = (int)wx + Half, cz = (int)wz + Half, r = (int)radius;
     var core = new List<float>();
@@ -87,8 +91,22 @@ public static partial class Generator
         int x = cx + dx, z = cz + dz;
         // The bank steepens over its first 8 m, so the pad's edge is a rounded lip rather
         // than a crease.
-        float e = MathF.Max(0, d - flat), rise = bank * (e < 8 ? e * e / 16 : e - 4);
+        float px = x - Half, pz = z - Half;
+        float edge = flat + 7 * Smoothstep(-0.4f, 0.5f, n.Fbm(px / 24f + 40, pz / 24f - 21, 2));
+        float e = MathF.Max(0, d - edge);
+        // Slack only near the pad: farther up a hillside a slack bank might never meet the ground.
+        float slack = 0.28f * Smoothstep(45f, 20f, e)
+          * Smoothstep(0.35f, -0.35f, n.Fbm(px / 26f - 13, pz / 26f + 35, 2));
+        float slope = bank * (1 - slack);
+        float rise = slope * (e < 8 ? e * e / 16 : e - 4);
         float v = Math.Clamp(h[x, z], target - rise, target + rise);
+        // Rough only where the bank was cut or filled, and none on the pad itself.
+        float ux = dx / MathF.Max(d, 1), uz = dz / MathF.Max(d, 1);
+        float gully = Smoothstep(0.05f, 0.5f,
+          n.Perlin(ux * 6 + 9 + d / 60f, uz * 6 - 4) + 0.4f * n.Perlin(px / 9f, pz / 9f + 7));
+        float rough = 2.2f * n.Fbm(px / 13f + 3, pz / 13f - 8, 3)
+          + 1.2f * (n.Ridged(px / 9f - 5, pz / 9f + 6, 2) - 0.4f) - 2.4f * gully;
+        v += rough * Smoothstep(2f, 12f, e) * Smoothstep(0f, 3f, MathF.Abs(v - h[x, z]));
         if (d > reach - 2 && MathF.Abs(v - h[x, z]) > 0.01f)
           throw new InvalidOperationException(
             $"spawn pad bank at ({wx},{wz}) does not meet the ground within {reach} m");

@@ -14,7 +14,7 @@ public static partial class Generator
       var ch = Channels[g];
       if (ch.Braids == 0)
         // One gorge: flat bed, steep walls.
-        list.Add(new Course(Meander(n, ch.Points, ch.Depth * 3.1f, 45), ch.Depth,
+        list.Add(new Course(Meander(n, ch.Points, ch.Depth * 3.1f, 80, 24, true), ch.Depth,
           ch.HalfWidth, 0.45f, ch.Liquid, g, ch.Into, ch.Sea));
       else
         // Braided: interlacing threads that split and rejoin (in a broad valley, see
@@ -53,7 +53,7 @@ public static partial class Generator
   /// runs next keeps it from being sheer).
   const float RiverMaxCut = 60;
 
-  static List<River> GradeBeds(float[,] h, List<Course> courses)
+  static List<River> GradeBeds(Noise n, float[,] h, List<Course> courses)
   {
     var rivers = new List<River>();
     foreach (var c in courses)
@@ -87,7 +87,7 @@ public static partial class Generator
         continue;
       }
       float most = 0;
-      CutRiver(h, c, nat, bed);
+      CutRiver(n, h, c, nat, bed);
       rivers.Add(new River(c, head, level));
       for (int i = head; i < count; i++) most = MathF.Max(most, nat[i] - bed[i]);
       float length = 0;
@@ -109,12 +109,21 @@ public static partial class Generator
     return best;
   }
 
+  /// Gorges widen by up to this much where they open out (GorgeWidth).
+  const float WidestReach = 1.8f;
+
+  /// How wide a gorge is at a point, as a share of its course's half width: it opens into
+  /// rounded bays and closes to narrows, and its banks are uneven.
+  static float GorgeWidth(Noise n, float wx, float wz) =>
+    Math.Clamp(1.2f + 0.9f * n.Fbm(wx / 75f + 14, wz / 75f - 27, 2)
+      + 0.35f * n.Fbm(wx / 16f - 6, wz / 16f + 38, 2), 0.85f, WidestReach);
+
   /// Cuts a course's floor down to bedAt (per point; NaN = leave it): each pixel takes the cut of
   /// the nearest point of the course (interpolated along its segment) with the channel's
   /// cross-section, and the flat floor is set to the bed exactly. Hollows below it are left. The
   /// cut only ever lowers ground, so a tributary cuts freely into its main river's gorge where
   /// they meet.
-  static void CutRiver(float[,] h, Course c, float[] nat, float[] bedAt)
+  static void CutRiver(Noise n, float[,] h, Course c, float[] nat, float[] bedAt)
   {
     var near = new float[N, N];
     var cut = new float[N, N];
@@ -130,14 +139,15 @@ public static partial class Generator
       var a = c.Pts[i];
       var b = c.Pts[i + 1];
       float vx = b.x - a.x, vz = b.z - a.z, len2 = MathF.Max(1e-6f, vx * vx + vz * vz);
-      int x0 = (int)(MathF.Min(a.x, b.x) - hw) + Half,
-        x1 = (int)(MathF.Max(a.x, b.x) + hw) + Half;
-      int z0 = (int)(MathF.Min(a.z, b.z) - hw) + Half,
-        z1 = (int)(MathF.Max(a.z, b.z) + hw) + Half;
+      float far = hw * WidestReach;
+      int x0 = (int)(MathF.Min(a.x, b.x) - far) + Half,
+        x1 = (int)(MathF.Max(a.x, b.x) + far) + Half;
+      int z0 = (int)(MathF.Min(a.z, b.z) - far) + Half,
+        z1 = (int)(MathF.Max(a.z, b.z) + far) + Half;
       for (int x = Math.Max(0, x0); x <= Math.Min(N - 1, x1); x++)
         for (int z = Math.Max(0, z0); z <= Math.Min(N - 1, z1); z++)
         {
-          float d = SegmentDist(x - Half, z - Half, a, b);
+          float d = SegmentDist(x - Half, z - Half, a, b) / GorgeWidth(n, x - Half, z - Half);
           if (d >= hw || d >= near[x, z]) continue;
           near[x, z] = d;
           float t = Math.Clamp(((x - Half - a.x) * vx + (z - Half - a.z) * vz) / len2,
@@ -165,7 +175,8 @@ public static partial class Generator
       var c = rv.Course;
       for (int i = rv.Head; i < c.Pts.Count; i++)
       {
-        float hw = c.HalfWidth * (0.7f + 0.5f * i / c.Pts.Count) * (c.Wall + 0.3f);
+        float hw = c.HalfWidth * (0.7f + 0.5f * i / c.Pts.Count) * (c.Wall + 0.3f)
+          * WidestReach;
         list.Add(new Water.RiverPoint(c.Pts[i].x, c.Pts[i].z, rv.Level, hw));
       }
     }
@@ -187,8 +198,10 @@ public static partial class Generator
   }
 
   /// Resamples a course every 8 m and meanders it sideways; the ends stay put so joins connect.
+  /// ripple: the shorter bends on top. hold: swing less near the points it is drawn through, where
+  /// other rivers join.
   static List<(float x, float z)> Meander(Noise n, (float x, float z)[] points, float key,
-    float amplitude)
+    float amplitude, float ripple = 12, bool hold = false)
   {
     var pts = new List<(float x, float z)>();
     float total = 0;
@@ -204,8 +217,9 @@ public static partial class Generator
       for (float t = 0; t < len; t += 8, s += 8)
       {
         float fade = Smoothstep(0, 150, s) * Smoothstep(0, 150, total - s);
+        if (hold) fade *= 0.3f + 0.7f * Smoothstep(0, 90, MathF.Min(t, len - t));
         float off = fade * (amplitude * n.Perlin(s / 260f, key)
-          + 12 * n.Perlin(s / 70f, key + 0.5f));
+          + ripple * n.Perlin(s / 70f, key + 0.5f));
         pts.Add((ax + (bx - ax) * t / len + nx * off, az + (bz - az) * t / len + nz * off));
       }
     }
