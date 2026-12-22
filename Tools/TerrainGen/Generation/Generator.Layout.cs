@@ -210,7 +210,10 @@ public static partial class Generator
   // first: the POI is on it. The rims between neighbours are too thin to hide a step between two
   // levels in the sea's 8 m grid, so all lakes share one level (WinnipegSea) and all pits are cut
   // from one height (WinnipegDatum), which puts every floor under it and every rim above it.
-  const float WinnipegDatum = 102, WinnipegSea = 96;
+  // The level lies under the plain around the pits, so a tunnel dug out of a lake does not come
+  // out on lower ground, where the endless lake would pour out of it. WinnipegDeep: how much
+  // deeper than their width alone suggests the pits are cut, to reach down to that level.
+  const float WinnipegDatum = 102, WinnipegSea = 84, WinnipegDeep = 12;
   static readonly (float x, float z, float r)[] WinnipegPits =
   {
     (-120, 280, 85), (-245, 360, 50), (-10, 375, 46), (-160, 150, 42),
