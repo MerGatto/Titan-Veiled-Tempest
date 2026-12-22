@@ -6,7 +6,7 @@ namespace TitanVT.MethaneTempest.Rain
   /// <summary>
   /// On the main camera: copies its depth texture into Target during its image effects, the one
   /// point where the deferred camera's _CameraDepthTexture is certain to be bound (the storm haze
-  /// reads it there). RainEffect enables it only while the overlay camera draws the rain.
+  /// reads it there). RainEffect uses the overlay once this copy is available.
   /// </summary>
   public class RainDepthGrab : MonoBehaviour
   {
@@ -29,7 +29,7 @@ namespace TitanVT.MethaneTempest.Rain
       {
         _reportedMissing = true;
         ModLog.Warning(
-          "RainEffect: the main camera has no depth texture, rain is not depth-tested.");
+          "RainEffect: no scene depth available for the overlay, falling back to the main camera.");
       }
       Graphics.Blit(source, destination);
     }

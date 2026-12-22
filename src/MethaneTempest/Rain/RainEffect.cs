@@ -18,9 +18,7 @@ namespace TitanVT.MethaneTempest.Rain
     private const float NightBrightness = 0.2f;
     private const string BorrowedLayerName = "CharacterCreation";
     private const int DefaultLayer = 0;
-    // Just after the opaque/alpha-test queues, before other transparents: indoors the drops are
-    // drawn before window glass, so the glass blends over them instead of hiding them via its
-    // depth.
+    // On the main-camera fallback, draw before transparent window glass.
     private const int DropRenderQueue = 2501;
 
     private static readonly int MethaneTempestHash = Animator.StringToHash(
@@ -57,8 +55,7 @@ namespace TitanVT.MethaneTempest.Rain
     private Material _rainMaterial;
     private Material _splashMaterial;
 
-    // The camera's room determines which camera draws rain. Only the particle's own
-    // surroundings determine whether a roof or room keeps it dry.
+    // Only the particle's own surroundings determine whether a roof or room keeps it dry.
     private readonly RainShelter _shelter = new RainShelter(CoverHeight);
     private readonly RainParticleFilter.Snapshot _snapshot = new RainParticleFilter.Snapshot();
     private ParticleSystem.Particle[] _particles;
@@ -121,16 +118,16 @@ namespace TitanVT.MethaneTempest.Rain
       UpdateRain(camera.transform.position, !submerged);
       _shownFrames = submerged ? 0 : _shownFrames + 1;
       if (submerged)
-        SetOverlayEnabled(false);
+        DisableOverlay();
       else
-        UpdateOverlayCamera(camera, !TitanWorld.IsSheltered(camera.transform.position));
+        UpdateOverlayCamera(camera);
     }
 
     private void StopRain(ParticleSystemStopBehavior behavior)
     {
       _snapshot.Pause();
       _shownFrames = 0;
-      SetOverlayEnabled(false);
+      DisableOverlay();
       if (_emitters == null)
         return;
       foreach (var emitter in _emitters)
@@ -141,7 +138,7 @@ namespace TitanVT.MethaneTempest.Rain
       }
     }
 
-    private void UpdateOverlayCamera(Camera main, bool visible)
+    private void UpdateOverlayCamera(Camera main)
     {
       if (_rainLayer < 0)
         return; // no free layer: rain stays on the main camera
@@ -150,23 +147,6 @@ namespace TitanVT.MethaneTempest.Rain
       // frame.
       main.cullingMask &= ~(1 << _rainLayer);
 
-      // Outside, the overlay draws the rain above the storm haze. When sheltered (no haze
-      // indoors) the drops move to the Default layer so the main camera draws them,
-      // depth-tested against the walls. Moving the drops is more reliable than adding our
-      // layer to the main camera's mask, which the game may overwrite later in the frame.
-      int dropLayer = visible ? _rainLayer : DefaultLayer;
-      if (_emitters[0].Rain.gameObject.layer != dropLayer)
-      {
-        foreach (var emitter in _emitters)
-        {
-          emitter.Rain.gameObject.layer = dropLayer;
-          emitter.Splash.gameObject.layer = dropLayer;
-        }
-        var location = visible ? "outdoors, overlay camera" : "sheltered, main camera";
-        ModLog.Info($"RainEffect: {location} draws the rain " +
-          $"(layer {dropLayer}, main mask 0x{main.cullingMask:X8}).");
-      }
-
       if (_overlayCamera == null || _overlayCamera.transform.parent != main.transform)
       {
         if (_overlayCamera != null)
@@ -174,11 +154,21 @@ namespace TitanVT.MethaneTempest.Rain
         _overlayCamera = CreateOverlayCamera(main);
       }
 
-      _overlayCamera.enabled = visible;
-      // Indoors the main camera depth-tests the drops itself; the copy would only be a frame
-      // late there.
-      UpdateDepthTest(main, visible);
-      if (!visible)
+      // Storm haze still covers the scenery seen through a doorway. Draw after it on
+      // both sides of the threshold. Until scene depth is available, use the main
+      // camera's own depth test so rain cannot be drawn over opaque walls.
+      UpdateDepthTest(main);
+      _overlayCamera.enabled = _depthFadeOn;
+      int dropLayer = _depthFadeOn ? _rainLayer : DefaultLayer;
+      if (_emitters[0].Rain.gameObject.layer != dropLayer)
+      {
+        foreach (var emitter in _emitters)
+        {
+          emitter.Rain.gameObject.layer = dropLayer;
+          emitter.Splash.gameObject.layer = dropLayer;
+        }
+      }
+      if (!_depthFadeOn)
         return;
 
       _overlayCamera.fieldOfView = main.fieldOfView;
@@ -209,32 +199,21 @@ namespace TitanVT.MethaneTempest.Rain
       return overlay;
     }
 
-    private void SetOverlayEnabled(bool on)
+    private void DisableOverlay()
     {
       if (_overlayCamera != null)
-        _overlayCamera.enabled = on;
-      if (!on)
-        UpdateDepthTest(null, false);
+        _overlayCamera.enabled = false;
+      if (_depthGrab != null)
+        _depthGrab.enabled = false;
+      SetDepthFade(false);
     }
 
     /// <summary>
-    /// While the overlay draws the rain, has the drop materials fade out drops behind the main
-    /// camera's depth. RainDepthGrab copies that depth during the main camera's image effects
-    /// (where the storm haze reads it too); a command buffer on the overlay binds the copy as
-    /// _CameraDepthTexture right before the drops are drawn, replacing whatever the overlay
-    /// camera bound under that name. The fade is only on while the copy works, so if it ever
-    /// fails the rain is drawn as it was without it.
+    /// RainDepthGrab copies scene depth during the main camera's image effects. Bind that
+    /// copy immediately before the overlay draws rain, replacing its empty depth texture.
     /// </summary>
-    private void UpdateDepthTest(Camera main, bool on)
+    private void UpdateDepthTest(Camera main)
     {
-      if (!on || main == null || _overlayCamera == null)
-      {
-        if (_depthGrab != null)
-          _depthGrab.enabled = false;
-        SetDepthFade(false);
-        return;
-      }
-
       main.depthTextureMode |= DepthTextureMode.Depth;
       if (_depthGrab == null || _depthGrab.gameObject != main.gameObject)
       {
@@ -262,8 +241,8 @@ namespace TitanVT.MethaneTempest.Rain
           "RainEffect: depth-testing the overlay rain against the main camera's depth.");
       }
 
-      // Copied this frame or the last (this runs before the frame is rendered).
-      bool copied = depth != null && _depthGrab.LastCopyFrame >= Time.frameCount - 2;
+      // Update runs before rendering. Require a copy from at least the previous frame.
+      bool copied = depth != null && _depthGrab.LastCopyFrame >= Time.frameCount - 1;
       SetDepthFade(copied);
     }
 
