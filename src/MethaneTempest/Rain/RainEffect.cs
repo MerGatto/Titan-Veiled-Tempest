@@ -13,8 +13,8 @@ namespace TitanVT.MethaneTempest.Rain
   public class RainEffect : MonoBehaviour
   {
     // --- Tunables -------------------------------------------------------
-    private const float FadeInSeconds = 6f;
-    private const float FadeOutSeconds = 3f;
+    internal const float FadeInSeconds = 6f;
+    internal const float FadeOutSeconds = 3f;
     private const float NightBrightness = 0.2f;
     private const string BorrowedLayerName = "CharacterCreation";
     private const int DefaultLayer = 0;
