@@ -53,8 +53,6 @@ public static class Packager
     try
     {
       CopyGameData(gameData, Path.Combine(staging, "GameData"));
-      foreach (string image in new[] { "Preview.png", "thumb.png" })
-        CopyFile(Path.Combine(root, "About", image), Path.Combine(staging, "About", image));
       foreach (string part in new[] { "GameData", "About" })
         foreach (string file in Files(Path.Combine(vanilla, part)))
           CopyFile(file, Path.Combine(staging, Path.GetRelativePath(vanilla, file)));

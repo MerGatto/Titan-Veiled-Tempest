@@ -50,6 +50,9 @@ public class VanillaPackageTests : IClassFixture<VanillaPackageTests.Package>
     var main = XDocument.Load(Path.Combine(Repository.Root, "About", "About.xml")).Root;
     foreach (string id in new[] { "ModID", "Name", "WorkshopHandle" })
       Assert.NotEqual((string)main.Element(id), (string)about.Element(id));
+    foreach (string image in new[] { "Preview.png", "thumb.png" })
+      Assert.NotEqual(File.ReadAllBytes(Path.Combine(Repository.Root, "About", image)),
+        File.ReadAllBytes(Path.Combine(_root, "About", image)));
   }
 
   /// IDs both mods use must be the game's. The mod's own all name Titan (only the moon itself is
