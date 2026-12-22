@@ -99,7 +99,7 @@ public static partial class Generator
       ("SelkBreach", "Selk Breach",
         "An easy way into Selk, through a river-cut gap in its rim", breach),
       ("DragonflyField", "Dragonfly Field",
-        "Wide, flat interdunes where Dragonfly set down", field),
+        "Wide, flat interdunes chosen as Dragonfly's landing site", field),
       ("KsaCrater", "Ksa Crater",
         "A young, sharp crater the dunes have not yet buried", (Ksa.Cx, Ksa.Cz)),
       ("SoiCrater", "Soi Crater",
