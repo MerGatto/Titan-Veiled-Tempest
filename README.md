@@ -15,9 +15,6 @@ See: [StationeersLaunchPad](https://github.com/StationeersLaunchPad/StationeersL
 - **Visible Methane Rain** - Rainfall eases and builds throughout a tempest. Gusts sweep fine droplets sideways while heavier drops fall faster in longer, brighter streaks. Drops fade as they approach the visor, and distant streaks disappear into the haze. Rain splashes on terrain, structures and the sea. Roofs keep it out, and you can watch it through windows from inside a sealed room.
 - **Methane waves** lap against the shore beneath the fine ripples. Stronger winds raise the crests and speed them up. Swimming and flooding still use the mean sea level.
 
-For an added challenge, consider using **Free Lunch's Structure Thermodynamics mod** alongside this world:  
-[Steam Workshop - Structure Thermodynamics](https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492)
-
 ## Gameplay Tips
 - **Mining can expand the methane seas.** Cut a channel through a beach below the waterline and the sea extends into it. A tunnel under the seabed stays dry until you open a path to the sea. The path must run through adjoining 1 m terrain voxels below the waterline. Plugging the last opening cuts off the refill. Liquid already in local atmosphere cells can remain.
 - **Wind power is a reliable source of power** on this world due to the frequent weather events, while **solar power is ineffective**.
