@@ -53,6 +53,7 @@ Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and b
 | [Tests](Tests/) | [TitanVT.Tests](Tests/TitanVT.Tests/) runs without Stationeers. [TitanVT.GameTests](Tests/TitanVT.GameTests/) checks against the installed game. Both group tests by feature and use [Shared](Tests/Shared/) for repository paths. |
 | [Terrain generator](Tools/TerrainGen/) | [Program.cs](Tools/TerrainGen/Program.cs) handles commands. [Generation](Tools/TerrainGen/Generation/) splits the world generator by task. [Terrain](Tools/TerrainGen/Terrain/) handles noise, water and voxel chunks. [Imaging](Tools/TerrainGen/Imaging/) handles textures and PNG files. |
 | [Shader builder](Tools/ShaderBuilder/) | The command-line tool stages the two feature shaders and runs the [Unity editor script](Tools/ShaderBuilder/Editor/BuildShaders.cs). |
+| [Vanilla package](Tools/VanillaPackage/) | Builds the plugin-free version from [GameData](GameData/) and the overrides in [Vanilla](Vanilla/). |
 | [Build settings](build/) | [Stationeers.props](build/Stationeers.props) supplies game references to the plugin and game tests. [DeployMod.targets](build/DeployMod.targets) packages the DLL, mod metadata, [About](About/) and [GameData](GameData/). [BuildCommit.targets](build/BuildCommit.targets) stamps the DLL with the git commit, which the mod writes to `Player.log` with its version at startup. |
 
 Runtime namespaces follow the folders under `src`. For example, a patch in `src/Sea/Patches/` uses `TitanVT.Sea.Patches`. The two features compile into one DLL and each depends only on shared code and external libraries. Keep their integration in `TitanPlugin` so either feature can move into a separate project.
@@ -72,7 +73,18 @@ dotnet test TitanVT.slnx --no-build
 
 To build only the plugin, use `dotnet build src/TitanVeiledTempest.csproj -p:DeployMod=false`. The DLL is written to `src/bin/Debug/net48/` by default.
 
-**Deployment** replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder. Close the game and run `dotnet build TitanVT.slnx` to deploy. The default VS Code **Build & deploy mod** task also rebuilds the shaders and regenerates terrain before deployment.
+**Deployment** replaces the local `Documents/My Games/Stationeers/mods/TitanVeiledTempest` folder. Close the game and run `dotnet build TitanVT.slnx` to deploy. The default VS Code **Build & deploy mod** task also rebuilds the shaders and regenerates terrain before deployment, and deploys the [vanilla version](#building-the-vanilla-version) as well.
+
+### Building the vanilla version
+**Titan: Veiled Tempest (Vanilla)** is a second mod that is only data, for players without BepInEx and StationeersLaunchPad. It has the same map with dry sea beds, and no rain drops, storm chain or other plugin features. Its world ID is `TitanVTV`, and every ID, text key and file path of its own differs from the main mod's, so both can be installed at once.
+
+There is no second copy of the data in the repository. The tool copies `GameData`, renames everything and applies the overrides in [`Vanilla`](Vanilla/): its own weather, `About.xml`, texts and world entries. Changes to the terrain or ores reach both versions. Changes to `weather.xml` or `About.xml` have to be made in both places. Texts that mention the seas need an override in `Vanilla/english.xml`.
+
+```powershell
+dotnet run -c Release --project Tools/VanillaPackage -- deploy
+```
+
+This replaces `Documents/My Games/Stationeers/mods/TitanVeiledTempestVanilla`. Use `build <folder>` instead of `deploy` to write it somewhere else. Building the solution does not deploy this version; the default VS Code task does.
 
 ### Rebuilding the sea and rain shaders
 The mod embeds [`src/Shared/shaders.bundle`](src/Shared/shaders.bundle). After editing either shader, use the VS Code **Build shaders** task or run

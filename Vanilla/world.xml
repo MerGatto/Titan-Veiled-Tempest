@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces the elements of the same name in the main mod's World entry. -->
+<World>
+  <!-- One is picked at random, so an event listed more often is likelier: four tempests to a dust
+       storm, as in the main mod. The world selection prints a line for each entry. -->
+  <WeatherEvent Id="TitanVTVMethaneTempest" />
+  <WeatherEvent Id="TitanVTVMethaneTempest" />
+  <WeatherEvent Id="TitanVTVMethaneTempest" />
+  <WeatherEvent Id="TitanVTVMethaneTempest" />
+  <WeatherEvent Id="TitanVTVDustStorm" />
+</World>

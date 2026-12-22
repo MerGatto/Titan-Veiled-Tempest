@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces these texts of the main mod: here the seas have dried up. -->
+<Language>
+  <Record>
+    <Key>NewWorldAreaTitanVTV</Key>
+    <Value>Titan: Veiled Tempest (Vanilla)</Value>
+  </Record>
+  <Record>
+    <Key>NewWorldDescriptionTitanVTV</Key>
+    <Value>Titan, Saturn's largest moon, is a frozen world under a thick orange haze. Its methane seas have dried up, leaving bare sea beds swept by tempests and treacherous dust storms.</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVWorldDescriptionShort</Key>
+    <Value>Titan, Saturn's largest moon, is a frozen world of dried-up methane seas under a thick orange haze, swept by tempests and treacherous dust storms</Value>
+  </Record>
+  <Record>
+    <Key>DefaultStartConditionTitanVTV</Key>
+    <Value>Default (Titan Vanilla)</Value>
+  </Record>
+  <Record>
+    <Key>BrutalStartConditionTitanVTV</Key>
+    <Value>Brutal (Titan Vanilla)</Value>
+  </Record>
+  <Record>
+    <Key>DefaultCommunityStartConditionTitanVTV</Key>
+    <Value>Standard Community (Titan Vanilla)</Value>
+  </Record>
+  <Record>
+    <Key>BrutalCommunityStartConditionTitanVTV</Key>
+    <Value>Brutal Community (Titan Vanilla)</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVSpawnMaydaInsulaDescription</Key>
+    <Value>A rugged upland bench on Mayda Insula, high above the dry bed of Kraken Mare, with the Elivagar delta across the basin.</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVSpawnLigeiaShoreDescription</Key>
+    <Value>A terrace on the old north shore of Ligeia Mare, the Magic Islands out on the dry sea bed and Ksa Crater on the heights behind.</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVSpawnWinnipegPitsDescription</Key>
+    <Value>An open plain among the deep, empty pits of Winnipeg Lacus, below the broken south rim of Menrva.</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiWinnipegPitsDescription</Key>
+    <Value>Deep, dried-up lake pits, each inside a raised rim</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiKrakenDeepDescription</Key>
+    <Value>The deepest point of the dry Kraken Mare</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiThroatOfKrakenDescription</Key>
+    <Value>A former strait joining Kraken's two basins</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiMaydaInsulaDescription</Key>
+    <Value>A rugged upland above the dry bed of Kraken Mare</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiMagicIslandsDescription</Key>
+    <Value>A scatter of low mounds on Ligeia Mare's dry bed</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiVidGorgesDescription</Key>
+    <Value>Deep, dry gorges carved by rivers of liquid methane</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiElivagarDeltaDescription</Key>
+    <Value>Ice-pebble bars where rivers once reached the sea</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiMaydaCliffsDescription</Key>
+    <Value>Sheer old sea cliffs with rock stacks at their feet</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiMaydaRiasDescription</Key>
+    <Value>Old river valleys cutting into Mayda's former coast</Value>
+  </Record>
+  <Record>
+    <Key>TitanVTVPoiLigeiaDeepDescription</Key>
+    <Value>A deep trough in the dry bed of Ligeia Mare</Value>
+  </Record>
+</Language>

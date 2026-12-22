@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TitanVTV's weather, in place of the main mod's weather.xml. The dust storm looks the same; the
+     differences come from what the plugin does there: no rain drops or rain sound (so the tempest has a
+     thicker haze and the game's wind sound), no storm chain (the dust storm comes on
+     its own, without the Strong Winds that only announce it there) and no pressure control. -->
+<GameData>
+  <WeatherEvent Id="TitanVTVMethaneTempest" WindSound="true">
+    <Name Value="Methane Tempest"/>
+    <CoolDown Min="1" Max="2"/>
+    <StartDelay Min="60" Max="120"/>
+    <Duration Min="180" Max="600"/>
+    <SolarRatio Value="0.3"/>
+    <WindStrength Value="2"/>
+    <MovementSpeedMultiplier Value="0.85"/>
+    <!-- Harmless, but keep the tag: a missing one is null, and the Lander's tooltip reads every
+         world event's DamageMultiplier without a null check. -->
+    <DamageMultiplier Value="0"/>
+    <!-- The main mod's haze is thin (0.055) and pale so that its rain drops show through. Here the haze
+         is all there is of the storm: amber sheets racing past on the wind. Layer2's high power and
+         multiplier pack the haze into sheets with clear gaps between them. -->
+    <StormEffect Speed="16" Size="12">
+      <RayMarch Size="0.33" Growth="0.4" Density="0.11"/>
+      <Layer1 Power="1.2" Multiplier="1"/>
+      <Layer2 Threshold="0.35" Power="4" Multiplier="16" MaskMultiplier="8"/>
+      <Layer3 Threshold="0.12" Power="1.5" Multiplier="1"/>
+      <Color1 r="215" g="168" b="100" a="255"/>
+      <Color2 r="92" g="66" b="30" a="255"/>
+      <MaskColor r="185" g="148" b="98" a="180"/>
+    </StormEffect>
+    <Fog StartDistance="20" EndDistance="110">
+      <Color r="0.4" g="0.3" b="0" a="1"/>
+    </Fog>
+    <!-- The main mod cools to 111 K so that methane condenses, and its plugin holds the pressure up
+         meanwhile. Without the plugin the planet would lose its methane and about 30 kPa, and the game
+         would follow up with its own water rain, so the air stays above ~124 K here. -->
+    <TemperatureOffset>
+      <Day Value="-14"/>
+      <Night Value="-2"/>
+    </TemperatureOffset>
+  </WeatherEvent>
+
+  <WeatherEvent Id="TitanVTVDustStorm" WindSound="true">
+    <Name Value="Dust Storm"/>
+    <CoolDown Min="1" Max="2"/>
+    <StartDelay Min="120" Max="240"/>
+    <Duration Min="180" Max="600"/>
+    <StormEffect Speed="2" Size="12">
+      <RayMarch Size="0.2" Growth="0.3" Density="1.4"/>
+      <Layer1 Power="0.8" Multiplier="1"/>
+      <Layer2 Threshold="0.22" Power="0.84" Multiplier="1" MaskMultiplier="1"/>
+      <Layer3 Threshold="0.12" Power="1.53" Multiplier="0.5"/>
+      <Color1 r="91" g="69" b="61" a="255"/>
+      <Color2 r="212" g="153" b="113" a="255"/>
+      <MaskColor r="0" g="0" b="0" a="255"/>
+    </StormEffect>
+    <Fog>
+      <Color r="0.4" g="0.3" b="0" a="1"/>
+    </Fog>
+    <!-- A dry storm: the dust shades the day but barely touches the night, so the air stays above
+         the ~124 K where Volatiles condense (day 142 -> 130 K, night 127 -> 125 K). Colder than that
+         and the storm rains methane out; -60 K froze the methane and liquefied the nitrogen. -->
+    <TemperatureOffset>
+      <Day Value="-12"/>
+      <Night Value="-2"/>
+    </TemperatureOffset>
+    <SolarRatio Value="0.1"/>
+    <WindStrength Value="15"/>
+    <MovementSpeedMultiplier Value ="0.1"/>
+    <DamageMultiplier Value="1"/>
+  </WeatherEvent>
+</GameData>

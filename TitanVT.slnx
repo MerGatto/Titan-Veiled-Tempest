@@ -13,6 +13,7 @@
   <Folder Name="/Tools/">
     <Project Path="Tools/ShaderBuilder/ShaderBuilder.csproj" />
     <Project Path="Tools/TerrainGen/TerrainGen.csproj" />
+    <Project Path="Tools/VanillaPackage/VanillaPackage.csproj" />
   </Folder>
   <Project Path="src/TitanVeiledTempest.csproj" />
 </Solution>

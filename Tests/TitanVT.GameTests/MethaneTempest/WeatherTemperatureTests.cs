@@ -29,6 +29,13 @@ public class WeatherTemperatureTests
   static readonly XDocument Weather = XDocument.Load(Repository.GameData("weather.xml"));
   static readonly XDocument World = XDocument.Load(Repository.WorldXml);
 
+  /// The plugin-free TitanVTV's events, over the same world.
+  static readonly XDocument VanillaWeather = XDocument.Load(
+    System.IO.Path.Combine(Repository.Root, "Vanilla", "GameData", "weather.xml"));
+
+  public static IEnumerable<object[]> VanillaEvents() => VanillaWeather
+    .Descendants("WeatherEvent").Select(e => new object[] { (string)e.Attribute("Id") });
+
   public static IEnumerable<object[]> Events() =>
     Weather.Descendants("WeatherEvent").Select(e => new object[] { (string)e.Attribute("Id") });
 
@@ -36,6 +43,7 @@ public class WeatherTemperatureTests
   static GlobalTemperatureFloatOffset Offset(string id)
   {
     var element = Weather.Descendants("WeatherEvent")
+      .Concat(VanillaWeather.Descendants("WeatherEvent"))
       .Single(e => (string)e.Attribute("Id") == id).Element("TemperatureOffset");
     Assert.True(element != null,
       $"{id} has no TemperatureOffset (a TemperatureOffsetCurve is not checked here)");
@@ -87,6 +95,11 @@ public class WeatherTemperatureTests
     Assert.True(coldest > condenses + 1,
       $"{id}: {coldest:F1} K at sun angle {angle}, methane condenses at {condenses:F1} K");
   }
+
+  /// Without the plugin nothing holds the pressure up while methane condenses, so none may.
+  [Theory]
+  [MemberData(nameof(VanillaEvents))]
+  public void VanillaEventsDoNotRainMethane(string id) => DryEventsDoNotRainMethane(id);
 
   /// The world's coldest air (night, TitanVT.xml) stays above where the planet's methane
   /// condenses, so it rains only when the storm cools the planet (VolatilesBoost).
