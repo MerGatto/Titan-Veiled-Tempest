@@ -19,6 +19,9 @@ public static partial class Generator
     // Warp: bays and headlands tens of metres across
     a += 0.3f * it.R * n.Fbm(wx / 55f + id * 7.3f, wz / 55f - id * 2.9f, 3);
     b += 0.3f * it.R * n.Fbm(wx / 55f - id * 4.1f, wz / 55f + id * 5.7f, 3);
+    // Coves and buttresses along the cliffs
+    a += 6 * n.Fbm(wx / 17f - id * 3.3f, wz / 17f + 8, 2);
+    b += 6 * n.Fbm(wx / 17f + 12, wz / 17f + id * 2.7f, 2);
     float len = MathF.Sqrt(a * a + b * b) / it.R, ang = MathF.Atan2(b, a);
     float lobes = 1 + 0.35f * n.Fbm(MathF.Cos(ang) * 1.6f + id * 3.1f,
       MathF.Sin(ang) * 1.6f - id * 1.7f, 3);
@@ -194,21 +197,39 @@ public static partial class Generator
   static float Shelf(Noise n, float e, float wx, float wz) =>
     Smoothstep(0.88f, 0.78f - 0.1f * n.Fbm(wx / 130f + 41, wz / 130f - 9, 2), e);
 
-  /// Palaeo-shoreline terraces about every 7 m above the floor, weight 0..1. Not level rings: the
-  /// old shorelines are warped up and down by a few metres along the coast (so treads climb,
-  /// merge and pinch out), their spacing varies, they are eroded away in stretches, and their
-  /// risers vary from crisp to worn.
+  /// Palaeo-shoreline terraces above the floor, weight 0..1. Not level rings: each old shoreline
+  /// is a different height over the last (3 to 11 m), is warped up and down along the coast, and
+  /// has survived only in stretches of its own, from a crisp scarp to a worn slope. Rills run
+  /// down through them and the scarps have slumped back into bays.
   static float Terrace(Noise n, float h, float floor, float weight, float wx, float wz)
   {
-    float baseLevel = floor - 6f * n.Fbm(wx / 170f + 11, wz / 170f - 7, 3);
+    float baseLevel = floor - 6f * n.Fbm(wx / 170f + 11, wz / 170f - 7, 3)
+      - 3.5f * n.Fbm(wx / 42f - 23, wz / 42f + 16, 3);
     float step = 7f * (1 + 0.25f * n.Perlin(wx / 380f - 9, wz / 380f + 2));
     float t = h - baseLevel;
-    weight *= Smoothstep(-0.3f, 0.3f, n.Perlin(wx / 110f - 3, wz / 110f + 5));
     if (t <= 0 || weight <= 0) return h;
-    float k = MathF.Floor(t / step), f = t / step - k;
-    float riser = 0.15f + 0.08f * n.Perlin(wx / 90f + 2, wz / 90f - 4);
-    return Lerp(h, baseLevel + (k + Smoothstep(0.5f - riser, 0.5f + riser, f)) * step,
-      0.7f * weight);
+    // Tread k is moved by up to 0.3 steps off even spacing, the same all along the coast.
+    float Tread(float i) => i <= 0 ? 0 : step * (i + 0.6f * (Hash01((int)i) - 0.5f));
+    float k = MathF.Floor(t / step);
+    if (t < Tread(k)) k--;
+    else if (t >= Tread(k + 1)) k++;
+    float lo = Tread(k), size = Tread(k + 1) - lo, f = (t - lo) / size;
+    weight *= Smoothstep(-0.15f, 0.25f, n.Perlin(wx / 95f - 3 + 5.3f * k, wz / 95f + 5 - 3.7f * k));
+    // Rills: worn right through the scarps.
+    float rx = wx + 14 * n.Perlin(wx / 40f + 6, wz / 40f),
+      rz = wz + 14 * n.Perlin(wx / 40f, wz / 40f - 6);
+    weight *= Smoothstep(0f, 0.13f, MathF.Abs(n.Perlin(rx / 58f + 17, rz / 58f + 29)));
+    float riser = 0.22f + 0.13f * n.Perlin(wx / 60f + 2 + 3 * k, wz / 60f - 4);
+    float mid = 0.5f + 0.15f * n.Perlin(wx / 50f - 8, wz / 50f + 3 * k);
+    return Lerp(h, baseLevel + lo + Smoothstep(mid - riser, mid + riser, f) * size,
+      0.75f * weight);
+  }
+
+  static float Hash01(int i)
+  {
+    uint k = (uint)(i * 73856093 + 19349663);
+    k = (k ^ (k >> 13)) * 1274126177u;
+    return ((k ^ (k >> 16)) & 0xFFFF) / 65536f;
   }
 
   static float ApplyKraken(Noise n, float h, float wx, float wz, float wpx, float wpz,
