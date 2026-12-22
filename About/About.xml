@@ -51,8 +51,6 @@ Six starts: Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fi
 [h2]About the seas[/h2]
 Stationeers doesn't do lakes, so the seas use some hacks. They hold a fixed pressure, temperature and gas/liquid ratio and skip part of the normal atmosphere simulation.
 
-Want it even harder? Add [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492]Free Lunch's Structure Thermodynamics mod[/url].
-
 [h2]Development note[/h2]
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
 
