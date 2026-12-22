@@ -37,6 +37,8 @@ namespace TitanVT.MethaneTempest.Rain
     private const float OutdoorPressureFadeInSeconds = 0.25f;
     private const float CeilingCheckDistance = 25f;
     private const float TickInterval = 0.1f;
+    private const float SpawnRetrySeconds = 0.5f;
+    private const int ReanchorsPerFrame = 4;
 
     private static readonly string[] ShellSoundNames = { "RainShell1", "RainShell2",
       "RainShell3", "RainShell4" };
@@ -55,12 +57,17 @@ namespace TitanVT.MethaneTempest.Rain
       public PooledAudioSource Source;
       public int Hash;
       public Vector3 Offset;
+      public int AnchorVersion;
     }
 
     private bool _initialized;
     private bool _available;
+    private bool _audioRunning;
     private bool _paused;
     private bool _enclosed;
+    private bool _indoorReady;
+    private bool _reanchoring;
+    private int _anchorVersion;
     private IndoorRainSound _indoorSound;
     private RainRoomMix _roomMix;
     private float _pressureGain;
@@ -68,22 +75,26 @@ namespace TitanVT.MethaneTempest.Rain
     private float _intensity;
     private float _volume;
     private float _nextTick;
+    private float _nextSpawnAttempt;
 
     private void Update()
     {
       Camera camera = RainEffect.GetCamera();
       if (camera == null)
       {
-        ResetAudio();
+        if (_audioRunning)
+          ResetAudio();
         return;
       }
 
       if (WorldManager.IsGamePaused)
       {
         // The game mutes its mixer and freezes scaled time, but the one-shots can still finish.
-        if (!_paused)
+        if (_audioRunning && !_paused)
+        {
           StopEmitters(immediate: true);
-        _paused = true;
+          _paused = true;
+        }
         return;
       }
 
@@ -93,12 +104,22 @@ namespace TitanVT.MethaneTempest.Rain
       float target = RainEffect.IsMethaneTempestActive(listener) ? 1f : 0f;
       float rate = Time.deltaTime / (target > _intensity ? FadeInSeconds : FadeOutSeconds);
       _intensity = Mathf.MoveTowards(_intensity, target, rate);
+      if (_intensity <= 0f && _volume <= 0f)
+      {
+        if (_audioRunning)
+          ResetAudio();
+        return;
+      }
+      _audioRunning = true;
 
       bool submerged = Surface?.Submerged(listener) == true;
       bool enclosed = !submerged && IsEnclosed(listener);
       bool roomChanged = enclosed != _enclosed;
       _enclosed = enclosed;
-      bool audioTick = resumed || roomChanged || Time.time >= _nextTick;
+      bool indoorReady = _indoorSound?.IsReady == true;
+      bool audioTick = resumed || roomChanged || indoorReady != _indoorReady
+        || Time.time >= _nextTick;
+      _indoorReady = indoorReady;
       if (audioTick)
       {
         _nextTick = Time.time + TickInterval;
@@ -108,8 +129,8 @@ namespace TitanVT.MethaneTempest.Rain
           Initialize();
       }
 
-      bool playIndoor = enclosed && _indoorSound != null && _intensity > 0f;
-      bool bridgeOutside = !enclosed && !submerged && _indoorSound != null
+      bool playIndoor = enclosed && indoorReady && _intensity > 0f;
+      bool bridgeOutside = !enclosed && !submerged && indoorReady
         && _available && _intensity > 0f;
       _roomMix.Update(playIndoor, bridgeOutside, resumed, roomChanged, Time.deltaTime);
 
@@ -119,29 +140,37 @@ namespace TitanVT.MethaneTempest.Rain
         : transitionStep;
       _pressureGain = roomChanged ? _targetPressureGain
         : Mathf.MoveTowards(_pressureGain, _targetPressureGain, pressureStep);
-      if (_intensity > 0f)
-        _indoorSound?.Update(_intensity * EnclosedVolume * _roomMix.LoopGain * _pressureGain);
+      if (indoorReady && _intensity > 0f)
+        _indoorSound.Update(_intensity * EnclosedVolume * _roomMix.LoopGain * _pressureGain);
       else
         _indoorSound?.Stop();
 
       float environmentVolume = 1f;
       if (submerged)
         environmentVolume = SubmergedVolume;
-      else if (enclosed && _indoorSound == null)
+      else if (enclosed && !indoorReady)
         environmentVolume = EnclosedVolume;
       float targetVolume = _intensity * environmentVolume;
       _volume = roomChanged ? targetVolume
         : Mathf.MoveTowards(_volume, targetVolume, transitionStep);
 
-      if (!audioTick)
-        return;
+      if (roomChanged)
+      {
+        _reanchoring = !enclosed && _activeSounds.Count > 0;
+        if (_reanchoring)
+        {
+          _anchorVersion++;
+          // UpdateActiveSounds walks backward, so the closest voices take over first.
+          _activeSounds.Sort((a, b) => b.Offset.sqrMagnitude.CompareTo(a.Offset.sqrMagnitude));
+        }
+      }
 
       float shellVolume = _volume * _roomMix.EmitterGain * _pressureGain;
-      if (_activeSounds.Count > 0)
-        UpdateActiveSounds(shellVolume, listener, roomChanged && !enclosed);
+      if (audioTick || _reanchoring)
+        UpdateActiveSounds(shellVolume, listener, audioTick);
 
       // Keep positional playback running silently indoors so it is ready at the doorway.
-      if (_available && _intensity > 0f)
+      if (audioTick && _available && _intensity > 0f)
         SpawnEmitters(listener, shellVolume);
     }
 
@@ -162,8 +191,10 @@ namespace TitanVT.MethaneTempest.Rain
     internal static float PressureGain(float pressureKPa) =>
       Mathf.InverseLerp(MinSoundPressureKPa, FullSoundPressureKPa, pressureKPa);
 
-    private void UpdateActiveSounds(float volume, Vector3 listener, bool reanchor)
+    private void UpdateActiveSounds(float volume, Vector3 listener, bool audioTick)
     {
+      int remainingReanchors = ReanchorsPerFrame;
+      bool pending = false;
       for (int i = _activeSounds.Count - 1; i >= 0; i--)
       {
         ActiveSound sound = _activeSounds[i];
@@ -173,15 +204,27 @@ namespace TitanVT.MethaneTempest.Rain
           continue;
         }
         GameAudioSource audio = sound.Source.GameAudioSource;
+        bool reanchor = _reanchoring && sound.AnchorVersion != _anchorVersion;
         if (reanchor)
         {
+          if (remainingReanchors == 0)
+          {
+            pending = true;
+            continue;
+          }
+
           // Muted emitters can be left behind as the listener moves through the room.
           sound.Source.Position = listener + sound.Offset;
           audio.ManageOcclusion(onPlayOrResume: true);
           audio.CalculateAndSetAtmosphericVolume(onPlay: true);
+          sound.AnchorVersion = _anchorVersion;
+          _activeSounds[i] = sound;
+          remainingReanchors--;
         }
-        audio.SetVolumeMultiplier(sound.Hash, volume);
+        if (audioTick || reanchor)
+          audio.SetVolumeMultiplier(sound.Hash, volume);
       }
+      _reanchoring = pending;
     }
 
     private void SpawnEmitters(Vector3 listener, float volume)
@@ -191,6 +234,9 @@ namespace TitanVT.MethaneTempest.Rain
         return;
 
       float now = Time.time;
+      if (now < _nextSpawnAttempt)
+        return;
+
       for (int shell = 0; shell < _hashes.Length; shell++)
       {
         List<float> slots = _slotExpiry[shell];
@@ -198,6 +244,17 @@ namespace TitanVT.MethaneTempest.Rain
         {
           if (slots[i] <= now)
             slots.RemoveAt(i);
+        }
+
+        if (slots.Count >= _maxCount[shell])
+          continue;
+
+        // The game rents a pooled source before checking whether the channel exists.
+        if (GetChannel(audioManager, audioManager.GetClipData(_hashes[shell])) == null)
+        {
+          _maxCount[shell] = 0;
+          ModLog.Warning($"RainSound: no audio channel for '{ShellSoundNames[shell]}', skipped.");
+          continue;
         }
 
         float radius = (shell + 1) * ShellSpacing;
@@ -211,13 +268,17 @@ namespace TitanVT.MethaneTempest.Rain
           PooledAudioSource source = audioManager.PlayAudioClipsData(_hashes[shell],
             listener + offset, volume, 1f);
           if (source == null)
-            break;
+          {
+            _nextSpawnAttempt = now + SpawnRetrySeconds;
+            return;
+          }
 
           _activeSounds.Add(new ActiveSound
           {
             Source = source,
             Hash = _hashes[shell],
-            Offset = offset
+            Offset = offset,
+            AnchorVersion = _anchorVersion
           });
           slots.Add(now + _coolDown[shell] * Random.Range(0.85f, 1.2f));
         }
@@ -233,6 +294,13 @@ namespace TitanVT.MethaneTempest.Rain
         && sound.Source.GameAudioSource.CurrentClips?.NameHash == sound.Hash;
     }
 
+    private static ChannelData GetChannel(AudioManager audioManager, GameAudioClipsData clips)
+    {
+      string channelName = clips?.ChannelName;
+      return string.IsNullOrEmpty(channelName) ? null
+        : audioManager.GetChannelData(Animator.StringToHash(channelName));
+    }
+
     private void OnDisable() => ResetAudio();
 
     private void OnDestroy() => _indoorSound?.Destroy();
@@ -242,8 +310,10 @@ namespace TitanVT.MethaneTempest.Rain
       _intensity = 0f;
       _volume = 0f;
       _roomMix = default;
+      _audioRunning = false;
       _paused = false;
       _enclosed = false;
+      _indoorReady = false;
       _pressureGain = 0f;
       _targetPressureGain = 0f;
       _indoorSound?.Stop();
@@ -259,6 +329,8 @@ namespace TitanVT.MethaneTempest.Rain
           sound.Source.GameAudioSource?.Stop(sound.Hash, immediate);
       }
       _activeSounds.Clear();
+      _reanchoring = false;
+      _nextSpawnAttempt = 0f;
       foreach (List<float> slots in _slotExpiry)
         slots?.Clear();
     }
@@ -289,8 +361,7 @@ namespace TitanVT.MethaneTempest.Rain
           continue;
         }
 
-        int channelHash = Animator.StringToHash(clipsData.ChannelName);
-        ChannelData channel = audioManager.GetChannelData(channelHash);
+        ChannelData channel = GetChannel(audioManager, clipsData);
         if (channel != null)
           indoorSourceVolume = channel.Volume;
         // Prefer the distant shells for the room ambience, with the closer shells as fallbacks.
@@ -304,6 +375,11 @@ namespace TitanVT.MethaneTempest.Rain
           _maxCount[shell] = 0;
           ModLog.Warning(
             $"RainSound: sound '{ShellSoundNames[shell]}' is looping, skipped.");
+          continue;
+        }
+        if (channel == null)
+        {
+          ModLog.Warning($"RainSound: no audio channel for '{ShellSoundNames[shell]}', skipped.");
           continue;
         }
         found++;
@@ -334,9 +410,12 @@ namespace TitanVT.MethaneTempest.Rain
 
       int mixerHash = Animator.StringToHash("LocalPlayer");
       if (audioManager.MixerGroups.TryGetValue(mixerHash, out var mixer) && mixer != null)
-        _indoorSound = IndoorRainSound.Create(transform, mixer, indoorSourceVolume, indoorClips);
-      if (_indoorSound == null)
-        ModLog.Warning("RainSound: indoor rain mix unavailable, using positional rain indoors.");
+      {
+        _indoorSound = new IndoorRainSound(indoorSourceVolume);
+        StartCoroutine(_indoorSound.Load(transform, mixer, indoorClips));
+      }
+      else
+        ModLog.Warning("RainSound: indoor rain mixer unavailable, using positional rain indoors.");
 
       _available = found > 0;
       if (!_available && _indoorSound == null)

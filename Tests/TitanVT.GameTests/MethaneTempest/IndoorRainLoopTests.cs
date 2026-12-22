@@ -10,6 +10,17 @@ namespace TitanVT.GameTests.MethaneTempest
     private const int SampleRate = 24000;
 
     [Fact]
+    public void AShortFinalAudioChunkPreservesPreviouslyReadFrames()
+    {
+      var recording = new[] { 1f, 2f, 3f, 0f, 0f };
+      var interleaved = new[] { 10f, 12f, 20f, 22f, 30f, 32f };
+
+      IndoorRainSound.DownmixChunk(interleaved, 2, recording, start: 2, offset: 3);
+
+      Assert.Equal(new[] { 1f, 2f, 3f, 21f, 31f }, recording);
+    }
+
+    [Fact]
     public void RecordingsWithLargeSwellsMakeASteadyLoop()
     {
       var recordings = new[] { MakeRainRecording(27, 0), MakeRainRecording(58, 1.5) };
