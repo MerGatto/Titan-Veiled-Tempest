@@ -4,52 +4,55 @@
   <Author>MerGatto</Author>
   <Version>1.0.0</Version>
   <Description>
-[h1]Titan -  Veiled Tempest[/h1]
-[b]WARNING:[/b] This is a Plugin Mod. It requires BepInEx to be installed with the StationeersLaunchPad plugin. Without it the weather and the methane seas don't work.
-See: [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url]
+[h1]Titan: Veiled Tempest[/h1]
+[b]Requires BepInEx + [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url].[/b] This is a hard requirement: too many of this world's systems depend on it.
 
-[h2]Description[/h2]
-'Titan: Veiled Tempest' is my attempt at creating a more challenging alternative to Europa, inspired by other Titan versions by [b]Vivien[/b] and [b]murk[/b]. This version features two different weather events:
+A harder alternative to Europa: cold, dark, windy, and it rains methane.
+
+Version 1.0 rebuilds the whole thing from scratch. New map, new weather, and liquid methane seas you can swim in or pump fuel from.
+
+[h2]Features[/h2]
 [list]
-[*][b]Methane Tempest[/b] - cryogenic downpours of liquid methane. Most commonly occurring.
-[*][b]Dust Storms[/b] - less frequent but far more dangerous: they slow you to a crawl, damage structures and can overload wind turbines. [b]Strong Winds[/b] always blow first, so you can hear one coming.
+[*][b]Dynamic weather[/b] - methane rain, plus storm chains: Strong Winds, then a Dust Storm, then rain once the dust clears.
+[*][b]New terrain[/b] - regions and points of interest based on the real Titan, new deep mining regions and a new space map.
+[*][b]Liquid seas and lakes[/b] - several of them, fully working. Swim, use your jetpack underwater, or put a drain in one for free fuel and coolant.
 [/list]
 
-[h3]Weather[/h3]
+[h2]Weather[/h2]
 [list]
-[*]The [b]first weather event[/b] occurs [b]after 3 days[/b] instead of 7.
-[*]For the [b]first 7 days[/b] every weather event is a [b]Methane Tempest[/b].
-[*]Storms come as a chain: [b]Strong Winds[/b] (a light dust haze and a rising wind, harmless) turn into a [b]Dust Storm[/b], and its [b]Methane Tempest[/b] follows the moment the dust clears. Neither event triggers the game's forced follow-up events (e.g., 'Regular' rain).
+[*]First event after [b]3 days[/b], not 7.
+[*]Only rain for the [b]first 7 days[/b].
+[*]Strong Winds are harmless, but a Dust Storm follows.
+[*]Only the Dust Storm damages equipment. Rain doesn't.
+[*]No forced follow-up events (like 'Regular' rain).
 [/list]
-
-For an added challenge, consider using  [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492]Free Lunch's Structure Thermodynamics mod[/url] alongside this world.
 
 [h2]Gameplay Tips[/h2]
 [list]
-[*][b]Wind power is a reliable source of power[/b] on this world due to the frequent weather events, while [b]solar power is ineffective[/b].
-[*][b]Prepare early![/b] Weather events will start quickly, so prioritize creating a [b]safe storage space[/b].
-[*][b]Beware of airlocks![/b] Methane Tempests leave [b]liquid methane puddles[/b]: they do [b]not[/b] count towards room pressure, and they are [b]flammable[/b] once they meet your base's oxygen. Use a [b]custom airlock script[/b] or a [b]manual airlock with a liquid drain[/b].
-[*][b]Coal is plentiful[/b], but [b]gold, silver and lead are scarce[/b] on the surface: find them with [b]deep miners[/b]. The sea beds hold [b]coal and iron together[/b], everything for steel in one drill.
-[*][b]There is no Oxite on Titan[/b], but [b]Nitric ice can substitute[/b] for furnace usage.
-[*][b]Leverage the cold atmosphere[/b]—[b]Gas Fuel Generators[/b] are easier to set up.
-[*][b]Cables can cross the sea floor[/b] safely, of any type, but [b]keep transformers, batteries and APCs out of the methane[/b]: a running one with a submerged connector shorts out and [b]ruptures the cable plugged into it[/b]. Fabricators with a submerged power input just stop with an error.
+[*][b]Airlocks:[/b] rain can leave methane puddles in your airlocks, which regular Active Vents are not able to clear. A good early game fix is a Liquid Drain in the airlock connected to an Active Outlet outside.
+[*][b]Power:[/b] solar is weak, wind is strong in rain and stronger in storms. You start with 6 small wind turbines, heavy cable and a small station battery. Use the heavy cable, storms overload normal cable.
+[*][b]No Oxite:[/b] use Nitrice instead. Its nitrous oxide is a great oxidizer. I can recommend roughly 5 Nitrice per 1 Volatiles Ice in the furnace. Later switch to O2 from greenhouses or electrolyzers.
+[*][b]Furnaces:[/b] the air is so cold they lose heat fast. Put yours in a room.
+[*][b]Burst pipes:[/b] almost always liquid in the pipe or freezing. Add Passive Liquid Drains to anything exposed to the outside, like furnace and airlock lines.
+[*][b]Mining:[/b] dig into a sea and the tunnel floods. Block the breach (for example with frames) and it drains again.
+[*][b]Underwater power:[/b] cables are fine on the sea floor, but keep transformers, batteries and APCs dry. A submerged one shorts out and breaks its cable.
 [/list]
 
-[h2]The Map[/h2]
-Titan has its own terrain, modelled on features of the real moon:
+[h2]The map[/h2]
 [list]
-[*][b]Kraken Mare[/b] and [b]Ligeia Mare[/b] - seas of liquid methane over flat floors, ringed by terraced old shorelines, with [b]Mayda Insula[/b] (the first island named on another world) and the [b]Magic Islands[/b] standing out of them.
-[*][b]Winnipeg Lacus[/b] - a cluster of raised-rim blast pits, each holding a small, deep methane lake.
-[*][b]Belet Dune Sea[/b] - long east-west dunes over a flat sand plain.
-[*][b]Mithrim Montes[/b] - a ridged mountain chain in the north-west, drained by the [b]Vid Flumina[/b]: gorges whose lower reaches are drowned by Kraken Mare, flat arms of liquid methane winding into the mountains.
-[*][b]Menrva[/b] - the largest crater on Titan, an old basin worn down to a broken rim and a ring of hills, drained by the braided [b]Elivagar Flumina[/b].
-[*][b]Doom Mons[/b] - a cryovolcano with a summit caldera and frozen flows down its flanks, and beside it [b]Sotra Patera[/b], the deepest pit on Titan.
-[*][b]Selk[/b] and [b]Ksa Craters[/b], the rugged [b]Xanadu Highlands[/b] and the [b]Sikun Labyrinthus[/b], a plateau dissolved into a maze of canyons.
+[*][b]Kraken Mare[/b] and [b]Ligeia Mare[/b] - methane seas with [b]Mayda Insula[/b] and the [b]Magic Islands[/b]
+[*][b]Winnipeg Lacus[/b] - blast pits, each with a small, deep lake
+[*][b]Mithrim Montes[/b] - mountains cut by the flooded [b]Vid Flumina[/b] gorges
+[*][b]Menrva[/b] - Titan's biggest crater, worn down to a broken rim
+[*][b]Doom Mons[/b] - a cryovolcano, next to [b]Sotra Patera[/b], the deepest pit on Titan
 [/list]
-Six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank), plus new named regions, points of interest and deep mining regions.
+The preview images include an overview map of the whole world.
+Six starts: Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk Crater, Dragonfly Fields, Doom Mons Flank.
 
-[h2]Rocket map[/h2]
-From [b]Titan Orbit[/b], follow the A, B and C rings to Saturn, or fly via [b]Enceladus[/b] and [b]Mimas[/b] to Phoebe and Fornjot. Look for water in the polar plumes of Enceladus and cobalt in the debris from Herschel crater on Mimas.
+[h2]About the seas[/h2]
+Stationeers doesn't do lakes, so the seas use some hacks. They hold a fixed pressure, temperature and gas/liquid ratio and skip part of the normal atmosphere simulation.
+
+Want it even harder? Add [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3336803492]Free Lunch's Structure Thermodynamics mod[/url].
 
 [h2]Development note[/h2]
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
@@ -61,7 +64,7 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 [*]and all the awesome maintainers of [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url]
 [/list]
 
-[b]Enjoy the challenge![/b] Feel free to contribute or provide feedback!
+Have fun, and let me know how it goes!
 </Description>
 <ChangeLog>
 [h2]1.0.0 - The big Titan update[/h2]
