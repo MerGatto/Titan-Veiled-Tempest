@@ -39,7 +39,7 @@ public class ShippedWorldTests : IClassFixture<ShippedWorldTests.World>
     }
 
     public IEnumerable<(string id, float x, float z)> StartLocations() =>
-      Xml.Descendants("StartLocation").Select(s =>
+      Xml.Descendants("World").Elements("StartLocation").Select(s =>
       {
         var p = s.Element("Position");
         return ((string)s.Attribute("Id"), (float)p.Attribute("x"),
