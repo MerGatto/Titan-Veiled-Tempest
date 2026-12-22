@@ -85,7 +85,7 @@ public class HarmonyPatchTests
     public void FindsThePatches()
     {
         // A sanity check on the discovery above: the mod has at least this many.
-        Assert.True(Patches().Count() >= 38, $"only {Patches().Count()} patch classes found");
+        Assert.True(Patches().Count() >= 37, $"only {Patches().Count()} patch classes found");
     }
 
     [Theory]

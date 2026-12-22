@@ -43,7 +43,7 @@ There are six start locations (Mayda Insula, Ligeia Shore, Winnipeg Pits, Selk C
 ## Rocket map
 From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Enceladus** and **Mimas** to Phoebe and Fornjot. Look for water in the polar plumes of Enceladus and cobalt in the debris from Herschel crater on Mimas.
 
-If you already play on the current Titan terrain, the plugin carries your charted locations and mining sites over from the Mimas rocket map when you load the world. The old "Titian" destination is now Mimas. Rocket addresses, distances and resource yields stay the same.
+Older Titan saves that still use the Mimas rocket map no longer migrate charted locations or mining sites automatically.
 
 ## Source layout
 [`src/TitanVT.cs`](src/TitanVT.cs) starts the plugin and applies the Harmony patches. Each feature keeps its patches in a local `Patches/` folder alongside its code and shader.
@@ -51,7 +51,6 @@ If you already play on the current Titan terrain, the plugin carries your charte
 - [`src/Sea/`](src/Sea/) contains sea levels, flooding, atmosphere, movement, waves and rendering.
 - [`src/MethaneTempest/`](src/MethaneTempest/) contains the storm sequence, atmospheric pressure adjustments, rain and audio.
 - [`src/Shared/`](src/Shared/) contains the world ID, shelter check, shader loader and `IRainSurface` interface.
-- [`src/Patches/`](src/Patches/) contains the plugin's rocket map save migration.
 
 The mod builds as one DLL. Both features depend on `Shared` and can compile independently of each other. The plugin passes `SeaRainSurface` to `RainEffect.Create` for wave splashes and underwater effects. Calling `RainEffect.Create()` without a surface also works.
 
@@ -95,7 +94,7 @@ dotnet test Tests/TitanVT.GameTests
 ```
 It checks that every Harmony patch still finds its method and that its arguments bind, that the private fields the mod reads by name still exist, and the sea against the game's own chemistry: the sea stays liquid at the surface pressures it sees, sea cells hold their cover gas at the planet's pressure, drain pipes read the sea pressure without boiling, and the night air stays above methane's condensation point. Every weather event in `weather.xml` is run over a full day against the game's phase curves: none may freeze the methane or liquefy the nitrogen, dry ones must not rain methane, and the Methane Tempest must. Unity itself is not running, so game code that needs the engine is not covered.
 
-The game tests also load the rocket map with the game's XML types and check its routes, deposits, icons and save compatibility against the installed Saturn system.
+The game tests also load the rocket map with the game's XML types and check its routes, deposits and icons against the installed Saturn system.
 
 ## Development note
 I built this mod with the help of an AI coding assistant, the same way I use it in my day job as a software engineer. I designed the features, directed and reviewed the work, and test it in game. The assistant helped write the code, including the procedural generator that builds the terrain and sand textures, and helped draft the descriptions. No AI model generated the images, terrain or sounds directly. They come from that generator's code or from the game itself.
