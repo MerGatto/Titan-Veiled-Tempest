@@ -4,6 +4,9 @@
   <Author>MerGatto</Author>
   <Version>1.0.0</Version>
   <Description>
+[h1]WARNING: EXISTING SAVES WILL BREAK[/h1]
+[b]Version 1.0 replaces the entire map. Titan saves made with an older version of this mod will not work properly: the terrain no longer matches what you built on it. You need to start a new world.[/b]
+
 [h1]Titan: Veiled Tempest[/h1]
 [b]Requires BepInEx + [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url].[/b] This is a hard requirement: too many of this world's systems depend on it.
 
