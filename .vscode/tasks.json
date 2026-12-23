@@ -54,12 +54,14 @@
     },
     {
       "label": "Build & deploy main mod",
-      "detail": "Builds the plugin and deploys the main mod to Stationeers, with the shaders and terrain as they are. Close the game first.",
+      "detail": "Builds the plugin as a Release build and deploys the main mod to Stationeers, with the shaders and terrain as they are. Close the game first.",
       "type": "process",
       "command": "dotnet",
       "args": [
         "build",
-        "src/TitanVeiledTempest.csproj"
+        "src/TitanVeiledTempest.csproj",
+        "-c",
+        "Release"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
