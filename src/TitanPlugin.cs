@@ -20,7 +20,7 @@ namespace TitanVT
     /// joins know the mod by it, so it must never change.
     internal const string ModId = "TitanVeiledTempest";
     internal const string PluginName = "Titan: Veiled Tempest";
-    internal const string PluginVersion = "1.0.0";
+    internal const string PluginVersion = "1.1.0";
 
     [UsedImplicitly]
     void OnLoaded(ConfigFile config)
