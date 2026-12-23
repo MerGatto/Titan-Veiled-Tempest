@@ -86,6 +86,14 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 Have fun, and let me know how it goes!
 </Description>
 <ChangeLog>
+[h2]1.1.0 - Multiplayer check[/h2]
+[list]
+[*][b]Multiplayer:[/b] the server and every player now need the same version of this mod. If one side is missing it or has another version, joining is refused with a message that says why.
+[*]With this mod enabled you can't join servers that don't run it. Disable it first to play there.
+[*]Now loads the way StationeersLaunchPad recommends. The mod's settings moved to a new file, so the optional fine sea ripples are off again: turn them back on in the StationeersLaunchPad settings if you used them.
+[*]Worlds started in 1.0.0 keep working. Map, weather and seas are unchanged.
+[/list]
+
 [h2]1.0.0 - The big Titan update[/h2]
 
 [h3]A whole new map[/h3]
