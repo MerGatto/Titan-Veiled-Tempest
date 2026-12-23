@@ -1,31 +1,45 @@
 ﻿using System;
 using System.Linq;
 using System.Reflection;
-using BepInEx;
+using BepInEx.Configuration;
 using HarmonyLib;
+using JetBrains.Annotations;
+using LaunchPadBooster;
 using TitanVT.MethaneTempest.Rain;
 using TitanVT.Sea.Rendering;
 using TitanVT.Shared;
+using UnityEngine;
 
 namespace TitanVT
 {
-  [BepInPlugin(PluginId, PluginName, PluginVersion)]
-  internal sealed class TitanPlugin : BaseUnityPlugin
+  /// The mod's entry point. StationeersLaunchPad finds it by its OnLoaded method, which it calls
+  /// on the splash screen, before there is any world.
+  internal sealed class TitanPlugin : MonoBehaviour
   {
-    internal const string PluginId = "648f5c3d-8e5e-4563-b5ed-d38b24528485";
+    /// The ModID in About.xml, which also names the config file. Other mods and multiplayer
+    /// joins know the mod by it, so it must never change.
+    internal const string ModId = "TitanVeiledTempest";
     internal const string PluginName = "Titan: Veiled Tempest";
     internal const string PluginVersion = "1.0.0";
 
-    void Awake()
+    [UsedImplicitly]
+    void OnLoaded(ConfigFile config)
     {
-      SeaSurface.BindConfig(Config);
-      PatchEach(new Harmony(PluginId));
+      RequireInMultiplayer();
+      SeaSurface.BindConfig(config);
+      PatchEach(new Harmony(ModId));
 
       RainEffect.Create(new SeaRainSurface());
       string build = typeof(TitanPlugin).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
       ModLog.Info($"{PluginName} {VersionLabel(build)} loaded!");
     }
+
+    /// The seas and storms change the simulation, so server and players need the same mod: a join
+    /// is refused with a message if one side lacks it or has another version (Booster's default
+    /// is an exact match).
+    static void RequireInMultiplayer() =>
+      new Mod(ModId, PluginVersion).Networking.Required = true;
 
     /// The plugin version, followed by the git commit that build/BuildCommit.targets put behind
     /// the '+' of the assembly's informational version, if there is one: "1.0.0 (db37795)".
@@ -38,8 +52,8 @@ namespace TitanVT
     }
 
     /// Applies the patch classes one by one: Harmony's PatchAll stops at the first class that
-    /// fails (a game update renamed its target), leaving every later one and the rest of Awake
-    /// undone. Here a broken patch costs only its own feature, and the log names it.
+    /// fails (a game update renamed its target), leaving every later one and the rest of
+    /// OnLoaded undone. Here a broken patch costs only its own feature, and the log names it.
     static void PatchEach(Harmony harmony)
     {
       int failed = 0;

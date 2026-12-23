@@ -43,7 +43,7 @@ From **Titan Orbit**, follow the A, B and C rings to Saturn, or fly via **Encela
 Older Titan saves that still use the Mimas rocket map no longer migrate charted locations or mining sites automatically.
 
 ## Project layout
-Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) defines the plugin ID, name and version. Its BepInEx entry point applies the Harmony patches and connects the rain effects to the sea surface.
+Open [`TitanVT.slnx`](TitanVT.slnx) to work on the mod, both test projects and both build tools. [`TitanPlugin.cs`](src/TitanPlugin.cs) defines the mod ID, name and version, which must match `About.xml`. It is the StationeersLaunchPad entry point: it applies the Harmony patches, connects the rain effects to the sea surface and makes the mod required in multiplayer, with the same version on the server and every player.
 
 | Area | Where to start |
 | --- | --- |
