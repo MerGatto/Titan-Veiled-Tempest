@@ -450,7 +450,7 @@
           <GradientColorKey>
             <color>
               <r>0.7</r>
-              <g>0.35</g>
+              <g>0.28</g>
               <b>0.0001</b>
               <a>0.95</a>
             </color>
@@ -459,7 +459,7 @@
           <GradientColorKey>
             <color>
               <r>0.85</r>
-              <g>0.45</g>
+              <g>0.36</g>
               <b>0.00012</b>
               <a>0.9</a>
             </color>
@@ -481,7 +481,7 @@
           <GradientColorKey>
             <color>
               <r>0.4</r>
-              <g>0.3</g>
+              <g>0.24</g>
               <b>0.01</b>
               <a>0.9</a>
             </color>
@@ -490,16 +490,40 @@
           <GradientColorKey>
             <color>
               <r>0.5</r>
-              <g>0.35</g>
+              <g>0.28</g>
               <b>0.05</b>
               <a>0.92</a>
             </color>
             <time>1</time>
           </GradientColorKey>
         </MieColorRampColorKey>
+        <!-- Without alpha keys the game drops the colours above for its own pale blue ramp. -->
+        <MieColorRampAlphaKey>
+          <GradientAlphaKey>
+            <alpha>1</alpha>
+            <time>0</time>
+          </GradientAlphaKey>
+          <GradientAlphaKey>
+            <alpha>1</alpha>
+            <time>1</time>
+          </GradientAlphaKey>
+        </MieColorRampAlphaKey>
+        <MieColorRampMode>Blend</MieColorRampMode>
         <WorldRayleighColorIntensity>0.5</WorldRayleighColorIntensity>
-        <WorldRayleighDensity>6000</WorldRayleighDensity>
+        <!-- Higher values hide the hills: past a few hundred metres they take on the sky's colour. -->
+        <WorldRayleighDensity>1500</WorldRayleighDensity>
         <WorldRayleighExtinctionFactor>0.9</WorldRayleighExtinctionFactor>
+        <!-- The haze over the ground; white if left out. -->
+        <HeightRayleighColor>
+          <r>0.7</r>
+          <g>0.3</g>
+          <b>0.08</b>
+          <a>1</a>
+        </HeightRayleighColor>
+        <!-- The haze is grey up close and reaches its colour at these distances; 1000 if left out, which
+             made all the terrain grey. -->
+        <WorldNormalDistance>1</WorldNormalDistance>
+        <HeightNormalDistance>1</HeightNormalDistance>
         <HeightRayleighDensity>500</HeightRayleighDensity>
         <HeightRayleighIntensity>0.32</HeightRayleighIntensity>
         <WorldMieColorIntensity>0.32</WorldMieColorIntensity>
@@ -522,7 +546,8 @@
         <OcclusionBiasSkyRayleigh>0.2</OcclusionBiasSkyRayleigh>
         <OcclusionBiasSkyMie>0.4</OcclusionBiasSkyMie>
       </AtmosphericScatteringData>
-      <AmbientLightMin>0.1</AmbientLightMin>
+      <!-- Night level of both the ambient light and the haze's glow. -->
+      <AmbientLightMin>0.04</AmbientLightMin>
       <AmbientLightMax>0.4</AmbientLightMax>
       <AmbientLighting>
         <Sky r="0.729" g="0.663" b="0"/>
