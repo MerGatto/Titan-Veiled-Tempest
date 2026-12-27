@@ -450,7 +450,7 @@
           <GradientColorKey>
             <color>
               <r>0.7</r>
-              <g>0.35</g>
+              <g>0.28</g>
               <b>0.0001</b>
               <a>0.95</a>
             </color>
@@ -459,7 +459,7 @@
           <GradientColorKey>
             <color>
               <r>0.85</r>
-              <g>0.45</g>
+              <g>0.36</g>
               <b>0.00012</b>
               <a>0.9</a>
             </color>
@@ -481,7 +481,7 @@
           <GradientColorKey>
             <color>
               <r>0.4</r>
-              <g>0.3</g>
+              <g>0.24</g>
               <b>0.01</b>
               <a>0.9</a>
             </color>
@@ -490,7 +490,7 @@
           <GradientColorKey>
             <color>
               <r>0.5</r>
-              <g>0.35</g>
+              <g>0.28</g>
               <b>0.05</b>
               <a>0.92</a>
             </color>
@@ -516,7 +516,7 @@
         <!-- The haze over the ground; white if left out. -->
         <HeightRayleighColor>
           <r>0.7</r>
-          <g>0.38</g>
+          <g>0.3</g>
           <b>0.08</b>
           <a>1</a>
         </HeightRayleighColor>
