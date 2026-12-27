@@ -91,15 +91,15 @@ public class OreRateTests
   public void SurfaceMatchesEuropaMultipliers() =>
     AssertMultipliers(ModRates("TitanVTMinablesSurface"), EuropaSurface, new()
     {
-      ["Iron"] = 1.4,
-      ["Copper"] = 1.4,
-      ["Gold"] = 1.4,
-      ["Coal"] = 1.4,
-      ["Silicon"] = 1.4,
-      ["Cobalt"] = 1.4,
-      ["Silver"] = 1.4,
-      ["Nickel"] = 1.4,
-      ["Lead"] = 1.4,
+      ["Iron"] = 114.0 / 70,
+      ["Copper"] = 57.0 / 40,
+      ["Gold"] = 21.0 / 30,
+      ["Coal"] = 94.0 / 60,
+      ["Silicon"] = 57.0 / 40,
+      ["Cobalt"] = 14.0 / 10,
+      ["Silver"] = 7.0 / 10,
+      ["Nickel"] = 14.0 / 10,
+      ["Lead"] = 7.0 / 10,
       ["Ice"] = 6.2,
       ["Volatiles"] = 1.6,
       ["Nitrice"] = 1.2,
@@ -110,15 +110,15 @@ public class OreRateTests
   public void DeepMatchesEuropaMultipliers() =>
     AssertMultipliers(ModRates("TitanVTMinables"), EuropaDeep, new()
     {
-      ["Iron"] = 1.6,
-      ["Copper"] = 1.6,
-      ["Gold"] = 1.6,
-      ["Coal"] = 1.6,
-      ["Silicon"] = 1.6,
-      ["Cobalt"] = 1.6,
-      ["Silver"] = 1.6,
-      ["Nickel"] = 1.6,
-      ["Lead"] = 1.6,
+      ["Iron"] = 144.0 / 90,
+      ["Copper"] = 57.0 / 40,
+      ["Gold"] = 22.0 / 30,
+      ["Coal"] = 151.0 / 60,
+      ["Silicon"] = 57.0 / 40,
+      ["Cobalt"] = 14.0 / 10,
+      ["Silver"] = 7.0 / 10,
+      ["Nickel"] = 14.0 / 10,
+      ["Lead"] = 7.0 / 10,
       ["Ice"] = 6.5,
       ["Volatiles"] = 1.6,
       ["Nitrice"] = 1.25,
@@ -128,6 +128,33 @@ public class OreRateTests
 
   /// Ore units per vein attempt: the mean number of voxels a vein grows to in solid rock (simulated
   /// from the game's Vein.Branch) times its mean drop.
+  static readonly Dictionary<string, double> SurfaceOreUnits = new()
+  {
+    ["Iron"] = 49.7 * 4,
+    ["Copper"] = 40.0 * 3.5,
+    ["Gold"] = 40.3 * 2.5,
+    ["Coal"] = 59.6 * 3,
+    ["Silicon"] = 25.0 * 4,
+    ["Cobalt"] = 32.0 * 3.5,
+    ["Silver"] = 32.0 * 7,
+    ["Nickel"] = 32.0 * 7,
+    ["Lead"] = 32.0 * 7,
+  };
+
+  static readonly Dictionary<string, double> DeepOreUnits = new()
+  {
+    ["Iron"] = 54.4 * 4,
+    ["Copper"] = 46.0 * 3.5,
+    ["Gold"] = 40.9 * 2.5,
+    ["Coal"] = 60.9 * 3,
+    ["Silicon"] = 45.5 * 4,
+    ["Cobalt"] = 32.0 * 3.5,
+    ["Silver"] = 32.0 * 7,
+    ["Nickel"] = 31.3 * 7,
+    ["Lead"] = 31.4 * 7,
+    ["Uranium"] = 30.0 * 2,
+  };
+
   static readonly Dictionary<string, double> SurfaceIceUnits = new()
   {
     ["Ice"] = 30.0 * 7,
@@ -144,19 +171,20 @@ public class OreRateTests
     ["Nitrice"] = 59.9 * 7,
   };
 
-  static double IceAmount(Dictionary<string, double> rates, Dictionary<string, double> units) =>
+  static double Amount(Dictionary<string, double> rates, Dictionary<string, double> units) =>
     units.Sum(kv => rates.GetValueOrDefault(kv.Key) * kv.Value);
 
-  /// The ices as a group match the ores' multiplier, though their mix is Titan's own.
+  /// The total of the ores and the total of the ices are 1.4x Europa on the surface and 1.6x below
+  /// it; the mix within each group is Titan's own.
   [Fact]
-  public void IcesTogetherMatchTheOres()
+  public void TotalsMatchTheirTargets()
   {
-    double surface = IceAmount(ModRates("TitanVTMinablesSurface"), SurfaceIceUnits)
-      / IceAmount(EuropaSurface, SurfaceIceUnits);
-    double deep = IceAmount(ModRates("TitanVTMinables"), DeepIceUnits)
-      / IceAmount(EuropaDeep, DeepIceUnits);
-    Assert.InRange(surface, 1.38, 1.42);
-    Assert.InRange(deep, 1.58, 1.62);
+    var surface = ModRates("TitanVTMinablesSurface");
+    var deep = ModRates("TitanVTMinables");
+    foreach (var units in new[] { SurfaceOreUnits, SurfaceIceUnits })
+      Assert.InRange(Amount(surface, units) / Amount(EuropaSurface, units), 1.38, 1.42);
+    foreach (var units in new[] { DeepOreUnits, DeepIceUnits })
+      Assert.InRange(Amount(deep, units) / Amount(EuropaDeep, units), 1.58, 1.62);
   }
 
   /// Deposits against the planet-wide surface set; ores not listed keep its rate exactly.
@@ -164,10 +192,10 @@ public class OreRateTests
   {
     new object[] { "TitanVTMinablesSeaFloor",
       "Volatiles=5 Gold=0 Silver=0 Lead=0 Cobalt=0 Nickel=0" },
-    new object[] { "TitanVTMinablesShore", "Volatiles=6.25 Ice=2.58 Lead=1.43" },
+    new object[] { "TitanVTMinablesShore", "Volatiles=6.25 Ice=2.58 Lead=2.86" },
     new object[] { "TitanVTMinablesRiverBed",
-      "Ice=3.87 Iron=2.86 Gold=2.86 Silver=2.86 Coal=0 Nitrice=0" },
-    new object[] { "TitanVTMinablesDelta", "Silicon=5.71 Ice=2.58 Iron=2.14 Gold=1.43" },
+      "Ice=3.87 Iron=2.46 Gold=5.71 Silver=5.71 Coal=0 Nitrice=0" },
+    new object[] { "TitanVTMinablesDelta", "Silicon=5.61 Ice=2.58 Iron=1.84 Gold=2.86" },
     new object[] { "TitanVTMinablesNitrogenVents", "Nitrice=5 Volatiles=2.5" },
   };
 
