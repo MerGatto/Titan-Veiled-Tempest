@@ -44,6 +44,20 @@ public class GameDataTests
     Assert.Empty(used.Where(k => !keys.Contains(k)));
   }
 
+  /// The game replaces the Mie colours by its own pale ramp when their alpha keys are missing, and
+  /// makes the haze over the ground white when it has no colour. Both turned the horizon white.
+  [Fact]
+  public void HazeColoursAreSet()
+  {
+    var haze = WorldXml.Descendants("AtmosphericScatteringData").Single();
+    foreach (string ramp in new[] { "Rayleigh", "Mie" })
+    {
+      Assert.NotEmpty(haze.Elements(ramp + "ColorRampColorKey").Elements());
+      Assert.NotEmpty(haze.Elements(ramp + "ColorRampAlphaKey").Elements());
+    }
+    Assert.NotNull(haze.Element("HeightRayleighColor"));
+  }
+
   /// The mod's own files (GameData/...); other paths are the game's
   /// (Textures/saturn_diffuse.png).
   [Fact]

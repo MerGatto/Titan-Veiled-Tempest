@@ -497,9 +497,28 @@
             <time>1</time>
           </GradientColorKey>
         </MieColorRampColorKey>
+        <!-- Without alpha keys the game drops the colours above for its own pale blue ramp. -->
+        <MieColorRampAlphaKey>
+          <GradientAlphaKey>
+            <alpha>1</alpha>
+            <time>0</time>
+          </GradientAlphaKey>
+          <GradientAlphaKey>
+            <alpha>1</alpha>
+            <time>1</time>
+          </GradientAlphaKey>
+        </MieColorRampAlphaKey>
+        <MieColorRampMode>Blend</MieColorRampMode>
         <WorldRayleighColorIntensity>0.5</WorldRayleighColorIntensity>
         <WorldRayleighDensity>6000</WorldRayleighDensity>
         <WorldRayleighExtinctionFactor>0.9</WorldRayleighExtinctionFactor>
+        <!-- The haze over the ground; white if left out. -->
+        <HeightRayleighColor>
+          <r>0.7</r>
+          <g>0.38</g>
+          <b>0.08</b>
+          <a>1</a>
+        </HeightRayleighColor>
         <HeightRayleighDensity>500</HeightRayleighDensity>
         <HeightRayleighIntensity>0.32</HeightRayleighIntensity>
         <WorldMieColorIntensity>0.32</WorldMieColorIntensity>
@@ -522,7 +541,8 @@
         <OcclusionBiasSkyRayleigh>0.2</OcclusionBiasSkyRayleigh>
         <OcclusionBiasSkyMie>0.4</OcclusionBiasSkyMie>
       </AtmosphericScatteringData>
-      <AmbientLightMin>0.1</AmbientLightMin>
+      <!-- Night level of both the ambient light and the haze's glow. -->
+      <AmbientLightMin>0.04</AmbientLightMin>
       <AmbientLightMax>0.4</AmbientLightMax>
       <AmbientLighting>
         <Sky r="0.729" g="0.663" b="0"/>
