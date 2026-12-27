@@ -510,7 +510,8 @@
         </MieColorRampAlphaKey>
         <MieColorRampMode>Blend</MieColorRampMode>
         <WorldRayleighColorIntensity>0.5</WorldRayleighColorIntensity>
-        <WorldRayleighDensity>6000</WorldRayleighDensity>
+        <!-- Higher values hide the hills: past a few hundred metres they take on the sky's colour. -->
+        <WorldRayleighDensity>1500</WorldRayleighDensity>
         <WorldRayleighExtinctionFactor>0.9</WorldRayleighExtinctionFactor>
         <!-- The haze over the ground; white if left out. -->
         <HeightRayleighColor>
@@ -519,6 +520,10 @@
           <b>0.08</b>
           <a>1</a>
         </HeightRayleighColor>
+        <!-- The haze is grey up close and reaches its colour at these distances; 1000 if left out, which
+             made all the terrain grey. -->
+        <WorldNormalDistance>1</WorldNormalDistance>
+        <HeightNormalDistance>1</HeightNormalDistance>
         <HeightRayleighDensity>500</HeightRayleighDensity>
         <HeightRayleighIntensity>0.32</HeightRayleighIntensity>
         <WorldMieColorIntensity>0.32</WorldMieColorIntensity>
