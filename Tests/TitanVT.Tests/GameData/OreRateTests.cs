@@ -91,15 +91,15 @@ public class OreRateTests
   public void SurfaceMatchesEuropaMultipliers() =>
     AssertMultipliers(ModRates("TitanVTMinablesSurface"), EuropaSurface, new()
     {
-      ["Iron"] = 114.0 / 70,
+      ["Iron"] = 108.0 / 70,
       ["Copper"] = 57.0 / 40,
-      ["Gold"] = 21.0 / 30,
-      ["Coal"] = 94.0 / 60,
+      ["Gold"] = 1,
+      ["Coal"] = 88.0 / 60,
       ["Silicon"] = 57.0 / 40,
       ["Cobalt"] = 14.0 / 10,
-      ["Silver"] = 7.0 / 10,
+      ["Silver"] = 1,
       ["Nickel"] = 14.0 / 10,
-      ["Lead"] = 7.0 / 10,
+      ["Lead"] = 1,
       ["Ice"] = 6.2,
       ["Volatiles"] = 1.6,
       ["Nitrice"] = 1.2,
@@ -192,10 +192,10 @@ public class OreRateTests
   {
     new object[] { "TitanVTMinablesSeaFloor",
       "Volatiles=5 Gold=0 Silver=0 Lead=0 Cobalt=0 Nickel=0" },
-    new object[] { "TitanVTMinablesShore", "Volatiles=6.25 Ice=2.58 Lead=2.86" },
+    new object[] { "TitanVTMinablesShore", "Volatiles=6.25 Ice=2.58 Lead=2" },
     new object[] { "TitanVTMinablesRiverBed",
-      "Ice=3.87 Iron=2.46 Gold=5.71 Silver=5.71 Coal=0 Nitrice=0" },
-    new object[] { "TitanVTMinablesDelta", "Silicon=5.61 Ice=2.58 Iron=1.84 Gold=2.86" },
+      "Ice=3.87 Iron=2.59 Gold=4 Silver=4 Coal=0 Nitrice=0" },
+    new object[] { "TitanVTMinablesDelta", "Silicon=5.61 Ice=2.58 Iron=1.94 Gold=2" },
     new object[] { "TitanVTMinablesNitrogenVents", "Nitrice=5 Volatiles=2.5" },
   };
 

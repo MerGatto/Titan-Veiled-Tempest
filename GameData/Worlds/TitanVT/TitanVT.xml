@@ -45,7 +45,7 @@
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositNitrogenVents"/>
       </Minables>
-      <Minables Id="TitanVTMinablesRiverBed" OreDensity="1.64">
+      <Minables Id="TitanVTMinablesRiverBed" OreDensity="1.65">
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositRiverBed"/>
       </Minables>
@@ -53,7 +53,7 @@
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositDelta"/>
       </Minables>
-      <Minables Id="TitanVTMinablesSeaFloor" OreDensity="0.99">
+      <Minables Id="TitanVTMinablesSeaFloor" OreDensity="0.97">
         <Surface Value="true"/>
         <Region Id="TitanVTSurfaceDepositSeaFloor"/>
       </Minables>
