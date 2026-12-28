@@ -3,7 +3,7 @@
   <Name>Titan: Veiled Tempest</Name>
   <ModID>TitanVeiledTempest</ModID>
   <Author>MerGatto</Author>
-  <Version>1.1.0</Version>
+  <Version>1.2.0</Version>
   <ModSide>Both</ModSide>
   <Description>
 [h1]Updated for and compatible with "The Low Orbit Update"[/h1]
@@ -86,6 +86,17 @@ I built this mod with the help of an AI coding assistant, the same way I use it 
 Have fun, and let me know how it goes!
 </Description>
 <ChangeLog>
+[h2]1.2.0 - Orange haze and scarcer ore[/h2]
+[list]
+[*][b]Orange haze:[/b] the haze now colours the ground and the horizon in Titan's orange. Before, distant terrain looked grey.
+[*][b]Darker nights:[/b] much less light is left once the sun is down, so bring a lamp.
+[*][b]Less ore:[/b] the ground holds about 30% less ore and 20% less ice than before, close to what you find on Venus. Overall it is still more than on Europa.
+[*]Gold, silver and lead on the surface are as common as before, only deeper down there is less of them. The deep mining regions are unchanged.
+[*]New banner in the world selection, showing Saturn through the haze.
+[*][b]Multiplayer:[/b] the server and every player need to update to 1.2.0.
+[*]Worlds started in 1.0.0 or later keep working. The map, weather events and seas are unchanged.
+[/list]
+
 [h2]1.1.0 - Multiplayer check[/h2]
 [list]
 [*][b]Multiplayer:[/b] the server and every player now need the same version of this mod. If one side is missing it or has another version, joining is refused with a message that says why.

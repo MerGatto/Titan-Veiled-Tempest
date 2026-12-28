@@ -3,7 +3,7 @@
   <Name>Titan: Veiled Tempest (Vanilla)</Name>
   <ModID>TitanVeiledTempestVanilla</ModID>
   <Author>MerGatto</Author>
-  <Version>1.0.0</Version>
+  <Version>1.1.0</Version>
   <ModSide>Both</ModSide>
   <Description>
 [h1]Looking for the full experience?[/h1]
@@ -57,6 +57,16 @@ A harder alternative to Europa: cold, dark and windy.
 [/list]
 </Description>
   <ChangeLog>
+[h2]1.1.0 - Orange haze and scarcer ore[/h2]
+[list]
+[*][b]Orange haze:[/b] the haze now colours the ground and the horizon in Titan's orange. Before, distant terrain looked grey.
+[*][b]Darker nights:[/b] much less light is left once the sun is down, so bring a lamp.
+[*][b]Less ore:[/b] the ground holds about 30% less ore and 20% less ice than before, close to what you find on Venus. Overall it is still more than on Europa.
+[*]Gold, silver and lead on the surface are as common as before, only deeper down there is less of them. The deep mining regions are unchanged.
+[*]New banner in the world selection, showing Saturn through the haze.
+[*]Existing worlds keep working. The map and weather events are unchanged.
+[/list]
+
 [h2]1.0.0[/h2]
 First release.
 </ChangeLog>
