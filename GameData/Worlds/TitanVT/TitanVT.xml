@@ -547,7 +547,7 @@
         <OcclusionBiasSkyMie>0.4</OcclusionBiasSkyMie>
       </AtmosphericScatteringData>
       <!-- Night level of both the ambient light and the haze's glow. -->
-      <AmbientLightMin>0.04</AmbientLightMin>
+      <AmbientLightMin>0.02</AmbientLightMin>
       <AmbientLightMax>0.4</AmbientLightMax>
       <AmbientLighting>
         <Sky r="0.729" g="0.663" b="0"/>
