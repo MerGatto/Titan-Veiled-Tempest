@@ -511,7 +511,7 @@
         <MieColorRampMode>Blend</MieColorRampMode>
         <WorldRayleighColorIntensity>0.5</WorldRayleighColorIntensity>
         <!-- Higher values hide the hills: past a few hundred metres they take on the sky's colour. -->
-        <WorldRayleighDensity>1500</WorldRayleighDensity>
+        <WorldRayleighDensity>1900</WorldRayleighDensity>
         <WorldRayleighExtinctionFactor>0.9</WorldRayleighExtinctionFactor>
         <!-- The haze over the ground; white if left out. -->
         <HeightRayleighColor>
@@ -547,7 +547,7 @@
         <OcclusionBiasSkyMie>0.4</OcclusionBiasSkyMie>
       </AtmosphericScatteringData>
       <!-- Night level of both the ambient light and the haze's glow. -->
-      <AmbientLightMin>0.04</AmbientLightMin>
+      <AmbientLightMin>0.02</AmbientLightMin>
       <AmbientLightMax>0.4</AmbientLightMax>
       <AmbientLighting>
         <Sky r="0.729" g="0.663" b="0"/>
